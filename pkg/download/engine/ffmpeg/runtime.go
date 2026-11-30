@@ -151,11 +151,16 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 		args = append(args, "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0")
 	}
 	if opts.WithSubtitle {
-		codec := "srt"
+		// Matroska can copy the native SubRip packets; MP4 requires mov_text.
+		codec := "copy"
 		if format == "mp4" {
 			codec = "mov_text"
 		}
 		args = append(args, "-c:s", codec)
+		if format == "matroska" {
+			// Avoid generated segment identifiers in the WASM muxer.
+			args = append(args, "-fflags", "+bitexact", "-live", "1")
+		}
 	}
 	args = append(args, "-f", format, "pipe:1")
 	return args, nil

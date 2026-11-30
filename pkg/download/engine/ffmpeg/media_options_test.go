@@ -22,7 +22,7 @@ func TestMediaArguments(t *testing.T) {
 		{MediaOptions{Format: "mp3", AudioOnly: true}, "-map 0:a:0 -vn -c copy -c:a libmp3lame", false},
 		{MediaOptions{Format: "mp4", AudioOnly: true}, "-i /inputs/audio -map 0:a:0", false},
 		{MediaOptions{Format: "mp4", WithSubtitle: true}, "-f srt -i /inputs/subtitle", false},
-		{MediaOptions{Format: "mkv", WithSubtitle: true}, "-c:s srt -f matroska", false},
+		{MediaOptions{Format: "mkv", WithSubtitle: true}, "-c:s copy -fflags +bitexact -live 1 -f matroska", false},
 		{MediaOptions{Format: "webm", WithSubtitle: true}, "", true},
 		{MediaOptions{Format: "mp3"}, "", true},
 		{MediaOptions{AudioOnly: true, WithSubtitle: true}, "", true},
@@ -47,8 +47,10 @@ func TestMediaArguments(t *testing.T) {
 }
 
 func TestMediaProcessing(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
+	initialize()
+	if shared.err != nil {
+		t.Fatal(shared.err)
+	}
 	for _, tc := range []struct {
 		name   string
 		opts   MediaOptions
@@ -60,6 +62,8 @@ func TestMediaProcessing(t *testing.T) {
 		{"mkv-subtitle", MediaOptions{WithSubtitle: true, Format: "mkv"}, []string{"h264", "aac", "subrip"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+			defer cancel()
 			var inputs [3]Input
 			for i, name := range []string{"video.mp4", "audio.mp4", "subtitle.srt"} {
 				if (i == 0 && tc.opts.AudioOnly) || (i == 2 && !tc.opts.WithSubtitle) {
