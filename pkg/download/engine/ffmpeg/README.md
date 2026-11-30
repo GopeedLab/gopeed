@@ -196,10 +196,26 @@ For MP4 or Matroska, `merge({ withSubtitle: true, inputs: () => ({ video,
 audio, subtitle }) })` accepts one additional SRT stream or HTTP source. For
 direct HTTP inputs, pass `subtitle` alongside `video` and `audio`. The host
 maps the fixed subtitle input to mov_text for MP4 and SubRip for Matroska.
-Use `supportsSubtitleInput === true` for feature detection; use
+Use `supportsSubtitleInput === true` for feature detection. Chapter metadata can
+be passed as bounded `{ startMs, endMs, title }` records in `chapters`; it is
+validated, converted to a host-owned FFmetadata input, and embedded in MP4 or
+Matroska. `supportsChapters === true` advertises this capability. Fragmented
+MP4 derives the final chapter end from the output duration; Matroska preserves
+the supplied end times. Use
 `typeof convertAudio === "function"` to detect audio conversion.
 
 Both operations share the existing bounded disk spooling, global WASM
 execution slots, cancellation and producer-progress accounting. The host
 continues to reject arbitrary inputs and extra codec overrides; only these
 typed pipelines select encoding. Output size and byte ranges are unknown.
+
+### Typed chapters
+
+For MP4 or Matroska video, pass a bounded array of
+`chapters: [{ startMs: 0, endMs: 12000, title: "Opening" }]` to `merge`.
+The runtime generates the FFmpeg metadata input internally, escapes titles,
+validates ordered non-overlapping millisecond intervals and never accepts an
+extension-supplied metadata file path. Use `supportsChapters === true` for
+feature detection. In fragmented MP4 the last chapter can extend to the actual
+media duration. Matroska/WebM use deterministic identifiers and live muxing
+for the non-seekable WASM output.

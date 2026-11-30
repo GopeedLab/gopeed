@@ -1,6 +1,7 @@
 package ffmpeg
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -65,7 +66,50 @@ type MediaOptions struct {
 	Args         []string
 	AudioOnly    bool
 	WithSubtitle bool
+	Chapters     []Chapter
 }
+
+// Chapter is a bounded, typed metadata input, expressed in milliseconds.
+type Chapter struct {
+	StartMS int64  `json:"startMs"`
+	EndMS   int64  `json:"endMs"`
+	Title   string `json:"title"`
+}
+
+func chapterMetadata(chapters []Chapter) ([]byte, error) {
+	if len(chapters) == 0 {
+		return nil, nil
+	}
+	if len(chapters) > 512 {
+		return nil, errors.New("ffmpeg: too many chapters")
+	}
+	var b strings.Builder
+	b.WriteString(";FFMETADATA1\n")
+	var previousEnd int64
+	for _, chapter := range chapters {
+		if chapter.StartMS < previousEnd || chapter.EndMS <= chapter.StartMS || chapter.EndMS > 365*24*60*60*1000 || len(chapter.Title) > 4096 {
+			return nil, errors.New("ffmpeg: invalid chapter range or title")
+		}
+		previousEnd = chapter.EndMS
+		title := strings.Map(func(r rune) rune {
+			if r < 32 || r == 127 {
+				return ' '
+			}
+			return r
+		}, chapter.Title)
+		title = strings.NewReplacer("\\", "\\\\", "=", "\\=", ";", "\\;", "#", "\\#").Replace(title)
+		fmt.Fprintf(&b, "[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n", chapter.StartMS, chapter.EndMS, title)
+		if b.Len() > 256*1024 {
+			return nil, errors.New("ffmpeg: chapter metadata exceeds size limit")
+		}
+	}
+	return []byte(b.String()), nil
+}
+
+type chapterInput struct{ *bytes.Reader }
+
+func (*chapterInput) Close() error   { return nil }
+func (*chapterInput) Seekable() bool { return true }
 
 func Arguments(format string, extra []string) ([]string, error) {
 	return ArgumentsFor(MediaOptions{Format: format, Args: extra})
@@ -91,6 +135,14 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 		}
 	default:
 		return nil, fmt.Errorf("ffmpeg: unsupported output format %q", format)
+	}
+	if len(opts.Chapters) > 0 {
+		if opts.AudioOnly || (format != "mp4" && format != "matroska") {
+			return nil, errors.New("ffmpeg: chapters require mp4 or matroska video")
+		}
+		if _, err := chapterMetadata(opts.Chapters); err != nil {
+			return nil, err
+		}
 	}
 	if opts.WithSubtitle && format != "mp4" && format != "matroska" {
 		return nil, errors.New("ffmpeg: subtitle embedding requires mp4 or matroska")
@@ -125,6 +177,9 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 		if opts.WithSubtitle {
 			addInput("subtitle", "srt")
 		}
+		if len(opts.Chapters) > 0 {
+			addInput("chapters", "ffmetadata")
+		}
 		args = append(args, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy")
 		if opts.WithSubtitle {
 			args = append(args, "-map", "2:s:0")
@@ -157,10 +212,17 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 			codec = "mov_text"
 		}
 		args = append(args, "-c:s", codec)
-		if format == "matroska" {
-			// Avoid generated segment identifiers in the WASM muxer.
-			args = append(args, "-fflags", "+bitexact", "-live", "1")
+	}
+	if format == "matroska" || format == "webm" {
+		// Avoid generated segment identifiers in the WASM muxer and seek-only output.
+		args = append(args, "-fflags", "+bitexact", "-live", "1")
+	}
+	if len(opts.Chapters) > 0 {
+		index := "2"
+		if opts.WithSubtitle {
+			index = "3"
 		}
+		args = append(args, "-map_chapters", index)
 	}
 	args = append(args, "-f", format, "pipe:1")
 	return args, nil
@@ -223,6 +285,13 @@ func RunMediaAcquired(ctx context.Context, inputs [3]Input, out io.Writer, opts 
 			}
 			sources[name] = inputs[i]
 		}
+	}
+	if len(opts.Chapters) > 0 {
+		data, err := chapterMetadata(opts.Chapters)
+		if err != nil {
+			return err
+		}
+		sources["chapters"] = &chapterInput{bytes.NewReader(data)}
 	}
 	files := &inputFS{files: sources}
 	fsconfig := wazero.NewFSConfig().(sysfs.FSConfig).WithSysFSMount(files, "/inputs")

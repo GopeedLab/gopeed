@@ -452,10 +452,10 @@ func TestFFmpegMediaOperations(t *testing.T) {
 	  })).arrayBuffer();
 	  const caption=new TextEncoder().encode('1\\n00:00:00,000 --> 00:00:00,200\\nhello\\n\\n');
 	  const merged=await new Response(__gopeed_ffmpeg.merge({
-	    withSubtitle:true,format:'mp4',
+	    withSubtitle:true,format:'mp4',chapters:[{startMs:0,endMs:200,title:'Opening'}],
 	    inputs:()=>({video:source(videoBytes),audio:source(audioBytes),subtitle:source(caption)})
 	  })).arrayBuffer();
-	  return audio.byteLength>0 && merged.byteLength>audio.byteLength;
+	  return audio.byteLength>0 && merged.byteLength>audio.byteLength && __gopeed_ffmpeg.supportsChapters===true;
 	})()`)
 	if err != nil || fmt.Sprint(result) != "true" {
 		t.Fatalf("media operations: %v %v", result, err)

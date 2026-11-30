@@ -39,10 +39,11 @@ type options struct {
 	Args         []string          `json:"args"`
 	AudioOnly    bool              `json:"audioOnly"`
 	WithSubtitle bool              `json:"withSubtitle"`
+	Chapters     []media.Chapter   `json:"chapters"`
 }
 
 func (o options) mediaOptions() media.MediaOptions {
-	return media.MediaOptions{Format: o.Format, Args: o.Args, AudioOnly: o.AudioOnly, WithSubtitle: o.WithSubtitle}
+	return media.MediaOptions{Format: o.Format, Args: o.Args, AudioOnly: o.AudioOnly, WithSubtitle: o.WithSubtitle, Chapters: o.Chapters}
 }
 
 func (o options) sources() [3]*media.HTTPSource {

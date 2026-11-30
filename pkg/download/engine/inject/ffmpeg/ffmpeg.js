@@ -45,8 +45,10 @@
     if (!Array.isArray(args) || args.some(v => typeof v !== "string")) throw new TypeError("args must be a string array");
     const format = options.format === undefined ? (audioOnly ? "mp3" : "mp4") : options.format;
     if (typeof format !== "string") throw new TypeError("format must be a string");
+    const chapters = options.chapters === undefined ? [] : options.chapters;
+    if (!Array.isArray(chapters) || chapters.length > 512 || chapters.some(c => !c || !Number.isSafeInteger(c.startMs) || !Number.isSafeInteger(c.endMs) || typeof c.title !== "string")) throw new TypeError("chapters must contain integer millisecond ranges and titles");
     const signal = options.signal;
-    const id = create({ format, args, audioOnly, withSubtitle });
+    const id = create({ format, args, audioOnly, withSubtitle, chapters });
     let controller, initialized = false, stopped = false;
     const readers = [];
     const lifetime = new AbortController();
@@ -125,7 +127,7 @@
             const streams = sources.filter(source => source?.stream).map(source => source.stream);
             if (new Set(streams).size !== streams.length) throw new TypeError("media inputs must be distinct streams");
             for (const stream of streams) readers.push(stream.getReader());
-            start(id, { video: sources[0]?.request, audio: sources[1]?.request, subtitle: sources[2]?.request, format, args, audioOnly, withSubtitle });
+            start(id, { video: sources[0]?.request, audio: sources[1]?.request, subtitle: sources[2]?.request, format, args, audioOnly, withSubtitle, chapters });
             let readerIndex = 0;
             for (const [index, source] of sources.entries()) {
               if (source?.stream) void pump(readers[readerIndex++], index);
@@ -148,5 +150,5 @@
     if (globalThis.__gopeed_bind_producer) globalThis.__gopeed_bind_producer(output, id);
     return output;
   }
-  globalThis.__gopeed_ffmpeg = Object.freeze({ merge, convertAudio, supportsSubtitleInput: true, supportsInputFactory: true, supportsProducerProgress: true });
+  globalThis.__gopeed_ffmpeg = Object.freeze({ merge, convertAudio, supportsSubtitleInput: true, supportsChapters: true, supportsInputFactory: true, supportsProducerProgress: true });
 })();
