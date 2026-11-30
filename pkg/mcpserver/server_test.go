@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
@@ -80,6 +81,9 @@ func TestStreamableHTTPTools(t *testing.T) {
 	}
 	if resolveTaskTool == nil || createTaskTool == nil {
 		t.Fatal("download tools not found")
+	}
+	if !strings.Contains(resolveTaskTool.Description, "Gopeed extensions") || !strings.Contains(createTaskTool.Description, "resolve_task first") || !strings.Contains(createTaskTool.Description, "bypasses URL-matching extension resolution") {
+		t.Fatalf("MCP descriptions do not explain the extension-aware resolve_task -> create_task flow: resolve=%q create=%q", resolveTaskTool.Description, createTaskTool.Description)
 	}
 	if instructions := session.InitializeResult().Instructions; instructions != serverInstructions {
 		t.Fatalf("server instructions = %q, want %q", instructions, serverInstructions)

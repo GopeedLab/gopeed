@@ -352,7 +352,7 @@ func registerTools(server *mcp.Server, downloader *download.Downloader) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "resolve_task",
 		Title:        "Resolve task",
-		Description:  "Resolve an HTTP, HTTPS, BitTorrent, magnet, or ED2K download request and return its resource metadata and files. Use this before create_task when the user wants to inspect the resource or select files.",
+		Description:  "Resolve an HTTP, HTTPS, BitTorrent, magnet, or ED2K request and return its resource metadata and files. This runs URL-matching Gopeed extensions (for example YouTube). For extension-supported URLs, call this first and pass the returned id as rid to create_task.",
 		InputSchema:  downloadInputSchema[resolveTaskInput](),
 		OutputSchema: toolOutputSchema[resolveTaskOutput](),
 		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &openWorld},
@@ -378,7 +378,7 @@ func registerTools(server *mcp.Server, downloader *download.Downloader) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_task",
 		Title:       "Create task",
-		Description: "Create and start a Gopeed download task. Use this when the user asks to download an HTTP or HTTPS URL, a BitTorrent torrent, a magnet URI, or an ED2K link. Accepts either a resource ID from resolve_task or a direct request.",
+		Description: "Create and start a Gopeed download task. For URLs handled by Gopeed extensions (for example YouTube), call resolve_task first and pass its returned id as rid so the extension can resolve the media and apply its settings. Passing req directly creates a direct task and bypasses URL-matching extension resolution. Also accepts BitTorrent, magnet, and ED2K requests.",
 		InputSchema: downloadInputSchema[createTaskInput](),
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &nondestructive, OpenWorldHint: &openWorld},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input *createTaskInput) (*mcp.CallToolResult, *createTaskOutput, error) {

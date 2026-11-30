@@ -219,3 +219,17 @@ extension-supplied metadata file path. Use `supportsChapters === true` for
 feature detection. In fragmented MP4 the last chapter can extend to the actual
 media duration. Matroska/WebM use deterministic identifiers and live muxing
 for the non-seekable WASM output.
+
+
+## Agent / MCP automation
+
+For YouTube or other URLs handled by Gopeed extensions, an agent should call
+MCP `resolve_task` first and pass the returned resource `id` as `rid` to
+`create_task`. The equivalent REST flow is `POST /api/v1/resolve`, followed by
+`POST /api/v1/tasks` with the returned `rid`. This runs the URL-matching
+extension's `onResolve` hook and carries its resolved file list and global
+preferences into the task. Passing a raw `req` directly to `create_task` is a
+direct-download path and intentionally bypasses URL-matching extension
+resolution. The extension's saved global media preferences are therefore
+reused without per-download dialogs or an additional agent-specific settings
+API.
