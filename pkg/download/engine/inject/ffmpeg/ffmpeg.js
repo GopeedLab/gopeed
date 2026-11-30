@@ -24,25 +24,35 @@
     return { request: { url: value.url, headers } };
   }
 
-  function merge(options) {
-    if (!options || typeof options !== "object") throw new TypeError("merge options are required");
+  function merge(options) { return process(options, false); }
+  function convertAudio(options) { return process(options, true); }
+
+  function process(options, audioOnly) {
+    if (!options || typeof options !== "object") throw new TypeError("media options are required");
+    const withSubtitle = !audioOnly && (options.withSubtitle === true || options.subtitle !== undefined);
+    if (audioOnly && (options.video !== undefined || options.subtitle !== undefined || options.withSubtitle)) throw new TypeError("audio-only options cannot include video or subtitles");
     const factory = options.inputs;
     if (factory !== undefined && typeof factory !== "function") throw new TypeError("inputs must be a callback");
-    if (factory && (options.video !== undefined || options.audio !== undefined)) throw new TypeError("inputs cannot be combined with video/audio");
-    let video = factory ? null : input(options.video, "video", false);
-    let audio = factory ? null : input(options.audio, "audio", false);
+    if (factory && (options.video !== undefined || options.audio !== undefined || options.subtitle !== undefined)) throw new TypeError("inputs cannot be combined with direct sources");
+    const names = ["video", "audio", "subtitle"];
+    const used = [!audioOnly, true, withSubtitle];
+    const sourcesFrom = (sources, allowStream) => names.map((name, index) => {
+      if (!used[index]) return null;
+      return input(sources && sources[name], name, allowStream);
+    });
+    let sources = factory ? null : sourcesFrom(options, false);
     const args = options.args === undefined ? [] : options.args;
     if (!Array.isArray(args) || args.some(v => typeof v !== "string")) throw new TypeError("args must be a string array");
-    const format = options.format === undefined ? "mp4" : options.format;
+    const format = options.format === undefined ? (audioOnly ? "mp3" : "mp4") : options.format;
     if (typeof format !== "string") throw new TypeError("format must be a string");
     const signal = options.signal;
-    const id = create({ format, args });
+    const id = create({ format, args, audioOnly, withSubtitle });
     let controller, initialized = false, stopped = false;
     const readers = [];
     const lifetime = new AbortController();
     let ownedInputs;
     function discardInputs(inputs, reason) {
-      for (const source of new Set([inputs && inputs.video, inputs && inputs.audio])) {
+      for (const source of new Set(names.map(name => inputs && inputs[name]))) {
         if (source && typeof source.cancel === "function" && !source.locked) Promise.resolve(source.cancel(reason)).catch(() => {});
       }
     }
@@ -110,17 +120,15 @@
               const inputs = await factory({ signal: lifetime.signal });
               if (stopped) { discardInputs(inputs, new Error("FFmpeg operation cancelled")); return; }
               ownedInputs = inputs;
-              video = input(inputs && inputs.video, "video", true);
-              audio = input(inputs && inputs.audio, "audio", true);
+              sources = sourcesFrom(inputs, true);
             }
-            if (video.stream && video.stream === audio.stream) throw new TypeError("video and audio must be distinct streams");
-            for (const source of [video, audio]) {
-              if (source.stream) readers.push(source.stream.getReader());
-            }
-            start(id, { video: video.request, audio: audio.request, format, args });
+            const streams = sources.filter(source => source?.stream).map(source => source.stream);
+            if (new Set(streams).size !== streams.length) throw new TypeError("media inputs must be distinct streams");
+            for (const stream of streams) readers.push(stream.getReader());
+            start(id, { video: sources[0]?.request, audio: sources[1]?.request, subtitle: sources[2]?.request, format, args, audioOnly, withSubtitle });
             let readerIndex = 0;
-            for (const [index, source] of [video, audio].entries()) {
-              if (source.stream) void pump(readers[readerIndex++], index);
+            for (const [index, source] of sources.entries()) {
+              if (source?.stream) void pump(readers[readerIndex++], index);
             }
           }
           const chunk = await read(id);
@@ -140,5 +148,5 @@
     if (globalThis.__gopeed_bind_producer) globalThis.__gopeed_bind_producer(output, id);
     return output;
   }
-  globalThis.__gopeed_ffmpeg = Object.freeze({ merge, supportsInputFactory: true, supportsProducerProgress: true });
+  globalThis.__gopeed_ffmpeg = Object.freeze({ merge, convertAudio, supportsSubtitleInput: true, supportsInputFactory: true, supportsProducerProgress: true });
 })();

@@ -431,3 +431,33 @@ func TestFFmpegUnavailableTempDirReportsBlobError(t *testing.T) {
 		t.Fatal(downloaded, received)
 	}
 }
+
+func TestFFmpegMediaOperations(t *testing.T) {
+	video, err := os.ReadFile("testdata/ffmpeg/video.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audio, err := os.ReadFile("testdata/ffmpeg/audio.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := NewEngine(nil)
+	defer e.Close()
+	e.Runtime.Set("videoBytes", e.Runtime.NewArrayBuffer(video))
+	e.Runtime.Set("audioBytes", e.Runtime.NewArrayBuffer(audio))
+	result, err := e.RunString(`(async()=>{
+	  const source=b=>new ReadableStream({start(c){c.enqueue(new Uint8Array(b));c.close();}});
+	  const audio=await new Response(__gopeed_ffmpeg.convertAudio({
+	    format:'mp4',inputs:()=>({audio:source(audioBytes)})
+	  })).arrayBuffer();
+	  const caption=new TextEncoder().encode('1\\n00:00:00,000 --> 00:00:00,200\\nhello\\n\\n');
+	  const merged=await new Response(__gopeed_ffmpeg.merge({
+	    withSubtitle:true,format:'mp4',
+	    inputs:()=>({video:source(videoBytes),audio:source(audioBytes),subtitle:source(caption)})
+	  })).arrayBuffer();
+	  return audio.byteLength>0 && merged.byteLength>audio.byteLength;
+	})()`)
+	if err != nil || fmt.Sprint(result) != "true" {
+		t.Fatalf("media operations: %v %v", result, err)
+	}
+}

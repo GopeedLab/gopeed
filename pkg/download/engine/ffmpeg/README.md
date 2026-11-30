@@ -183,3 +183,23 @@ without copying the previous buffer. The 512 MiB limit is unchanged; reservation
 does not commit that entire amount. Shared compilation remains resident after
 the first merge, so process memory is not expected to return exactly to the
 pre-FFmpeg baseline. This does not diagnose unrelated idle memory growth.
+
+## Typed audio conversion and subtitle embedding
+
+`convertAudio({ inputs: () => ({ audio }), format: "mp3" })` is a separate
+audio-only pipeline. The default MP3 output uses the embedded libmp3lame
+encoder at VBR quality 2. Use `format: "mp4"` for an audio-only MP4/M4A
+stream-copy result (compatible audio codec required). The source may also be a
+direct HTTP descriptor in `audio`. No video source is required or fetched.
+
+For MP4 or Matroska, `merge({ withSubtitle: true, inputs: () => ({ video,
+audio, subtitle }) })` accepts one additional SRT stream or HTTP source. For
+direct HTTP inputs, pass `subtitle` alongside `video` and `audio`. The host
+maps the fixed subtitle input to mov_text for MP4 and SubRip for Matroska.
+Use `supportsSubtitleInput === true` for feature detection; use
+`typeof convertAudio === "function"` to detect audio conversion.
+
+Both operations share the existing bounded disk spooling, global WASM
+execution slots, cancellation and producer-progress accounting. The host
+continues to reject arbitrary inputs and extra codec overrides; only these
+typed pipelines select encoding. Output size and byte ranges are unknown.

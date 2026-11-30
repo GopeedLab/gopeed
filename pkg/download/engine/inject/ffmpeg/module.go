@@ -32,17 +32,33 @@ type Config struct {
 	RegisterCleanup  func(func())
 }
 type options struct {
-	Video  *media.HTTPSource `json:"video"`
-	Audio  *media.HTTPSource `json:"audio"`
-	Format string            `json:"format"`
-	Args   []string          `json:"args"`
+	Video        *media.HTTPSource `json:"video"`
+	Audio        *media.HTTPSource `json:"audio"`
+	Subtitle     *media.HTTPSource `json:"subtitle"`
+	Format       string            `json:"format"`
+	Args         []string          `json:"args"`
+	AudioOnly    bool              `json:"audioOnly"`
+	WithSubtitle bool              `json:"withSubtitle"`
 }
+
+func (o options) mediaOptions() media.MediaOptions {
+	return media.MediaOptions{Format: o.Format, Args: o.Args, AudioOnly: o.AudioOnly, WithSubtitle: o.WithSubtitle}
+}
+
+func (o options) sources() [3]*media.HTTPSource {
+	return [3]*media.HTTPSource{o.Video, o.Audio, o.Subtitle}
+}
+
+func (o options) uses(index int) bool {
+	return index == 1 || (index == 0 && !o.AudioOnly) || (index == 2 && o.WithSubtitle)
+}
+
 type job struct {
-	inputs  [2]media.Input
+	inputs  [3]media.Input
 	ctx     context.Context
 	cancel  context.CancelFunc
 	output  *io.PipeReader
-	streams [2]*media.DiskInput
+	streams [3]*media.DiskInput
 	mu      sync.Mutex
 	start   chan options
 	started bool
@@ -135,7 +151,7 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		cfg.Producers.Set(id, j)
 		mu.Unlock()
 		go func() {
-			var inputs [2]media.Input
+			var inputs [3]media.Input
 			var runErr error
 			defer func() {
 				if v := recover(); v != nil {
@@ -159,7 +175,10 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 				runErr = ctx.Err()
 				return
 			}
-			for i, source := range []*media.HTTPSource{opts.Video, opts.Audio} {
+			for i, source := range opts.sources() {
+				if !opts.uses(i) {
+					continue
+				}
 				if source == nil {
 					inputs[i] = j.streams[i]
 				} else {
@@ -187,7 +206,7 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 				return
 			}
 			defer release()
-			runErr = media.RunAcquired(ctx, inputs[0], inputs[1], w, opts.Format, opts.Args)
+			runErr = media.RunMediaAcquired(ctx, inputs, w, opts.mediaOptions())
 		}()
 		return vm.ToValue(id)
 	}); err != nil {
@@ -203,10 +222,13 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		if err := vm.ExportTo(call.Argument(1), &opts); err != nil {
 			panic(vm.NewGoError(err))
 		}
-		if _, err := media.Arguments(opts.Format, opts.Args); err != nil {
+		if _, err := media.ArgumentsFor(opts.mediaOptions()); err != nil {
 			panic(vm.NewGoError(err))
 		}
-		for _, source := range []*media.HTTPSource{opts.Video, opts.Audio} {
+		for i, source := range opts.sources() {
+			if !opts.uses(i) {
+				continue
+			}
 			if source == nil || cfg.DefaultUserAgent == nil {
 				continue
 			}
@@ -231,7 +253,10 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 			panic(vm.NewGoError(io.ErrClosedPipe))
 		}
 		j.started = true
-		for i, source := range []*media.HTTPSource{opts.Video, opts.Audio} {
+		for i, source := range opts.sources() {
+			if !opts.uses(i) {
+				continue
+			}
 			if source == nil {
 				var err error
 				j.streams[i], err = media.NewDiskInput(j.ctx, spoolDir, cfg.TempFiles)
@@ -294,12 +319,12 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		go func() {
 			var err error
 			j := get(id)
-			if j == nil || index < 0 || index > 1 || j.streams[index] == nil {
+			if j == nil || index < 0 || index >= len(j.streams) || j.streams[index] == nil {
 				err = io.ErrClosedPipe
 			} else {
 				_, err = j.streams[index].Write(chunk)
 			}
-			if err != nil && j != nil && index >= 0 && index < 2 && j.streams[index] != nil {
+			if err != nil && j != nil && index >= 0 && index < len(j.streams) && j.streams[index] != nil {
 				j.streams[index].End(err)
 			}
 			loop.RunOnLoop(func(vm *goja.Runtime) {
@@ -319,7 +344,7 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		return err
 	}
 	if err := vm.Set("__gopeed_ffmpeg_end", func(id string, index int, message string) {
-		if j := get(id); j != nil && index >= 0 && index < 2 && j.streams[index] != nil {
+		if j := get(id); j != nil && index >= 0 && index < len(j.streams) && j.streams[index] != nil {
 			var err error
 			if message != "" {
 				err = errors.New(message)

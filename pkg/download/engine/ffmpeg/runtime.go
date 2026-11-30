@@ -59,7 +59,24 @@ var outputOptions = map[string]int{
 	"-disposition:a:0": 1, "-disposition:v:0": 1,
 }
 
+// MediaOptions selects a fixed host-owned pipeline, not arbitrary FFmpeg inputs.
+type MediaOptions struct {
+	Format       string
+	Args         []string
+	AudioOnly    bool
+	WithSubtitle bool
+}
+
 func Arguments(format string, extra []string) ([]string, error) {
+	return ArgumentsFor(MediaOptions{Format: format, Args: extra})
+}
+
+func ArgumentsFor(opts MediaOptions) ([]string, error) {
+	format, extra := opts.Format, opts.Args
+	if opts.AudioOnly && opts.WithSubtitle {
+		return nil, errors.New("ffmpeg: audio-only output cannot contain subtitles")
+	}
+
 	if format == "" {
 		format = "mp4"
 	}
@@ -68,8 +85,15 @@ func Arguments(format string, extra []string) ([]string, error) {
 	}
 	switch format {
 	case "mp4", "matroska", "webm", "mpegts":
+	case "mp3":
+		if !opts.AudioOnly {
+			return nil, errors.New("ffmpeg: mp3 requires audio-only mode")
+		}
 	default:
 		return nil, fmt.Errorf("ffmpeg: unsupported output format %q", format)
+	}
+	if opts.WithSubtitle && format != "mp4" && format != "matroska" {
+		return nil, errors.New("ffmpeg: subtitle embedding requires mp4 or matroska")
 	}
 	for i := 0; i < len(extra); {
 		count, ok := outputOptions[extra[i]]
@@ -84,7 +108,28 @@ func Arguments(format string, extra []string) ([]string, error) {
 		}
 		i += count + 1
 	}
-	args := []string{"-hide_banner", "-nostdin", "-xerror", "-loglevel", "error", "-protocol_whitelist", "file,pipe", "-i", "/inputs/video", "-protocol_whitelist", "file,pipe", "-i", "/inputs/audio", "-map", "0:v:0", "-map", "1:a:0", "-c", "copy"}
+	args := []string{"-hide_banner", "-nostdin", "-xerror", "-loglevel", "error"}
+	addInput := func(name string, inputFormat ...string) {
+		args = append(args, "-protocol_whitelist", "file,pipe")
+		if len(inputFormat) != 0 {
+			args = append(args, "-f", inputFormat[0])
+		}
+		args = append(args, "-i", "/inputs/"+name)
+	}
+	if opts.AudioOnly {
+		addInput("audio")
+		args = append(args, "-map", "0:a:0", "-vn", "-c", "copy")
+	} else {
+		addInput("video")
+		addInput("audio")
+		if opts.WithSubtitle {
+			addInput("subtitle", "srt")
+		}
+		args = append(args, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy")
+		if opts.WithSubtitle {
+			args = append(args, "-map", "2:s:0")
+		}
+	}
 	fragmentFlags := ""
 	for i := 0; i < len(extra); {
 		count := outputOptions[extra[i]]
@@ -100,6 +145,17 @@ func Arguments(format string, extra []string) ([]string, error) {
 	}
 	if format == "mp4" {
 		args = append(args, "-movflags", fragmentFlags+"+frag_keyframe+empty_moov+default_base_moof")
+	}
+	// Only these typed pipelines may encode; the existing extra-argument policy is unchanged.
+	if format == "mp3" {
+		args = append(args, "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0")
+	}
+	if opts.WithSubtitle {
+		codec := "srt"
+		if format == "mp4" {
+			codec = "mov_text"
+		}
+		args = append(args, "-c:s", codec)
 	}
 	args = append(args, "-f", format, "pipe:1")
 	return args, nil
@@ -134,7 +190,12 @@ func Acquire(ctx context.Context) (func(), error) {
 
 // RunAcquired requires a reservation held until this call returns.
 func RunAcquired(ctx context.Context, video, audio Input, out io.Writer, format string, extra []string) error {
-	args, err := Arguments(format, extra)
+	return RunMediaAcquired(ctx, [3]Input{video, audio, nil}, out, MediaOptions{Format: format, Args: extra})
+}
+
+// RunMediaAcquired uses the same execution slots and isolated filesystem as merge.
+func RunMediaAcquired(ctx context.Context, inputs [3]Input, out io.Writer, opts MediaOptions) error {
+	args, err := ArgumentsFor(opts)
 	if err != nil {
 		return err
 	}
@@ -148,7 +209,17 @@ func RunAcquired(ctx context.Context, video, audio Input, out io.Writer, format 
 	if shared.err != nil {
 		return shared.err
 	}
-	files := &inputFS{files: map[string]Input{"video": video, "audio": audio}}
+	sources := map[string]Input{}
+	for i, name := range []string{"video", "audio", "subtitle"} {
+		required := i == 1 || (i == 0 && !opts.AudioOnly) || (i == 2 && opts.WithSubtitle)
+		if required {
+			if inputs[i] == nil {
+				return fmt.Errorf("ffmpeg: missing %s input", name)
+			}
+			sources[name] = inputs[i]
+		}
+	}
+	files := &inputFS{files: sources}
 	fsconfig := wazero.NewFSConfig().(sysfs.FSConfig).WithSysFSMount(files, "/inputs")
 	logs := &tailLog{}
 	runCtx, freeMemory := withLinearMemory(ctx)
