@@ -222,6 +222,8 @@ flutter_launcher_icons:
   # The foreground artwork already fits inside the adaptive icon safe area.
   adaptive_icon_foreground_inset: 0
   ios: true
+  # iOS crops the square artwork to the system icon shape.
+  image_path_ios: "assets/icon/icon_ios_1024.png"
   remove_alpha_ios: true
   web:
     generate: true
