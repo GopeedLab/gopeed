@@ -62,6 +62,11 @@ func TestByteFmt(t *testing.T) {
 			want: "2MB",
 		},
 		{
+			name: "just under 1PB",
+			args: args{size: int64(1)<<50 - 1},
+			want: "1023.9TB",
+		},
+		{
 			name: "large value",
 			args: args{size: int64(9223372036854775807)}, // max int64
 			want: "8EB",
