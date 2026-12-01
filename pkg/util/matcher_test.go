@@ -25,6 +25,8 @@ func TestMatch(t *testing.T) {
 		{"www.google.com/", []string{"http://www.google.com/", "https://www.google.com/"}, false},
 		{"www.google.com/*c", []string{"https://www.google.com/a", "https://www.google.com/b"}, false},
 		{"https://*.example.org/*", []string{"https://www.google.com", "https://docs.google.com"}, false},
+		{"https://example.org/*.zip", []string{"https://example.org/file.zip", "https://example.org/a/b.zip"}, true},
+		{"https://example.org/*.zip", []string{"https://example.org/archivezip", "https://example.org/fileXzip"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.pattern, func(t *testing.T) {

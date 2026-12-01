@@ -80,7 +80,7 @@ func matchPath(pattern string, path string) bool {
 	}
 
 	if strings.Contains(pattern, "*") {
-		pattern = strings.Replace(pattern, "*", ".*", -1)
+		pattern = strings.ReplaceAll(regexp.QuoteMeta(pattern), `\*`, ".*")
 		matched, _ := regexp.MatchString("^"+pattern+"$", path)
 		return matched
 	}
