@@ -92,6 +92,7 @@ jobs:
     # the app alive, a paused task does not. Only these cases exercise them.
     name: Test the auto quit on task completion
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v3
       - uses: subosito/flutter-action@v2
@@ -102,7 +103,7 @@ jobs:
         run: |
           flutter pub get
           flutter gen-l10n
-          flutter test test/app/application/app_auto_shutdown_controller_test.dart
+          flutter test --no-pub test/app/application/app_auto_shutdown_controller_test.dart
   test-flutter-task-context-menu:
     name: Test task context menus and text inputs
     runs-on: ubuntu-latest

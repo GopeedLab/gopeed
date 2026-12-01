@@ -12,7 +12,7 @@ import '../../util/util.dart';
 import 'app_platform_controller.dart';
 import 'app_runtime_controller.dart';
 
-final appAutoShutdownControllerProvider = AsyncNotifierProvider<AppAutoShutdownController, AppAutoShutdownState>(
+final appAutoShutdownControllerProvider = NotifierProvider<AppAutoShutdownController, void>(
   AppAutoShutdownController.new,
 );
 
@@ -26,7 +26,7 @@ const _pendingExtractStatuses = {
 
 /// One sample of the task list.
 class TaskActivity {
-  const TaskActivity({required this.activeDownloads, required this.pendingExtractions});
+  const TaskActivity({required this.activeTasks, required this.pendingExtractions});
 
   /// Reads a task list into one sample.
   ///
@@ -37,33 +37,26 @@ class TaskActivity {
   /// deliberate stop that never finishes on its own, so it must not block the
   /// exit; a task paused while seeding is paused, not seeding.
   factory TaskActivity.of(Iterable<api_task.Task> tasks) {
-    var activeDownloads = 0;
+    var activeTasks = 0;
     var pendingExtractions = 0;
     for (final task in tasks) {
       final downloading = task.status == api_task.Status.running || task.status == api_task.Status.wait;
       final seeding = task.uploading && task.status == api_task.Status.done;
       if (downloading || seeding) {
-        activeDownloads++;
+        activeTasks++;
       }
       if (_pendingExtractStatuses.contains(task.progress.extractStatus)) {
         pendingExtractions++;
       }
     }
-    return TaskActivity(activeDownloads: activeDownloads, pendingExtractions: pendingExtractions);
+    return TaskActivity(activeTasks: activeTasks, pendingExtractions: pendingExtractions);
   }
 
   /// Tasks that are still downloading or seeding.
-  final int activeDownloads;
+  final int activeTasks;
 
   /// Archives that are queued for, or still in, extraction.
   final int pendingExtractions;
-}
-
-class AppAutoShutdownState {
-  const AppAutoShutdownState({this.armed = false});
-
-  /// Whether a terminal task event can currently trigger the shutdown.
-  final bool armed;
 }
 
 /// Closes the app once no download is left to finish.
@@ -71,8 +64,9 @@ class AppAutoShutdownState {
 /// The controller is driven by terminal task events instead of polling the
 /// queue: a done or error event is the only moment the last task can complete.
 /// Each event schedules a sample of the task list, and the app exits when that
-/// sample finds nothing left to do.
-class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
+/// sample finds nothing left to do. It holds no state of its own beyond the
+/// pending check, so the switch stays the single source of truth.
+class AppAutoShutdownController extends Notifier<void> {
   StreamSubscription<TaskEvent>? _subscription;
   Timer? _timer;
   bool _exiting = false;
@@ -80,7 +74,7 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
   int _pollAttempts = 0;
 
   @override
-  Future<AppAutoShutdownState> build() async {
+  void build() {
     // Only this switch decides whether the controller listens at all, so an
     // unrelated config save does not drop a pending shutdown check.
     final enabled = ref.watch(
@@ -90,14 +84,18 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
     );
     ref.onDispose(_stop);
     _stop();
-    // A rebuild means the switch was toggled, which starts a fresh watch: a
-    // failure recorded before it was turned off must not block the next exit.
+    // A rebuild means the switch was toggled, which starts a fresh watch. Every
+    // piece of per-batch state has to be cleared with it: a failure recorded
+    // before the switch was turned off must not block the next exit, an exit
+    // that was abandoned must not wedge the controller, and an exhausted
+    // extraction budget must not carry over to the new run.
+    _exiting = false;
     _batchEndedWithFailure = false;
-    if (!enabled || kIsWeb || !Util.isDesktop()) {
-      return const AppAutoShutdownState();
-    }
+    _pollAttempts = 0;
+    // `Util.isDesktop()` is already false on the web, so quitting is never
+    // attempted there.
+    if (!enabled || !Util.isDesktop()) return;
     _subscription = taskEvents.listen(_onTaskEvent);
-    return const AppAutoShutdownState(armed: true);
   }
 
   void _onTaskEvent(TaskEvent event) {
@@ -118,7 +116,7 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
     if (_exiting) return;
     final activity = await _sampleActivity();
     if (activity == null) return;
-    if (activity.activeDownloads > 0) {
+    if (activity.activeTasks > 0) {
       // Another task is still downloading, its own terminal event re-arms us.
       return;
     }
@@ -132,9 +130,10 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
       return;
     }
     if (_batchEndedWithFailure) {
-      // The switch promises a quit once the downloads are done, and a failed
-      // one is not done: keep the window so the error stays visible. A later
-      // successful task clears the flag and the next idle check exits.
+      // A batch that ends on a failure keeps the window so the error stays
+      // visible; the switch promises a quit once the downloads are done, and a
+      // failed one is not done. The flag is cleared by the next successful
+      // terminal event, so one failure cannot pin the app open forever.
       logger.i('auto shutdown: the batch ended with a failure, keep the app open');
       return;
     }
@@ -159,8 +158,7 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
     return TaskActivity.of(tasks);
   }
 
-  /// Exits through the same path as the tray menu, which stops the services
-  /// before destroying the window.
+  /// Exits once, and only once.
   @visibleForTesting
   Future<void> shutdown() async {
     if (_exiting) return;
@@ -168,12 +166,18 @@ class AppAutoShutdownController extends AsyncNotifier<AppAutoShutdownState> {
     _stop();
     logger.i('auto shutdown: all download tasks finished, exiting');
     try {
-      await ref.read(appPlatformControllerProvider.notifier).exitApp();
+      await exitApp();
     } catch (error, stackTrace) {
       _exiting = false;
       logger.e('auto shutdown: exit failed', error, stackTrace);
     }
   }
+
+  /// Stops the services and destroys the window, the same path the tray menu
+  /// takes. Kept separate from [shutdown] so the tests exercise the guard, the
+  /// subscription teardown and the timer cancel instead of replacing all of it.
+  @visibleForTesting
+  Future<void> exitApp() => ref.read(appPlatformControllerProvider.notifier).exitApp();
 
   void _stop() {
     unawaited(_subscription?.cancel());

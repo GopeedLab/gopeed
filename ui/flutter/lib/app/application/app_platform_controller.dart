@@ -388,6 +388,10 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   /// Stops the in-process services and destroys the window. Shared by the tray
   /// menu and the automatic shutdown after the last download task.
+  ///
+  /// Destroying the main window ends the process: the desktop runners quit
+  /// their message loop on window close, so the child windows opened through
+  /// `AppWindowLauncher` go away with it and do not need to be closed here.
   Future<void> exitApp() async {
     try {
       await HostRpcService.instance.stop();
