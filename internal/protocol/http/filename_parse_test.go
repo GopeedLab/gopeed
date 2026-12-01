@@ -54,6 +54,21 @@ func TestParseFilenameWithAmpersand(t *testing.T) {
 	}
 }
 
+func TestParseFilenameExtendedISO88591(t *testing.T) {
+	tests := []struct {
+		disposition string
+		want        string
+	}{
+		{`attachment; filename*=ISO-8859-1''%A3%20rates.pdf`, "£ rates.pdf"},
+		{`attachment; filename*=iso-8859-1'en'caf%E9.txt`, "café.txt"},
+	}
+	for _, tt := range tests {
+		if got := parseFilename(tt.disposition); got != tt.want {
+			t.Errorf("parseFilename(%q) = %q, want %q", tt.disposition, got, tt.want)
+		}
+	}
+}
+
 // TestFindParamValueEnd tests the helper function for finding parameter value boundaries
 func TestFindParamValueEnd(t *testing.T) {
 	tests := []struct {
