@@ -372,7 +372,7 @@ func parseFilenameExtended(cd string) string {
 		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
 		decoded, err := url.PathUnescape(parts[1])
 		if err == nil {
-			return decoded
+			return decodeExtendedCharset(parts[0], decoded)
 		}
 	}
 
@@ -382,11 +382,22 @@ func parseFilenameExtended(cd string) string {
 		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
 		decoded, err := url.PathUnescape(parts[2])
 		if err == nil {
-			return decoded
+			return decodeExtendedCharset(parts[0], decoded)
 		}
 	}
 
 	return ""
+}
+
+func decodeExtendedCharset(charset, s string) string {
+	if !strings.EqualFold(charset, "ISO-8859-1") {
+		return s
+	}
+	runes := make([]rune, len(s))
+	for i := 0; i < len(s); i++ {
+		runes[i] = rune(s[i])
+	}
+	return string(runes)
 }
 
 // decodeFilenameParam decodes filename parameter value
