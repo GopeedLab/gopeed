@@ -32,26 +32,33 @@ type Config struct {
 	RegisterCleanup  func(func())
 }
 type options struct {
-	Video        *media.HTTPSource `json:"video"`
-	Audio        *media.HTTPSource `json:"audio"`
-	Subtitle     *media.HTTPSource `json:"subtitle"`
-	Format       string            `json:"format"`
-	Args         []string          `json:"args"`
-	AudioOnly    bool              `json:"audioOnly"`
-	WithSubtitle bool              `json:"withSubtitle"`
-	Chapters     []media.Chapter   `json:"chapters"`
+	Input        *media.HTTPSource     `json:"input"`
+	Convert      *media.ConvertOptions `json:"convert"`
+	Video        *media.HTTPSource     `json:"video"`
+	Audio        *media.HTTPSource     `json:"audio"`
+	Subtitle     *media.HTTPSource     `json:"subtitle"`
+	Format       string                `json:"format"`
+	Args         []string              `json:"args"`
+	WithSubtitle bool                  `json:"withSubtitle"`
+	Chapters     []media.Chapter       `json:"chapters"`
 }
 
 func (o options) mediaOptions() media.MediaOptions {
-	return media.MediaOptions{Format: o.Format, Args: o.Args, AudioOnly: o.AudioOnly, WithSubtitle: o.WithSubtitle, Chapters: o.Chapters}
+	return media.MediaOptions{Format: o.Format, Args: o.Args, WithSubtitle: o.WithSubtitle, Chapters: o.Chapters}
 }
 
 func (o options) sources() [3]*media.HTTPSource {
+	if o.Convert != nil {
+		return [3]*media.HTTPSource{o.Input, nil, nil}
+	}
 	return [3]*media.HTTPSource{o.Video, o.Audio, o.Subtitle}
 }
 
 func (o options) uses(index int) bool {
-	return index == 1 || (index == 0 && !o.AudioOnly) || (index == 2 && o.WithSubtitle)
+	if o.Convert != nil {
+		return index == 0
+	}
+	return index < 2 || (index == 2 && o.WithSubtitle)
 }
 
 type job struct {
@@ -142,6 +149,11 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		if err := vm.ExportTo(call.Argument(0), &opts); err != nil {
 			panic(vm.NewGoError(err))
 		}
+		if opts.Convert != nil {
+			if _, err := media.ConvertArguments(*opts.Convert); err != nil {
+				panic(vm.NewGoError(err))
+			}
+		}
 		ctx, cancelCause := context.WithCancelCause(context.Background())
 		cancel := func() { cancelCause(context.Canceled) }
 		r, w := io.Pipe()
@@ -207,7 +219,11 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 				return
 			}
 			defer release()
-			runErr = media.RunMediaAcquired(ctx, inputs, w, opts.mediaOptions())
+			if opts.Convert != nil {
+				runErr = media.RunConvertAcquired(ctx, inputs[0], w, *opts.Convert)
+			} else {
+				runErr = media.RunMediaAcquired(ctx, inputs, w, opts.mediaOptions())
+			}
 		}()
 		return vm.ToValue(id)
 	}); err != nil {
@@ -223,7 +239,11 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		if err := vm.ExportTo(call.Argument(1), &opts); err != nil {
 			panic(vm.NewGoError(err))
 		}
-		if _, err := media.ArgumentsFor(opts.mediaOptions()); err != nil {
+		if opts.Convert != nil {
+			if _, err := media.ConvertArguments(*opts.Convert); err != nil {
+				panic(vm.NewGoError(err))
+			}
+		} else if _, err := media.ArgumentsFor(opts.mediaOptions()); err != nil {
 			panic(vm.NewGoError(err))
 		}
 		for i, source := range opts.sources() {

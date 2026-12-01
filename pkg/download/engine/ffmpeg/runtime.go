@@ -64,9 +64,110 @@ var outputOptions = map[string]int{
 type MediaOptions struct {
 	Format       string
 	Args         []string
-	AudioOnly    bool
 	WithSubtitle bool
 	Chapters     []Chapter
+}
+
+// ConvertTrack selects one input stream type and its output encoder. Omitting
+// Video or Audio drops that stream; "copy" preserves its source codec.
+type ConvertTrack struct {
+	Codec string `json:"codec"`
+}
+
+// ConvertOptions describes a single-input media conversion. The API is
+// intentionally typed so extensions cannot inject arbitrary FFmpeg arguments.
+type ConvertOptions struct {
+	Format string        `json:"format"`
+	Video  *ConvertTrack `json:"video,omitempty"`
+	Audio  *ConvertTrack `json:"audio,omitempty"`
+}
+
+var videoEncoders = map[string]string{
+	"copy": "copy",
+	"h264": "libx264",
+	"vp8":  "libvpx",
+	"vp9":  "libvpx-vp9",
+}
+
+var audioEncoders = map[string]string{
+	"copy": "copy",
+	"aac":  "aac",
+	"mp3":  "libmp3lame",
+	"opus": "libopus",
+	"alac": "alac",
+}
+
+// ConvertArguments validates a typed conversion request and builds a
+// host-owned FFmpeg pipeline. Input paths, output paths and extra flags are
+// never supplied by an extension.
+func ConvertArguments(opts ConvertOptions) ([]string, error) {
+	format := strings.ToLower(strings.TrimSpace(opts.Format))
+	if opts.Video == nil && opts.Audio == nil {
+		return nil, errors.New("ffmpeg: conversion must retain at least one video or audio track")
+	}
+	if opts.Video != nil {
+		if _, ok := videoEncoders[opts.Video.Codec]; !ok || opts.Video.Codec == "" {
+			return nil, fmt.Errorf("ffmpeg: unsupported video codec %q", opts.Video.Codec)
+		}
+	}
+	if opts.Audio != nil {
+		if _, ok := audioEncoders[opts.Audio.Codec]; !ok || opts.Audio.Codec == "" {
+			return nil, fmt.Errorf("ffmpeg: unsupported audio codec %q", opts.Audio.Codec)
+		}
+	}
+
+	muxer := format
+	switch format {
+	case "mkv":
+		muxer = "matroska"
+	case "m4a":
+		muxer = "mp4"
+		if opts.Video != nil || opts.Audio == nil || (opts.Audio.Codec != "copy" && opts.Audio.Codec != "aac" && opts.Audio.Codec != "alac") {
+			return nil, errors.New("ffmpeg: m4a requires an audio-only copy, AAC or ALAC output")
+		}
+	case "mp3":
+		if opts.Video != nil || opts.Audio == nil || opts.Audio.Codec != "mp3" {
+			return nil, errors.New("ffmpeg: mp3 requires audio-only output with codec mp3")
+		}
+	case "mp4":
+		if opts.Video != nil && opts.Video.Codec != "copy" && opts.Video.Codec != "h264" {
+			return nil, errors.New("ffmpeg: mp4 video codec must be copy or h264")
+		}
+		if opts.Audio != nil && opts.Audio.Codec != "copy" && opts.Audio.Codec != "aac" && opts.Audio.Codec != "mp3" && opts.Audio.Codec != "alac" {
+			return nil, errors.New("ffmpeg: mp4 audio codec must be copy, aac, mp3 or alac")
+		}
+	case "webm":
+		if opts.Video != nil && opts.Video.Codec != "copy" && opts.Video.Codec != "vp8" && opts.Video.Codec != "vp9" {
+			return nil, errors.New("ffmpeg: webm video codec must be copy, vp8 or vp9")
+		}
+		if opts.Audio != nil && opts.Audio.Codec != "copy" && opts.Audio.Codec != "opus" {
+			return nil, errors.New("ffmpeg: webm audio codec must be copy or opus")
+		}
+	case "matroska":
+	case "":
+		return nil, errors.New("ffmpeg: conversion output format is required")
+	default:
+		return nil, fmt.Errorf("ffmpeg: unsupported conversion output format %q", format)
+	}
+
+	args := []string{"-hide_banner", "-nostdin", "-xerror", "-loglevel", "error", "-protocol_whitelist", "file,pipe", "-i", "/inputs/input"}
+	if opts.Video != nil {
+		args = append(args, "-map", "0:v:0", "-c:v", videoEncoders[opts.Video.Codec])
+	}
+	if opts.Audio != nil {
+		args = append(args, "-map", "0:a:0", "-c:a", audioEncoders[opts.Audio.Codec])
+	}
+	if format == "mp3" {
+		args = append(args, "-q:a", "2", "-write_xing", "0")
+	}
+	if muxer == "mp4" {
+		args = append(args, "-movflags", "+frag_keyframe+empty_moov+default_base_moof")
+	}
+	if muxer == "matroska" || muxer == "webm" {
+		args = append(args, "-fflags", "+bitexact", "-live", "1")
+	}
+	args = append(args, "-f", muxer, "pipe:1")
+	return args, nil
 }
 
 // Chapter is a bounded, typed metadata input, expressed in milliseconds.
@@ -117,9 +218,6 @@ func Arguments(format string, extra []string) ([]string, error) {
 
 func ArgumentsFor(opts MediaOptions) ([]string, error) {
 	format, extra := opts.Format, opts.Args
-	if opts.AudioOnly && opts.WithSubtitle {
-		return nil, errors.New("ffmpeg: audio-only output cannot contain subtitles")
-	}
 
 	if format == "" {
 		format = "mp4"
@@ -129,15 +227,11 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 	}
 	switch format {
 	case "mp4", "matroska", "webm", "mpegts":
-	case "mp3":
-		if !opts.AudioOnly {
-			return nil, errors.New("ffmpeg: mp3 requires audio-only mode")
-		}
 	default:
 		return nil, fmt.Errorf("ffmpeg: unsupported output format %q", format)
 	}
 	if len(opts.Chapters) > 0 {
-		if opts.AudioOnly || (format != "mp4" && format != "matroska") {
+		if format != "mp4" && format != "matroska" {
 			return nil, errors.New("ffmpeg: chapters require mp4 or matroska video")
 		}
 		if _, err := chapterMetadata(opts.Chapters); err != nil {
@@ -168,22 +262,17 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 		}
 		args = append(args, "-i", "/inputs/"+name)
 	}
-	if opts.AudioOnly {
-		addInput("audio")
-		args = append(args, "-map", "0:a:0", "-vn", "-c", "copy")
-	} else {
-		addInput("video")
-		addInput("audio")
-		if opts.WithSubtitle {
-			addInput("subtitle", "srt")
-		}
-		if len(opts.Chapters) > 0 {
-			addInput("chapters", "ffmetadata")
-		}
-		args = append(args, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy")
-		if opts.WithSubtitle {
-			args = append(args, "-map", "2:s:0")
-		}
+	addInput("video")
+	addInput("audio")
+	if opts.WithSubtitle {
+		addInput("subtitle", "srt")
+	}
+	if len(opts.Chapters) > 0 {
+		addInput("chapters", "ffmetadata")
+	}
+	args = append(args, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy")
+	if opts.WithSubtitle {
+		args = append(args, "-map", "2:s:0")
 	}
 	fragmentFlags := ""
 	for i := 0; i < len(extra); {
@@ -200,10 +289,6 @@ func ArgumentsFor(opts MediaOptions) ([]string, error) {
 	}
 	if format == "mp4" {
 		args = append(args, "-movflags", fragmentFlags+"+frag_keyframe+empty_moov+default_base_moof")
-	}
-	// Only these typed pipelines may encode; the existing extra-argument policy is unchanged.
-	if format == "mp3" {
-		args = append(args, "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0")
 	}
 	if opts.WithSubtitle {
 		// Matroska can copy the native SubRip packets; MP4 requires mov_text.
@@ -246,6 +331,9 @@ func Run(ctx context.Context, video, audio Input, out io.Writer, format string, 
 // Acquire reserves WASM execution capacity. Disk-backed input downloads may
 // already be running while this call waits.
 func Acquire(ctx context.Context) (func(), error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	select {
 	case slots <- struct{}{}:
 	case <-ctx.Done():
@@ -266,19 +354,9 @@ func RunMediaAcquired(ctx context.Context, inputs [3]Input, out io.Writer, opts 
 	if err != nil {
 		return err
 	}
-	ready := make(chan struct{})
-	go func() { initialize(); close(ready) }()
-	select {
-	case <-ready:
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-	if shared.err != nil {
-		return shared.err
-	}
 	sources := map[string]Input{}
 	for i, name := range []string{"video", "audio", "subtitle"} {
-		required := i == 1 || (i == 0 && !opts.AudioOnly) || (i == 2 && opts.WithSubtitle)
+		required := i < 2 || (i == 2 && opts.WithSubtitle)
 		if required {
 			if inputs[i] == nil {
 				return fmt.Errorf("ffmpeg: missing %s input", name)
@@ -292,6 +370,49 @@ func RunMediaAcquired(ctx context.Context, inputs [3]Input, out io.Writer, opts 
 			return err
 		}
 		sources["chapters"] = &chapterInput{bytes.NewReader(data)}
+	}
+	return runMedia(ctx, sources, args, out)
+}
+
+// RunConvert acquires the shared WASM execution slot for a single-input conversion.
+func RunConvert(ctx context.Context, input Input, out io.Writer, opts ConvertOptions) error {
+	if input == nil {
+		return errors.New("ffmpeg: missing conversion input")
+	}
+	args, err := ConvertArguments(opts)
+	if err != nil {
+		return err
+	}
+	release, err := Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return runMedia(ctx, map[string]Input{"input": input}, args, out)
+}
+
+// RunConvertAcquired runs a typed conversion while the caller holds a WASM slot.
+func RunConvertAcquired(ctx context.Context, input Input, out io.Writer, opts ConvertOptions) error {
+	args, err := ConvertArguments(opts)
+	if err != nil {
+		return err
+	}
+	if input == nil {
+		return errors.New("ffmpeg: missing conversion input")
+	}
+	return runMedia(ctx, map[string]Input{"input": input}, args, out)
+}
+
+func runMedia(ctx context.Context, sources map[string]Input, args []string, out io.Writer) error {
+	ready := make(chan struct{})
+	go func() { initialize(); close(ready) }()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if shared.err != nil {
+		return shared.err
 	}
 	files := &inputFS{files: sources}
 	fsconfig := wazero.NewFSConfig().(sysfs.FSConfig).WithSysFSMount(files, "/inputs")

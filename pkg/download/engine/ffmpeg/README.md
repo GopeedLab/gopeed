@@ -184,30 +184,61 @@ does not commit that entire amount. Shared compilation remains resident after
 the first merge, so process memory is not expected to return exactly to the
 pre-FFmpeg baseline. This does not diagnose unrelated idle memory growth.
 
-## Typed audio conversion and subtitle embedding
+## Generic conversion and compatible merge API
 
-`convertAudio({ inputs: () => ({ audio }), format: "mp3" })` is a separate
-audio-only pipeline. The default MP3 output uses the embedded libmp3lame
-encoder at VBR quality 2. Use `format: "mp4"` for an audio-only MP4/M4A
-stream-copy result (compatible audio codec required). The source may also be a
-direct HTTP descriptor in `audio`. No video source is required or fetched.
+`convert({ input, output, signal? })` converts one media input. `input` may
+be an HTTP descriptor (`{ url, headers? }`) or an asynchronous callback that
+receives `{ signal }` and returns either an HTTP descriptor or a
+`ReadableStream<Uint8Array>`. A top-level AbortSignal can cancel the complete
+operation. Callback streams are disk-spooled before WASM FFmpeg reads them.
 
-For MP4 or Matroska, `merge({ withSubtitle: true, inputs: () => ({ video,
-audio, subtitle }) })` accepts one additional SRT stream or HTTP source. For
-direct HTTP inputs, pass `subtitle` alongside `video` and `audio`. The host
-maps the fixed subtitle input to mov_text for MP4 and SubRip for Matroska.
-Use `supportsSubtitleInput === true` for feature detection. Chapter metadata can
-be passed as bounded `{ startMs, endMs, title }` records in `chapters`; it is
-validated, converted to a host-owned FFmetadata input, and embedded in MP4 or
-Matroska. `supportsChapters === true` advertises this capability. Fragmented
-MP4 derives the final chapter end from the output duration; Matroska preserves
-the supplied end times. Use
-`typeof convertAudio === "function"` to detect audio conversion.
+`output` declares the destination container and the tracks to retain. Omit
+`video` or `audio` to drop that track; each retained track declares a codec.
+Use `codec: "copy"` to preserve the input codec. Supported output containers
+are MP3, M4A, MP4, WebM and Matroska/MKV. The typed codec allowlist includes
+H.264, VP8/VP9, AAC, MP3, Opus and ALAC, subject to container compatibility.
+No caller-supplied FFmpeg arguments, paths or executable names are accepted.
 
-Both operations share the existing bounded disk spooling, global WASM
-execution slots, cancellation and producer-progress accounting. The host
-continues to reject arbitrary inputs and extra codec overrides; only these
-typed pipelines select encoding. Output size and byte ranges are unknown.
+Audio-only examples:
+
+```js
+ffmpeg.convert({
+  input: async ({ signal }) => openAudioStream({ signal }),
+  output: { format: "mp3", audio: { codec: "mp3" } },
+});
+
+ffmpeg.convert({
+  input: { url: audioUrl },
+  output: { format: "m4a", audio: { codec: "copy" } },
+});
+```
+
+The same API supports full-file conversion without a new entry point:
+
+```js
+ffmpeg.convert({
+  input: { url: webmVideoUrl },
+  output: {
+    format: "mp4",
+    video: { codec: "h264" },
+    audio: { codec: "aac" },
+  },
+});
+```
+
+The original `merge()` API remains available and backward-compatible. Calls
+that provide only video and audio continue to work unchanged. It still owns
+multi-input muxing, optional SRT subtitles and chapters. Direct subtitle
+descriptors remain supported; when using an `inputs({ signal })` callback,
+set `withSubtitle: true` to declare that it will return a subtitle stream.
+MP4 subtitles use mov_text; Matroska preserves SubRip.
+
+Use `typeof ffmpeg.convert === "function"` to detect conversion support,
+`supportsSubtitleInput === true` for subtitle support and
+`supportsChapters === true` for chapter support. Chapter metadata is bounded,
+validated and converted to a host-owned FFmetadata input. Both APIs reuse the
+existing bounded disk spooling, global WASM execution slots, cancellation,
+producer progress and cleanup. Output size and byte ranges remain unknown.
 
 ### Typed chapters
 
