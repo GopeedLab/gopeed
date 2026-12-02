@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,12 +42,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final username = _usernameController.text.trim();
-    final password = _passwordController.text;
+  Future<void> _submit({String? username, String? password}) async {
+    final usernameValue = (username ?? _usernameController.text).trim();
+    final passwordValue = password ?? _passwordController.text;
     setState(() {
-      _usernameError = username.isEmpty ? context.l10n.username_required : null;
-      _passwordError = password.isEmpty ? context.l10n.password_required : null;
+      _usernameError = usernameValue.isEmpty ? context.l10n.username_required : null;
+      _passwordError = passwordValue.isEmpty ? context.l10n.password_required : null;
       _loginFailure = null;
     });
     if (_usernameError != null || _passwordError != null) {
@@ -59,7 +60,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
 
     final authController = ref.read(webAuthControllerProvider);
-    final failure = await authController.login(username: username, password: password);
+    final failure = await authController.login(username: usernameValue, password: passwordValue);
     if (!mounted) return;
     if (failure != null) {
       setState(() => _loginFailure = failure);
@@ -70,7 +71,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       await ref.read(appRuntimeControllerProvider.notifier).reloadConfig();
       if (!mounted) return;
-      TextInput.finishAutofillContext(shouldSave: true);
+      if (!kIsWeb) TextInput.finishAutofillContext(shouldSave: true);
       authController.completeLogin();
     } catch (_) {
       authController.requireLogin();
@@ -79,6 +80,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } finally {
       if (mounted) setState(() => _completingLogin = false);
     }
+  }
+
+  void _clearErrors() {
+    if (_usernameError == null && _passwordError == null && _loginFailure == null) return;
+    setState(() {
+      _usernameError = null;
+      _passwordError = null;
+      _loginFailure = null;
+    });
   }
 
   @override
@@ -117,6 +127,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               });
             },
             onSubmit: _submit,
+            onNativeSubmit: (username, password) => _submit(username: username, password: password),
+            onNativeChanged: _clearErrors,
           ),
         );
       },
