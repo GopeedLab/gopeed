@@ -12,16 +12,30 @@ import (
 	"github.com/MoeForge/moejs"
 	"github.com/MoeForge/moejs/eventloop"
 	"github.com/MoeForge/moejs/webapi"
+	"github.com/dop251/goja"
 )
 
 type Runtime interface {
 	Eval(string) (any, error)
+	// Prepare compiles a call expression once for strictly compilation-free hot calls.
+	Prepare(string) (func() (any, error), error)
 	Close()
 }
 
 type Goja struct{ *production.Engine }
 
 func (g *Goja) Eval(s string) (any, error) { return g.RunString(s) }
+func (g *Goja) Prepare(source string) (func() (any, error), error) {
+	value, err := g.RunString("(function(){return (" + source + ");})")
+	if err != nil {
+		return nil, err
+	}
+	fn, ok := value.(func(goja.FunctionCall) goja.Value)
+	if !ok {
+		return nil, fmt.Errorf("unexpected prepared function type %T", value)
+	}
+	return func() (any, error) { return g.CallFunction(production.JSFunction(fn)) }, nil
+}
 
 type Moe struct {
 	rt   *moejs.Runtime
@@ -91,6 +105,16 @@ func (m *Moe) Eval(source string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	return m.evalScript(script)
+}
+func (m *Moe) Prepare(source string) (func() (any, error), error) {
+	s, err := moejs.CompileScript("prepared.js", source)
+	if err != nil {
+		return nil, err
+	}
+	return func() (any, error) { return m.evalScript(s) }, nil
+}
+func (m *Moe) evalScript(script *moejs.Script) (any, error) {
 	type result struct {
 		value any
 		err   error

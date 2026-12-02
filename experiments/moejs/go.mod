@@ -8,14 +8,14 @@ replace github.com/GopeedLab/gopeed => ../..
 
 require (
 	github.com/GopeedLab/gopeed v0.0.0
-	github.com/MoeForge/moejs v0.0.0-20261113160646-b2c7fed9c42d
+	github.com/MoeForge/moejs v0.1.1
 	github.com/dop251/goja v0.0.0-20260106131823-651366fbe6e3
 	github.com/hajimehoshi/ekuma v0.3.0
 )
 
 require (
 	codeberg.org/gruf/go-ffmpreg v0.6.23-0.20260827095416-df1836cb5be0 // indirect
-	github.com/MoeForge/moego v0.1.0-alpha.1 // indirect
+	github.com/MoeForge/moego v0.1.0-alpha.3 // indirect
 	github.com/andybalholm/brotli v1.2.0 // indirect
 	github.com/dlclark/regexp2 v1.11.5 // indirect
 	github.com/dop251/goja_nodejs v0.0.0-20240728170619-29b559befffc // indirect

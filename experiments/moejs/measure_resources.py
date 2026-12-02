@@ -17,13 +17,14 @@ parser.add_argument('--output-dir', type=Path, default=Path('results'))
 options = parser.add_mutually_exclusive_group()
 options.add_argument('--smoke', action='store_true')
 options.add_argument('--memory-only', action='store_true', help='replace retained samples, keeping saved CPU samples')
+options.add_argument('--cached-only', action='store_true', help='add/replace bundle-cache samples in an existing result set')
 options.add_argument('--summarize-only', action='store_true')
 args = parser.parse_args()
 result_dir = root / args.output_dir
 result_dir.mkdir(parents=True, exist_ok=True)
 if args.repeats < 1:
     parser.error('--repeats must be positive')
-all_workloads = [('cold',20),('warm',200),('retained',1),('retained',8)]
+all_workloads = [('cold',20),('warm',200),('retained',1),('retained',8),('cached',20)]
 workloads = [('cold',2),('warm',2),('retained',2)] if args.smoke else all_workloads
 filename = 'resources-smoke.json' if args.smoke else 'resources.json'
 rows = []
@@ -36,6 +37,9 @@ else:
     if args.memory_only:
         rows = [r for r in json.loads((result_dir/filename).read_text()) if r['mode'] != 'retained']
         workloads = [('retained',1),('retained',8)]
+    if args.cached_only:
+        rows = [r for r in json.loads((result_dir/filename).read_text()) if r['mode'] != 'cached']
+        workloads = [('cached',20)]
     with tempfile.TemporaryDirectory(prefix='gopeed-resource-') as temp:
         for extension in ['bilibili','youtube','twitter']:
             for mode,count in workloads:
@@ -65,7 +69,7 @@ else:
 
 summary = []
 for extension in ['bilibili','youtube','twitter']:
-    for mode,count in (all_workloads if args.memory_only else workloads):
+    for mode,count in (all_workloads if args.memory_only or args.cached_only else workloads):
         for engine in args.engines:
             group = [r for r in rows if (r['extension'],r['mode'],r['count'],r['engine']) == (extension,mode,count,engine)]
             if not group:

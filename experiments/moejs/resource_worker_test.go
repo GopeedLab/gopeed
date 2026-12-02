@@ -124,6 +124,10 @@ func resolveResource(t *testing.T, r Runtime) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return resourceHash(t, value)
+}
+func resourceHash(t *testing.T, value any) string {
+	t.Helper()
 	text, ok := value.(string)
 	if !ok {
 		t.Fatalf("unexpected resolve result %T", value)
@@ -162,12 +166,25 @@ func TestResourceWorker(t *testing.T) {
 	debug.FreeOSMemory()
 	result := resourceResult{Engine: engine, Extension: name, Mode: mode, Count: count, Baseline: snapshot(t)}
 	var retained []Runtime
+	var prepared func() (any, error)
+	var cached func(Runtime) error
+	if mode == "cached" {
+		cached, err = compileBundle(engine, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		debug.FreeOSMemory()
+	}
 	if mode == "warm" {
 		r := resourceRuntime(t, engine, name, src, host)
 		if h := resolveResource(t, r); h != hash {
 			t.Fatal("warm output differs")
 		}
 		retained = append(retained, r)
+		prepared, err = r.Prepare("resolveOnce()")
+		if err != nil {
+			t.Fatal(err)
+		}
 		debug.FreeOSMemory()
 	}
 	var before, after runtime.MemStats
@@ -181,10 +198,21 @@ func TestResourceWorker(t *testing.T) {
 			r = retained[0]
 		case "cold", "retained":
 			r = resourceRuntime(t, engine, name, src, host)
+		case "cached":
+			r = resourceRuntimeCached(t, engine, name, host, cached)
 		default:
 			t.Fatal("unknown RESOURCE_MODE")
 		}
-		h := resolveResource(t, r)
+		var h string
+		if mode == "warm" {
+			value, err := prepared()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h = resourceHash(t, value)
+		} else {
+			h = resolveResource(t, r)
+		}
 		if hash == "" {
 			hash = h
 		} else if h != hash {
@@ -192,7 +220,7 @@ func TestResourceWorker(t *testing.T) {
 		}
 		if mode == "retained" {
 			retained = append(retained, r)
-		} else if mode == "cold" {
+		} else if mode == "cold" || mode == "cached" {
 			r.Close()
 		}
 	}
@@ -210,6 +238,8 @@ func TestResourceWorker(t *testing.T) {
 	debug.FreeOSMemory()
 	result.AfterOSRelease = snapshot(t)
 	runtime.KeepAlive(retained)
+	runtime.KeepAlive(prepared)
+	prepared = nil
 	for _, r := range retained {
 		r.Close()
 	}

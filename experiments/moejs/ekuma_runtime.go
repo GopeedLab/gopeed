@@ -104,14 +104,24 @@ func (e *Ekuma) Close() {
 	e.client.CloseIdleConnections()
 }
 func (e *Ekuma) Eval(source string) (any, error) {
+	s, err := e.vm.ParseScript("evaluation.js", source)
+	if err != nil {
+		return nil, err
+	}
+	return e.evalScript(s)
+}
+func (e *Ekuma) Prepare(source string) (func() (any, error), error) {
+	s, err := e.vm.ParseScript("prepared.js", source)
+	if err != nil {
+		return nil, err
+	}
+	return func() (any, error) { return e.evalScript(s) }, nil
+}
+func (e *Ekuma) evalScript(script *ekuma.Script) (any, error) {
 	ctx, cancel := context.WithTimeout(e.ctx, e.evalTimeout)
 	previous := e.activeCtx
 	e.activeCtx = ctx
 	defer func() { e.activeCtx = previous; cancel() }()
-	script, err := e.vm.ParseScript("evaluation.js", source)
-	if err != nil {
-		return nil, err
-	}
 	v, err := script.Evaluate(ctx)
 	if err != nil {
 		return nil, err
