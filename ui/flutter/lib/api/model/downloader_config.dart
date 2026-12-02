@@ -217,6 +217,9 @@ class ExtraConfig {
   bool notifyWhenNewVersion;
   bool desktopNotification;
   bool showDownloadProgressWindow;
+
+  /// Quit the app once every download task reached a terminal state.
+  bool autoCloseWhenAllTasksDone;
   bool backgroundLocationKeepAlive;
   bool backgroundContinuedProcessing;
   WindowStateConfig windowState;
@@ -238,6 +241,7 @@ class ExtraConfig {
     this.notifyWhenNewVersion = true,
     this.desktopNotification = true,
     this.showDownloadProgressWindow = true,
+    this.autoCloseWhenAllTasksDone = false,
     this.backgroundLocationKeepAlive = false,
     this.backgroundContinuedProcessing = false,
     WindowStateConfig? windowState,
