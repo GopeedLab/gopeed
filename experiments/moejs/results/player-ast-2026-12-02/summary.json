@@ -1,0 +1,72 @@
+{
+  "results": [
+    {
+      "engine": "goja",
+      "successful_runs": 3,
+      "attempted_runs": 3,
+      "setup_seconds": 0.041353625,
+      "wall_seconds": 46.26205525,
+      "total_seconds": 46.257,
+      "parse_seconds": 20.324,
+      "analyze_seconds": 26.311,
+      "extract_seconds": 0.11,
+      "cpu_seconds": 43.263666,
+      "peak_rss_bytes": 1563951104,
+      "wall_min_seconds": 45.364670916,
+      "wall_max_seconds": 49.428706792,
+      "setup_plus_ast_seconds": 46.303408875,
+      "clone_implementation": "extension_polyfill"
+    },
+    {
+      "engine": "moejs",
+      "successful_runs": 3,
+      "attempted_runs": 3,
+      "setup_seconds": 0.032532625,
+      "wall_seconds": 3.982754958,
+      "total_seconds": 3.983,
+      "parse_seconds": 2.148,
+      "analyze_seconds": 1.842,
+      "extract_seconds": 0.004,
+      "cpu_seconds": 3.981105,
+      "peak_rss_bytes": 708837376,
+      "wall_min_seconds": 3.977076916,
+      "wall_max_seconds": 4.028007708,
+      "setup_plus_ast_seconds": 4.015287583,
+      "clone_implementation": "native"
+    },
+    {
+      "engine": "ekuma",
+      "successful_runs": 3,
+      "attempted_runs": 3,
+      "setup_seconds": 0.020445208,
+      "wall_seconds": 5.428128292,
+      "total_seconds": 5.426,
+      "parse_seconds": 2.651,
+      "analyze_seconds": 2.759,
+      "extract_seconds": 0.004,
+      "cpu_seconds": 5.426478,
+      "peak_rss_bytes": 916324352,
+      "wall_min_seconds": 5.399284375,
+      "wall_max_seconds": 5.442201833,
+      "setup_plus_ast_seconds": 5.449317667,
+      "clone_implementation": "extension_polyfill"
+    },
+    {
+      "engine": "wkwebview",
+      "successful_runs": 3,
+      "attempted_runs": 3,
+      "setup_seconds": 0.849324416,
+      "wall_seconds": 0.361379125,
+      "total_seconds": 0.357,
+      "parse_seconds": 0.187,
+      "analyze_seconds": 0.169,
+      "extract_seconds": 0.005,
+      "wall_min_seconds": 0.352684834,
+      "wall_max_seconds": 0.370371292,
+      "setup_plus_ast_seconds": 1.219695708,
+      "clone_implementation": "native"
+    }
+  ],
+  "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+  "failures": []
+}
