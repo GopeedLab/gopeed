@@ -8,6 +8,8 @@
 
 **范围提醒：YouTube 只验证 `onResolve` 元数据，输出仍是原始 watch URL。离线计时使用简化合成响应；Blob mock 不执行生产函数，未跑 WebView/player/PoToken/SABR 媒体准备。它不是从提交链接到媒体流就绪的总耗时。** 具体测试边界和更正见 [BENCHMARKS.md](BENCHMARKS.md#youtube-实际验证到哪一步)。
 
+**新增真实重计算测试：[PLAYER_AST.md](PLAYER_AST.md)**。从播放器准备中单独抽出 AST 解析和签名函数/时间戳提取，四个实际运行环境处理同一份 2.76 MB 的 YouTube `base.js`：goja 约 46.26 秒、moejs 3.98 秒、Ekuma 5.43 秒、原生 WKWebView 0.36 秒，三轮输出完全一致。当前扩展已将此步放在 WebView，不能把它当成仅替换 Go 引擎就能获得的收益；PoToken 本身未在本实验中执行。
+
 - **最新总表与上游 benchmark 审核：[BENCHMARKS.md](BENCHMARKS.md)**。moejs v0.1.1 / Ekuma v0.3.0 / 项目锁定 goja，统一 Go 1.27.4；分别比较冷执行、仅编译、缓存 bundle 后新建环境、已加载环境热执行和两套通用 JS 基准。数据在 [results/benchmark-audit-2026-12-02](results/benchmark-audit-2026-12-02)。
 - 第一轮三引擎比较（2026-12-02）：[EKUMA.md](EKUMA.md)，含完整宿主限制与 Intl 对照。该轮 moejs 使用 11 月快照；原始数据在 [results/ekuma-2026-12-02](results/ekuma-2026-12-02)，复现需 checkout `70f07e96`。
 - 2026-11-14 历史 moejs 调研：[REPORT.md](REPORT.md)、[RESOURCES.md](RESOURCES.md)。使用 Go 1.26.0，原始结果保留；复现原版需 checkout `9504e33a`，不能将新工具链的数字直接拼入旧表。

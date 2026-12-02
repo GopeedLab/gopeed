@@ -15,6 +15,7 @@ require (
 
 require (
 	codeberg.org/gruf/go-ffmpreg v0.6.23-0.20260827095416-df1836cb5be0 // indirect
+	github.com/GopeedLab/webview_go v0.0.0-20260918010912-0d4c27bb7914 // indirect
 	github.com/MoeForge/moego v0.1.0-alpha.3 // indirect
 	github.com/andybalholm/brotli v1.2.0 // indirect
 	github.com/dlclark/regexp2 v1.11.5 // indirect

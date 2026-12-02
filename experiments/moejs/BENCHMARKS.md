@@ -4,6 +4,8 @@
 
 > **计时范围更正：这些秒数不是用户从提交 YouTube 链接到可以开始媒体传输的总等待时间。** 此处只计 `onResolve`，离线输入还是简化的合成 HTTP 响应。完整 bundle 被加载，不等于其完整下载准备流程已经执行。此前聊天将这组数据称为“扩展解析总耗时”容易造成误解，应以本段限定为准。
 
+> **后续已补测真实播放器 AST 重计算**：见 [PLAYER_AST.md](PLAYER_AST.md)。这段此前未计入的真实算法，goja 46.26 秒 / moejs 3.98 秒 / Ekuma 5.43 秒 / 原生 WebView 0.36 秒；当前扩展已在 WebView 内执行它。下表仍仅是较轻的元数据阶段，不能代替该项或完整下载准备。
+
 ## YouTube 实际验证到哪一步
 
 - 单视频 `onResolve` 使用 `withPlayer:false` 初始化 YouTube.js，调用 `getBasicInfo` 读取标题，再生成文件名和任务 labels。返回的 `req.url` 仍是原始 `youtube.com/watch` 页面地址；并不是最终可读取的媒体流。
