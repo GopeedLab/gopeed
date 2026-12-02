@@ -750,6 +750,35 @@ func TestUnknownAPIPathsReturn404(t *testing.T) {
 	}
 }
 
+func TestWebSPAFallback(t *testing.T) {
+	doTest0(func(cfg *model.StartConfig) {
+		cfg.WebEnable = true
+		cfg.WebFS = fstest.MapFS{
+			"index.html":    &fstest.MapFile{Data: []byte("<html>app</html>")},
+			"assets/app.js": &fstest.MapFile{Data: []byte("console.log(1)")},
+		}
+	}, func() {
+		// Deep links have no file on disk, the entry page must be returned so the
+		// single page app can resolve the route itself.
+		for _, path := range []string{"/home/task", "/tasks/9c1e", "/tasks/9c1e/files", "/settings", "/extensions/foo"} {
+			code, body := doHttpRequest0(http.MethodGet, path, map[string]string{"Accept-Encoding": "identity"}, nil)
+			if code != http.StatusOK || !strings.Contains(string(body), "<html>app</html>") {
+				t.Fatalf("%s status %d body %s", path, code, body)
+			}
+		}
+		// Existing assets are still served as files.
+		code, body := doHttpRequest0(http.MethodGet, "/assets/app.js", nil, nil)
+		if code != http.StatusOK || !strings.Contains(string(body), "console.log(1)") {
+			t.Fatalf("asset status %d body %s", code, body)
+		}
+		// Missing assets keep their 404 instead of falling back to the entry page.
+		code, body = doHttpRequest0(http.MethodGet, "/assets/missing.js", nil, nil)
+		if code != http.StatusNotFound || strings.Contains(string(body), "<html>app</html>") {
+			t.Fatalf("missing asset status %d body %s", code, body)
+		}
+	})
+}
+
 func TestTestWebhook(t *testing.T) {
 	doTest(func() {
 		// Set up a mock webhook server

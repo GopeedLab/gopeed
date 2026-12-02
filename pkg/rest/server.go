@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -265,7 +266,8 @@ func buildServer(startCfg *model.StartConfig, continueOnStartup bool) (*http.Ser
 	if startCfg.WebEnable {
 		r.PathPrefix("/fs/tasks").Handler(http.FileServer(new(taskFileSystem)))
 		r.PathPrefix("/fs/extensions").Handler(http.FileServer(new(extensionFileSystem)))
-		r.PathPrefix("/").Handler(gzipMiddleware(http.FileServer(newEmbedCacheFileSystem(http.FS(startCfg.WebFS)))))
+		webFiles := gzipMiddleware(http.FileServer(newEmbedCacheFileSystem(http.FS(startCfg.WebFS))))
+		r.PathPrefix("/").Handler(webSPAFallback(startCfg.WebFS, webFiles))
 	}
 	if enableApiToken || enableWebAuth {
 		writeUnauthorized := func(w http.ResponseWriter, r *http.Request) {
@@ -568,4 +570,25 @@ func WriteStatusJson(w http.ResponseWriter, statusCode int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(statusCode)
 	json.NewEncoder(w).Encode(v)
+}
+
+// webSPAFallback keeps deep links working for the single page web UI, which
+// uses path based routing (for example /tasks/<id>). Those locations have no
+// file on disk, so a reload used to answer with a plain 404. The entry page is
+// returned instead and the app resolves the route itself; requests for missing
+// static assets still get their 404.
+func webSPAFallback(webFS fs.FS, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet || r.Method == http.MethodHead {
+			name := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
+			if name != "" && name != "." && path.Ext(name) == "" {
+				if _, err := fs.Stat(webFS, name); err != nil {
+					r = r.Clone(r.Context())
+					r.URL.Path = "/"
+					r.URL.RawPath = ""
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
