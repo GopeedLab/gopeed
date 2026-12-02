@@ -63,7 +63,10 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     final form = _form;
     if (form != null) {
       if (_submitListener != null) form.removeEventListener('submit', _submitListener);
-      if (_inputListener != null) form.removeEventListener('input', _inputListener);
+      if (_inputListener != null) {
+        form.removeEventListener('input', _inputListener);
+        form.removeEventListener('change', _inputListener);
+      }
     }
     super.dispose();
   }
@@ -81,10 +84,14 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     final form = element as web.HTMLFormElement;
     _form = form;
     form.className = 'gopeed-login-form';
+    form.id = 'gopeed-login-form';
+    form.setAttribute('name', 'gopeed-login');
     form.setAttribute('method', 'post');
-    // An action pointing at the page itself is what makes browsers treat this as
-    // a sign-in form; the submit itself is handled in Dart.
-    form.setAttribute('action', '');
+    // A named form posting to the sign-in endpoint is what password managers
+    // look for when they classify a form; the submit itself is intercepted and
+    // handled in Dart.
+    form.setAttribute('action', '/api/web/login');
+    form.setAttribute('autocomplete', 'on');
     form.setAttribute('novalidate', 'true');
 
     _username = _addField(
@@ -120,14 +127,14 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     form.addEventListener('submit', _submitListener);
     _inputListener = _handleInput.toJS;
     form.addEventListener('input', _inputListener);
+    // Some password managers only dispatch change, not input.
+    form.addEventListener('change', _inputListener);
 
-    _applyConfig();
+    _applyConfig(force: true);
 
-    if (widget.config.enabled) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _username?.focus();
-      });
-    }
+    // Deliberately without autofocus: password managers move focus themselves
+    // while filling, and an autofocus from Flutter races with that and can pull
+    // the caret back to the username field mid-fill.
   }
 
   web.HTMLInputElement _addField(
@@ -165,10 +172,18 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     return input;
   }
 
-  void _applyConfig() {
+  String? _appliedKey;
+
+  void _applyConfig({bool force = false}) {
     final config = widget.config;
     final form = _form;
     if (form == null) return;
+    // Rebuilding writes to disabled/colour on every frame otherwise, and
+    // touching those attributes while a password manager is filling a field can
+    // drop the value it just wrote.
+    final key = _configKey(config);
+    if (!force && key == _appliedKey) return;
+    _appliedKey = key;
 
     _style(form, {
       'display': 'flex',
@@ -277,6 +292,26 @@ String _cssColor(Color color) {
 
 String _hex(int value) => value.toRadixString(16).padLeft(2, '0');
 
+/// Everything [_NativeLoginFormWebState._applyConfig] writes to the DOM. Any
+/// change here means the form has to be restyled.
+String _configKey(LoginNativeFormConfig config) => <Object>[
+      config.enabled,
+      config.height,
+      config.radius,
+      config.errorText,
+      config.usernameLabel,
+      config.passwordLabel,
+      config.submitLabel,
+      config.labelColor.toARGB32(),
+      config.textColor.toARGB32(),
+      config.errorColor.toARGB32(),
+      config.borderColor.toARGB32(),
+      config.inputBackground.toARGB32(),
+      config.buttonBackground.toARGB32(),
+      config.buttonForeground.toARGB32(),
+      config.focusColor.toARGB32(),
+    ].join('\u0001');
+
 /// Chrome paints autofilled inputs with its own background; keep the card's.
 void _ensureStyleSheet() {
   if (web.document.getElementById(_styleElementId) != null) return;
@@ -295,4 +330,30 @@ void _ensureStyleSheet() {
 }
 ''';
   web.document.head?.appendChild(style);
+}
+
+@JS('PasswordCredential')
+external JSAny? get _passwordCredentialConstructor;
+
+/// Offers the credentials to the browser password manager after a successful
+/// sign-in.
+///
+/// The submit is intercepted, so the browser never sees a form submission and
+/// would not offer to save the password on its own. `navigator.credentials
+/// .store` is the supported way to raise that prompt without leaving the page;
+/// browsers that do not implement it simply skip the prompt.
+void storeLoginCredentials({required String username, required String password}) {
+  final constructor = _passwordCredentialConstructor;
+  if (constructor == null) return;
+  final data = <String, String>{'id': username, 'password': password, 'name': username}.jsify();
+  if (data == null) return;
+  JSAny? credential;
+  try {
+    credential = (constructor as JSFunction).callAsConstructor<JSAny?>(<JSAny?>[data]);
+  } catch (_) {
+    // Thrown on browsers without the Credential Management API.
+    return;
+  }
+  if (credential == null) return;
+  (web.window.navigator.credentials as JSObject).callMethod('store'.toJS, <JSAny?>[credential]);
 }

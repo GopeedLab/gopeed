@@ -82,7 +82,7 @@ class LoginForm extends StatelessWidget {
               inputBackground: palette.inputBg,
               buttonBackground: palette.primaryActionBg,
               buttonForeground: palette.primaryActionForeground,
-              focusColor: palette.accent,
+              focusColor: palette.brand,
               radius: AppDesignTokens.controlRadius,
             ),
             onSubmit: onNativeSubmit,
