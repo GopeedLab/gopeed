@@ -45,6 +45,9 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
   final _labels = <web.HTMLLabelElement>[];
   JSFunction? _submitListener;
   JSFunction? _inputListener;
+  JSFunction? _keyDownListener;
+  web.MutationObserver? _hostObserver;
+  int _exposeAttempts = 0;
   bool _submitting = false;
 
   @override
@@ -58,6 +61,7 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     super.didUpdateWidget(oldWidget);
     if (widget.config.enabled) _submitting = false;
     _applyConfig();
+    _exposeToPasswordManagers();
   }
 
   @override
@@ -69,7 +73,9 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
         form.removeEventListener('input', _inputListener);
         form.removeEventListener('change', _inputListener);
       }
+      if (_keyDownListener != null) form.removeEventListener('keydown', _keyDownListener);
     }
+    _hostObserver?.disconnect();
     super.dispose();
   }
 
@@ -131,8 +137,13 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     form.addEventListener('input', _inputListener);
     // Some password managers only dispatch change, not input.
     form.addEventListener('change', _inputListener);
+    // Flutter keeps Tab for its own focus traversal, which would strand the
+    // caret in the username field; the native form walks its own order.
+    _keyDownListener = _handleKeyDown.toJS;
+    form.addEventListener('keydown', _keyDownListener);
 
     _applyConfig(force: true);
+    _exposeToPasswordManagers();
 
     // Deliberately without autofocus: password managers move focus themselves
     // while filling, and an autofocus from Flutter races with that and can pull
@@ -273,6 +284,57 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
   void _handleInput(web.Event event) {
     _submitting = false;
     widget.onChanged();
+  }
+
+  /// Flutter wraps every platform view in a host element it marks
+  /// `aria-hidden="true"`, because Flutter builds its own accessibility tree.
+  /// A real sign-in form must not be hidden that way: browsers then treat the
+  /// fields as decoration, which is exactly what password managers and screen
+  /// readers refuse to fill or read. The flag is dropped on the host and put
+  /// back if the engine ever re-applies it.
+  void _exposeToPasswordManagers() {
+    if (!mounted) return;
+    final host = _form?.parentElement;
+    if (host == null) {
+      // The form is not attached on the frame it is created in.
+      if (_exposeAttempts++ < 20) {
+        Future<void>.delayed(const Duration(milliseconds: 100), _exposeToPasswordManagers);
+      }
+      return;
+    }
+    _exposeAttempts = 0;
+    if (host.hasAttribute('aria-hidden')) host.removeAttribute('aria-hidden');
+    if (_hostObserver != null) return;
+    _hostObserver = web.MutationObserver(((JSArray<web.MutationRecord> records, web.MutationObserver observer) {
+      if (host.hasAttribute('aria-hidden')) host.removeAttribute('aria-hidden');
+    }).toJS);
+    _hostObserver!.observe(
+      host,
+      web.MutationObserverInit(
+        attributes: true,
+        attributeFilter: <JSString>['aria-hidden'.toJS].toJS,
+      ),
+    );
+  }
+
+  /// Tab moves through username, password and the submit button, then wraps.
+  /// Without this Flutter swallows the key and the caret never leaves the
+  /// username field, so the password stays empty and the sign-in is rejected.
+  void _handleKeyDown(web.KeyboardEvent event) {
+    if (event.key != 'Tab') return;
+    final order = <web.HTMLElement>[
+      if (_username != null && !_username!.disabled) _username!,
+      if (_password != null && !_password!.disabled) _password!,
+      if (_submitButton != null && !_submitButton!.disabled) _submitButton!,
+    ];
+    if (order.isEmpty) return;
+    event.preventDefault();
+    final active = web.document.activeElement;
+    final index = order.indexWhere((element) => element == active);
+    final next = event.shiftKey
+        ? (index <= 0 ? order.length - 1 : index - 1)
+        : (index == -1 || index == order.length - 1 ? 0 : index + 1);
+    order[next].focus();
   }
 }
 
