@@ -1,4 +1,6 @@
 import 'dart:js_interop';
+// callMethod / callAsConstructor live here, they are not part of the safe API.
+import 'dart:js_interop_unsafe';
 import 'dart:ui' show Color;
 
 import 'package:flutter/widgets.dart';
@@ -349,11 +351,11 @@ void storeLoginCredentials({required String username, required String password})
   if (data == null) return;
   JSAny? credential;
   try {
-    credential = (constructor as JSFunction).callAsConstructor<JSAny?>(<JSAny?>[data]);
+    credential = (constructor as JSFunction).callAsConstructor<JSAny?>(data);
   } catch (_) {
     // Thrown on browsers without the Credential Management API.
     return;
   }
   if (credential == null) return;
-  (web.window.navigator.credentials as JSObject).callMethod('store'.toJS, <JSAny?>[credential]);
+  (web.window.navigator.credentials as JSObject).callMethod('store'.toJS, credential);
 }
