@@ -7,6 +7,12 @@ import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_loading_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
+import 'login_native_form.dart';
+import 'login_native_form_config.dart';
+
+/// Mirrors the DOM layout built by the native form: two labels (16px line
+/// height, 8px gap), two 41px fields, a 40px error slot and a 40px button.
+const double _nativeFormHeight = 16 * 2 + 8 * 2 + 41 * 2 + AppDesignTokens.space16 + 40 + 40;
 
 class LoginForm extends StatelessWidget {
   const LoginForm({
@@ -19,6 +25,8 @@ class LoginForm extends StatelessWidget {
     required this.onSubmit,
     required this.onUsernameChanged,
     required this.onPasswordChanged,
+    required this.onNativeSubmit,
+    required this.onNativeChanged,
     this.usernameError,
     this.passwordError,
     this.loginError,
@@ -32,6 +40,12 @@ class LoginForm extends StatelessWidget {
   final VoidCallback onSubmit;
   final ValueChanged<String> onUsernameChanged;
   final ValueChanged<String> onPasswordChanged;
+
+  /// Credentials typed into the native form on Web.
+  final LoginNativeFormSubmit onNativeSubmit;
+
+  /// A native form field changed, so stale validation errors can be cleared.
+  final VoidCallback onNativeChanged;
   final String? usernameError;
   final String? passwordError;
   final String? loginError;
@@ -39,6 +53,44 @@ class LoginForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final title = Text(
+      context.l10n.login,
+      key: const ValueKey('login-title'),
+      style: TextStyle(color: palette.textPrimary, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15),
+    );
+    final credentialError = usernameError ?? passwordError;
+    if (NativeLoginForm.isSupported) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          title,
+          const SizedBox(height: AppDesignTokens.space24),
+          NativeLoginForm(
+            key: const ValueKey('login-native-form'),
+            config: LoginNativeFormConfig(
+              usernameLabel: context.l10n.username,
+              passwordLabel: context.l10n.password,
+              submitLabel: context.l10n.login,
+              errorText: credentialError ?? loginError ?? '',
+              enabled: !loading,
+              height: _nativeFormHeight,
+              labelColor: palette.textPrimary,
+              textColor: palette.textPrimary,
+              errorColor: palette.error,
+              borderColor: credentialError == null ? palette.border : palette.error,
+              inputBackground: palette.inputBg,
+              buttonBackground: palette.primaryActionBg,
+              buttonForeground: palette.primaryActionForeground,
+              focusColor: palette.accent,
+              radius: AppDesignTokens.controlRadius,
+            ),
+            onSubmit: onNativeSubmit,
+            onChanged: onNativeChanged,
+          ),
+        ],
+      );
+    }
     return AutofillGroup(
       onDisposeAction: AutofillContextAction.cancel,
       child: FocusTraversalGroup(
@@ -47,11 +99,7 @@ class LoginForm extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              context.l10n.login,
-              key: const ValueKey('login-title'),
-              style: TextStyle(color: palette.textPrimary, fontSize: 30, fontWeight: FontWeight.w700, height: 1.15),
-            ),
+            title,
             const SizedBox(height: AppDesignTokens.space24),
             _LoginField(
               fieldKey: const ValueKey('login-username-field'),
