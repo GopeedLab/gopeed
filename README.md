@@ -40,14 +40,33 @@
 
 ## 🤖 AI Integration
 
-Connect Gopeed to an AI agent and manage downloads with natural language. For example, you can say:
+Connect Gopeed to an AI agent and manage downloads with natural language. For every supported URL or URI, the agent should call `resolve_task` first; this runs matching enabled extensions. Then create tasks according to the returned shape:
 
-> Download the latest Gopeed client for Windows.
+- **A resource `id` is returned:** pass it as `rid` to `create_task`. For multi-file BitTorrent resources, pass the selected original indexes in `opts.selectFiles`.
+- **Independent `res.files` are returned without an `id`:** let the user select files, then call `create_task` once per selected file with the complete `file.req` and `opts: { name: file.name }`. Preserve `file.req` exactly, including `labels`, headers, and other fields. Different extension files may share the same URL and rely on labels to select their processing path; never reconstruct the request from the URL.
+
+For REST clients, submit selected independent files together through `POST /api/v1/tasks/batch` in `reqs`. Build each member from the complete extension request:
+
+```js
+const reqs = selectedFiles.map((file) => ({
+  req: file.req, // preserve labels and every other field
+  opts: { name: file.name },
+}));
+await fetch(`${baseUrl}/api/v1/tasks/batch`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ reqs }),
+});
+```
+
+Resource-ID tasks use `{ rid: result.id, opts: { selectFiles: [...] } }`. Do not call `create_task` with a newly constructed raw URL before resolving it, because that bypasses URL-matching extensions.
+
+Example: a YouTube extension can return separate video and subtitle resources whose request URLs may be identical. Pass each selected `file.req` unchanged so its labels tell the extension how to process it.
 
 | Tool | Description |
 | --- | --- |
-| `resolve_task` | Resolve a download URL or URI and return its resource metadata and files before creating a task. |
-| `create_task` | Create and start a task from a resolved resource ID or a direct download request. |
+| `resolve_task` | Always resolve a supported URL or URI first; runs matching extensions and returns a resource ID or independent files. |
+| `create_task` | Create from a resolved `rid`, or from an exact extension-provided `file.req` with its labels preserved. |
 | `list_tasks` | List tasks, optionally filtering them by ID or status. |
 | `get_task` | Get the request, resource, options, and current progress for one task. |
 | `get_task_status` | Get lightweight runtime status and per-file progress for one task. |
