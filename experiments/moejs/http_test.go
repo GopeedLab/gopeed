@@ -21,7 +21,7 @@ func TestAsyncHTTP(t *testing.T) {
 		fmt.Fprint(w, `{"value":42}`)
 	}))
 	defer server.Close()
-	for _, engine := range []string{"goja", "moejs"} {
+	for _, engine := range []string{"goja", "moejs", "ekuma"} {
 		t.Run(engine, func(t *testing.T) {
 			r, e := newRuntime(engine, true)
 			if e != nil {
@@ -39,6 +39,9 @@ func TestAsyncHTTP(t *testing.T) {
 			// independently require actual cancellation of the server request below.
 			if engine == "goja" {
 				want = "ReferenceError: DOMException is not defined"
+			}
+			if engine == "ekuma" {
+				want = "AbortError: Aborted"
 			}
 			if e != nil || !strings.Contains(fmt.Sprint(v), want) {
 				t.Fatalf("abort value=%v, error=%v", v, e)

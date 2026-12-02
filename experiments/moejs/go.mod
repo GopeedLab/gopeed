@@ -1,6 +1,8 @@
 module github.com/GopeedLab/gopeed/experiments/moejs
 
-go 1.26.0
+go 1.27.0
+
+toolchain go1.27.4
 
 replace github.com/GopeedLab/gopeed => ../..
 
@@ -8,6 +10,7 @@ require (
 	github.com/GopeedLab/gopeed v0.0.0
 	github.com/MoeForge/moejs v0.0.0-20261113160646-b2c7fed9c42d
 	github.com/dop251/goja v0.0.0-20260106131823-651366fbe6e3
+	github.com/hajimehoshi/ekuma v0.3.0
 )
 
 require (
@@ -16,6 +19,7 @@ require (
 	github.com/andybalholm/brotli v1.2.0 // indirect
 	github.com/dlclark/regexp2 v1.11.5 // indirect
 	github.com/dop251/goja_nodejs v0.0.0-20240728170619-29b559befffc // indirect
+	github.com/ebitengine/purego v0.11.3 // indirect
 	github.com/go-sourcemap/sourcemap v2.1.4+incompatible // indirect
 	github.com/google/go-querystring v1.1.0 // indirect
 	github.com/google/pprof v0.0.0-20260115054156-294ebfa9ad83 // indirect

@@ -1,7 +1,9 @@
 package evaluation
 
 import (
+	"context"
 	"fmt"
+	"github.com/hajimehoshi/ekuma"
 	"testing"
 
 	"github.com/MoeForge/moejs"
@@ -11,7 +13,7 @@ import (
 type request struct {
 	URL string `json:"url"`
 }
-type context struct {
+type hostInteropContext struct {
 	Req *request       `json:"req"`
 	Res map[string]any `json:"res"`
 }
@@ -23,7 +25,7 @@ func (r *request) SetURL(s string) { r.URL = s }
 func TestHostInterop(t *testing.T) {
 	for _, name := range []string{"goja", "moejs"} {
 		t.Run(name, func(t *testing.T) {
-			c := &context{Req: &request{URL: "before"}}
+			c := &hostInteropContext{Req: &request{URL: "before"}}
 			code := `ctx.req.url = "after"; ctx.res = {files:[{name:"video.mp4"}]}; typeof ctx.req.setURL`
 			var v any
 			var e error
@@ -80,7 +82,7 @@ func TestFrozenCompatibility(t *testing.T) {
 	t.Log(e)
 }
 func BenchmarkBareRuntime(b *testing.B) {
-	for _, name := range []string{"goja", "moejs-mutable", "moejs-shared"} {
+	for _, name := range []string{"goja", "moejs-mutable", "moejs-shared", "ekuma"} {
 		b.Run(name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
@@ -88,6 +90,16 @@ func BenchmarkBareRuntime(b *testing.B) {
 					r := goja.New()
 					v, e := r.RunString("1+1")
 					if e != nil || v.ToInteger() != 2 {
+						b.Fatal(e)
+					}
+				} else if name == "ekuma" {
+					var vm ekuma.VM
+					s, e := vm.ParseScript("small", "1+1")
+					if e != nil {
+						b.Fatal(e)
+					}
+					v, e := s.Evaluate(context.Background())
+					if e != nil || v.Int() != 2 {
 						b.Fatal(e)
 					}
 				} else {

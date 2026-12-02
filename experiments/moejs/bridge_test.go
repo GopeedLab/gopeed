@@ -48,7 +48,7 @@ func TestBufferedReplay(t *testing.T) {
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
 		t.Run(name, func(t *testing.T) {
 			var want any
-			for _, engine := range []string{"goja", "moejs"} {
+			for _, engine := range []string{"goja", "moejs", "ekuma"} {
 				t.Run(engine, func(t *testing.T) {
 					r := setup(t, engine, name)
 					v, e := r.Eval("Response = BufferedResponse; resolveOnce()")

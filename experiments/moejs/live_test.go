@@ -15,7 +15,7 @@ func TestLiveResolve(t *testing.T) {
 	}
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
 		var want any
-		for _, engine := range []string{"goja", "moejs"} {
+		for _, engine := range []string{"goja", "moejs", "ekuma"} {
 			t.Run(name+"/"+engine, func(t *testing.T) {
 				r, e := newRuntime(engine, true)
 				if e != nil {

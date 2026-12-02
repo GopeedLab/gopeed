@@ -1,4 +1,4 @@
-//go:build !moejs
+//go:build !moejs && !ekuma
 
 package main
 

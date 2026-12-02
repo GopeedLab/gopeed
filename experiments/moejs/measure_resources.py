@@ -12,11 +12,15 @@ root = Path(__file__).resolve().parent
 os.chdir(root)
 parser = argparse.ArgumentParser()
 parser.add_argument('--repeats', type=int, default=5)
+parser.add_argument('--engines', nargs='+', default=['goja','moejs'])
+parser.add_argument('--output-dir', type=Path, default=Path('results'))
 options = parser.add_mutually_exclusive_group()
 options.add_argument('--smoke', action='store_true')
 options.add_argument('--memory-only', action='store_true', help='replace retained samples, keeping saved CPU samples')
 options.add_argument('--summarize-only', action='store_true')
 args = parser.parse_args()
+result_dir = root / args.output_dir
+result_dir.mkdir(parents=True, exist_ok=True)
 if args.repeats < 1:
     parser.error('--repeats must be positive')
 all_workloads = [('cold',20),('warm',200),('retained',1),('retained',8)]
@@ -24,19 +28,20 @@ workloads = [('cold',2),('warm',2),('retained',2)] if args.smoke else all_worklo
 filename = 'resources-smoke.json' if args.smoke else 'resources.json'
 rows = []
 if args.summarize_only:
-    rows = json.loads((root/'results'/filename).read_text())
+    rows = json.loads((result_dir/filename).read_text())
 else:
     (root/'bin').mkdir(exist_ok=True)
     binary = root/'bin/resource-worker.test'
     subprocess.run(['go','test','-pgo=off','-c','-o',str(binary)],check=True)
     if args.memory_only:
-        rows = [r for r in json.loads((root/'results'/filename).read_text()) if r['mode'] != 'retained']
+        rows = [r for r in json.loads((result_dir/filename).read_text()) if r['mode'] != 'retained']
         workloads = [('retained',1),('retained',8)]
     with tempfile.TemporaryDirectory(prefix='gopeed-resource-') as temp:
         for extension in ['bilibili','youtube','twitter']:
             for mode,count in workloads:
                 for repeat in range(args.repeats):
-                    engines = ['goja','moejs'] if repeat % 2 == 0 else ['moejs','goja']
+                    rotation = repeat % len(args.engines)
+                    engines = args.engines[rotation:] + args.engines[:rotation]
                     for engine in engines:
                         output = Path(temp)/'result.json'
                         env = {**os.environ,'GOMAXPROCS':'1','GOGC':'100','GOMEMLIMIT':'off',
@@ -56,12 +61,12 @@ else:
                         cpu = (row['user_cpu_ns']+row['system_cpu_ns'])/count/1e6
                         print(f'{extension}/{mode}/{count}/{engine} repeat={repeat+1}: '
                               f'CPU={cpu:.3f} ms/op, peakRSS={row["after_work"]["process_peak_rss_bytes"]/2**20:.1f} MiB',flush=True)
-                        (root/'results'/filename).write_text(json.dumps(rows,indent=2)+'\n')
+                        (result_dir/filename).write_text(json.dumps(rows,indent=2)+'\n')
 
 summary = []
 for extension in ['bilibili','youtube','twitter']:
     for mode,count in (all_workloads if args.memory_only else workloads):
-        for engine in ['goja','moejs']:
+        for engine in args.engines:
             group = [r for r in rows if (r['extension'],r['mode'],r['count'],r['engine']) == (extension,mode,count,engine)]
             if not group:
                 raise RuntimeError(f'Missing samples for {extension}/{mode}/{count}/{engine}')
@@ -85,4 +90,4 @@ for extension in ['bilibili','youtube','twitter']:
                                 after_close_heap_delta_bytes=med(lambda r:r['after_close_os_release']['heap_alloc_bytes']-r['baseline']['heap_alloc_bytes']),
                                 after_close_rss_bytes=med(lambda r:r['after_close_os_release']['rss_bytes'])))
 name = 'resources-smoke-summary.json' if args.smoke else 'resources-summary.json'
-(root/'results'/name).write_text(json.dumps(summary,indent=2)+'\n')
+(result_dir/name).write_text(json.dumps(summary,indent=2)+'\n')

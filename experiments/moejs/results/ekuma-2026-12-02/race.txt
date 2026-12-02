@@ -1,0 +1,20 @@
+=== RUN   TestEkumaTimersAndURL
+    ekuma_runtime_test.go:46: existing goja URL behavior differs: https://twitter.com/a / https://twitter.com/a?x=a+b&y=%E4%B8%AD
+--- PASS: TestEkumaTimersAndURL (0.09s)
+=== RUN   TestEkumaGoInterop
+    ekuma_runtime_test.go:64: map input is copied; JS writes do not update the Go map
+    ekuma_runtime_test.go:71: ekuma: ValueOf: invalid value of type *evaluation.hostInteropContext
+--- PASS: TestEkumaGoInterop (0.00s)
+=== RUN   TestEkumaResolveWriteback
+    ekuma_runtime_test.go:105: explicit Go request/JS resource bridge validated: BV1BJ4m1e7g8.真实扩展 Replay 测试(P2).1080p.mp4
+--- PASS: TestEkumaResolveWriteback (0.57s)
+=== RUN   TestEkumaCallbackCancellation
+--- PASS: TestEkumaCallbackCancellation (0.07s)
+=== RUN   TestAsyncHTTP
+=== RUN   TestAsyncHTTP/ekuma
+    http_test.go:49: abort rejection: AbortError: Aborted
+    http_test.go:59: default abort probe: AbortError
+--- PASS: TestAsyncHTTP (0.06s)
+    --- PASS: TestAsyncHTTP/ekuma (0.06s)
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	4.115s

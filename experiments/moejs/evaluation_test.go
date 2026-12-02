@@ -36,7 +36,7 @@ func TestExtensionReplay(t *testing.T) {
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
 		t.Run(name, func(t *testing.T) {
 			var want any
-			for _, engine := range []string{"goja", "moejs"} {
+			for _, engine := range []string{"goja", "moejs", "ekuma"} {
 				t.Run(engine, func(t *testing.T) {
 					r := setup(t, engine, name)
 					v, e := r.Eval("resolveOnce()")
@@ -56,7 +56,7 @@ func TestExtensionReplay(t *testing.T) {
 }
 func BenchmarkExtension(b *testing.B) {
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
-		for _, engine := range []string{"goja", "moejs"} {
+		for _, engine := range []string{"goja", "moejs", "ekuma"} {
 			b.Run(name+"/"+engine+"/warm", func(b *testing.B) {
 				r := setup(b, engine, name)
 				if _, e := r.Eval("resolveOnce()"); e != nil {
@@ -100,7 +100,7 @@ func TestExtensionLifecycle(t *testing.T) {
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
 		t.Run(name, func(t *testing.T) {
 			var want any
-			for _, engine := range []string{"goja", "moejs"} {
+			for _, engine := range []string{"goja", "moejs", "ekuma"} {
 				t.Run(engine, func(t *testing.T) {
 					r := setup(t, engine, name)
 					v, e := r.Eval("lifecycleOnce()")
@@ -120,7 +120,7 @@ func TestExtensionLifecycle(t *testing.T) {
 }
 func BenchmarkBufferedTransport(b *testing.B) {
 	for _, name := range []string{"bilibili", "youtube", "twitter"} {
-		for _, engine := range []string{"goja", "moejs"} {
+		for _, engine := range []string{"goja", "moejs", "ekuma"} {
 			b.Run(name+"/"+engine, func(b *testing.B) {
 				r := setup(b, engine, name)
 				if _, e := r.Eval("Response = BufferedResponse; resolveOnce()"); e != nil {

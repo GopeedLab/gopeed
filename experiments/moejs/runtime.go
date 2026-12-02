@@ -37,6 +37,9 @@ func readHostScript(path string) (string, error) {
 func New(name string) (Runtime, error) { return newRuntime(name, false) }
 
 func newRuntime(name string, network bool) (Runtime, error) {
+	if name == "ekuma" {
+		return newEkuma(network)
+	}
 	if name == "goja" {
 		return &Goja{production.NewEngine(nil)}, nil
 	}
