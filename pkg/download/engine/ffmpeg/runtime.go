@@ -144,6 +144,7 @@ func ConvertArguments(opts ConvertOptions) ([]string, error) {
 			return nil, errors.New("ffmpeg: webm audio codec must be copy or opus")
 		}
 	case "matroska":
+		muxer = "matroska"
 	case "":
 		return nil, errors.New("ffmpeg: conversion output format is required")
 	default:
@@ -177,21 +178,27 @@ type Chapter struct {
 	Title   string `json:"title"`
 }
 
-func chapterMetadata(chapters []Chapter) ([]byte, error) {
-	if len(chapters) == 0 {
-		return nil, nil
-	}
+func validateChapters(chapters []Chapter) error {
 	if len(chapters) > 512 {
-		return nil, errors.New("ffmpeg: too many chapters")
+		return errors.New("ffmpeg: too many chapters")
 	}
-	var b strings.Builder
-	b.WriteString(";FFMETADATA1\n")
 	var previousEnd int64
 	for _, chapter := range chapters {
 		if chapter.StartMS < previousEnd || chapter.EndMS <= chapter.StartMS || chapter.EndMS > 365*24*60*60*1000 || len(chapter.Title) > 4096 {
-			return nil, errors.New("ffmpeg: invalid chapter range or title")
+			return errors.New("ffmpeg: invalid chapter range or title")
 		}
 		previousEnd = chapter.EndMS
+	}
+	return nil
+}
+
+func encodeChapterMetadata(chapters []Chapter) []byte {
+	if len(chapters) == 0 {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString(";FFMETADATA1\n")
+	for _, chapter := range chapters {
 		title := strings.Map(func(r rune) rune {
 			if r < 32 || r == 127 {
 				return ' '
@@ -200,11 +207,19 @@ func chapterMetadata(chapters []Chapter) ([]byte, error) {
 		}, chapter.Title)
 		title = strings.NewReplacer("\\", "\\\\", "=", "\\=", ";", "\\;", "#", "\\#").Replace(title)
 		fmt.Fprintf(&b, "[CHAPTER]\nTIMEBASE=1/1000\nSTART=%d\nEND=%d\ntitle=%s\n", chapter.StartMS, chapter.EndMS, title)
-		if b.Len() > 256*1024 {
-			return nil, errors.New("ffmpeg: chapter metadata exceeds size limit")
-		}
 	}
-	return []byte(b.String()), nil
+	return []byte(b.String())
+}
+
+func chapterMetadata(chapters []Chapter) ([]byte, error) {
+	if err := validateChapters(chapters); err != nil {
+		return nil, err
+	}
+	data := encodeChapterMetadata(chapters)
+	if len(data) > 256*1024 {
+		return nil, errors.New("ffmpeg: chapter metadata exceeds size limit")
+	}
+	return data, nil
 }
 
 type chapterInput struct{ *bytes.Reader }
@@ -365,11 +380,8 @@ func RunMediaAcquired(ctx context.Context, inputs [3]Input, out io.Writer, opts 
 		}
 	}
 	if len(opts.Chapters) > 0 {
-		data, err := chapterMetadata(opts.Chapters)
-		if err != nil {
-			return err
-		}
-		sources["chapters"] = &chapterInput{bytes.NewReader(data)}
+		// ArgumentsFor has already validated and size-checked the same chapters.
+		sources["chapters"] = &chapterInput{bytes.NewReader(encodeChapterMetadata(opts.Chapters))}
 	}
 	return runMedia(ctx, sources, args, out)
 }

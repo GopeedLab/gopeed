@@ -28,6 +28,9 @@ func TestMediaArguments(t *testing.T) {
 		{MediaOptions{Format: "mp3"}, "", true},
 		{MediaOptions{Args: []string{"-i", "/etc/passwd"}}, "", true},
 		{MediaOptions{WithSubtitle: true, Args: []string{"-c:a", "aac"}}, "", true},
+		{MediaOptions{Format: "mp4", Args: []string{"-movflags", "faststart"}}, "", true},
+		{MediaOptions{Format: "mp4", Args: []string{"-movflags", "global_sidx"}}, "", true},
+		{MediaOptions{Format: "mp4", Args: []string{"-movflags", "frag_keyframe"}}, "-movflags frag_keyframe+frag_keyframe+empty_moov+default_base_moof", false},
 	}
 	for _, tc := range cases {
 		args, err := ArgumentsFor(tc.opts)
@@ -155,6 +158,25 @@ func TestMediaProcessing(t *testing.T) {
 }
 
 func TestChapterValidation(t *testing.T) {
+	if data, err := chapterMetadata(nil); err != nil || data != nil {
+		t.Fatalf("empty chapters should produce no metadata: %q %v", data, err)
+	}
+	if err := (&chapterInput{}).Close(); err != nil {
+		t.Fatalf("chapter input close should be a no-op: %v", err)
+	}
+	if _, err := chapterMetadata(make([]Chapter, 513)); err == nil {
+		t.Fatal("accepted more than 512 chapters")
+	}
+	large := make([]Chapter, 100)
+	for i := range large {
+		large[i] = Chapter{StartMS: int64(i * 2), EndMS: int64(i*2 + 1), Title: strings.Repeat("x", 4096)}
+	}
+	if _, err := chapterMetadata(large); err == nil || !strings.Contains(err.Error(), "size limit") {
+		t.Fatalf("expected metadata size limit, got %v", err)
+	}
+	if _, err := chapterMetadata([]Chapter{{StartMS: 0, EndMS: 100, Title: "line\n=;#\\"}}); err != nil {
+		t.Fatalf("valid escaped chapter title: %v", err)
+	}
 	for _, chapters := range [][]Chapter{
 		{{StartMS: -1, EndMS: 100}},
 		{{StartMS: 10, EndMS: 10}},
@@ -184,13 +206,17 @@ func TestConvertArguments(t *testing.T) {
 		{"mp4-video-transcode", ConvertOptions{Format: "mp4", Video: &ConvertTrack{Codec: "h264"}, Audio: &ConvertTrack{Codec: "aac"}}, "-c:v libx264", false},
 		{"mp4-video-only", ConvertOptions{Format: "mp4", Video: &ConvertTrack{Codec: "copy"}}, "-map 0:v:0 -c:v copy", false},
 		{"mkv", ConvertOptions{Format: "mkv", Video: &ConvertTrack{Codec: "h264"}, Audio: &ConvertTrack{Codec: "opus"}}, "-f matroska", false},
+		{"matroska", ConvertOptions{Format: "matroska", Video: &ConvertTrack{Codec: "copy"}, Audio: &ConvertTrack{Codec: "copy"}}, "-f matroska", false},
 		{"no-tracks", ConvertOptions{Format: "mp4"}, "", true},
 		{"missing-codec", ConvertOptions{Format: "mp4", Audio: &ConvertTrack{}}, "", true},
 		{"unsupported-video-codec", ConvertOptions{Format: "mp4", Video: &ConvertTrack{Codec: "mpeg4"}}, "", true},
 		{"mp3-with-video", ConvertOptions{Format: "mp3", Video: &ConvertTrack{Codec: "h264"}, Audio: &ConvertTrack{Codec: "mp3"}}, "", true},
 		{"m4a-with-video", ConvertOptions{Format: "m4a", Video: &ConvertTrack{Codec: "h264"}, Audio: &ConvertTrack{Codec: "aac"}}, "", true},
 		{"mp4-vp9", ConvertOptions{Format: "mp4", Video: &ConvertTrack{Codec: "vp9"}}, "", true},
+		{"mp4-audio-opus", ConvertOptions{Format: "mp4", Audio: &ConvertTrack{Codec: "opus"}}, "", true},
 		{"webm-h264", ConvertOptions{Format: "webm", Video: &ConvertTrack{Codec: "h264"}}, "", true},
+		{"webm-audio-aac", ConvertOptions{Format: "webm", Audio: &ConvertTrack{Codec: "aac"}}, "", true},
+		{"empty-format", ConvertOptions{Format: "", Audio: &ConvertTrack{Codec: "copy"}}, "", true},
 		{"unknown-format", ConvertOptions{Format: "avi", Audio: &ConvertTrack{Codec: "copy"}}, "", true},
 	}
 	for _, tc := range cases {
@@ -356,6 +382,45 @@ func TestConvertProcessing(t *testing.T) {
 	})
 }
 
+func TestRunConvertSuccess(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	data, err := os.ReadFile(filepath.Join("..", "testdata", "ffmpeg", "audio.mp4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	input, err := NewDiskInput(ctx, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	if _, err := input.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	input.End(nil)
+	var output bytes.Buffer
+	if err := RunConvert(ctx, input, &output, ConvertOptions{Format: "mp3", Audio: &ConvertTrack{Codec: "mp3"}}); err != nil {
+		t.Fatal(err)
+	}
+	if output.Len() == 0 {
+		t.Fatal("RunConvert returned an empty output")
+	}
+}
+
+func TestRunConvertAcquiredValidation(t *testing.T) {
+	if err := RunConvertAcquired(context.Background(), nil, io.Discard, ConvertOptions{Format: "mp3", Audio: &ConvertTrack{Codec: "mp3"}}); err == nil || !strings.Contains(err.Error(), "missing conversion input") {
+		t.Fatalf("expected missing conversion input error, got %v", err)
+	}
+	input, err := NewDiskInput(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	if err := RunConvertAcquired(context.Background(), input, io.Discard, ConvertOptions{Format: "avi", Audio: &ConvertTrack{Codec: "copy"}}); err == nil || !strings.Contains(err.Error(), "unsupported conversion output format") {
+		t.Fatalf("expected unsupported format error, got %v", err)
+	}
+}
+
 func TestConvertValidationAndCancellation(t *testing.T) {
 	input, err := NewDiskInput(context.Background(), t.TempDir())
 	if err != nil {
@@ -369,5 +434,54 @@ func TestConvertValidationAndCancellation(t *testing.T) {
 	}
 	if err := RunConvert(context.Background(), nil, io.Discard, ConvertOptions{Format: "mp3", Audio: &ConvertTrack{Codec: "mp3"}}); err == nil || !strings.Contains(err.Error(), "missing conversion input") {
 		t.Fatalf("expected missing input error, got %v", err)
+	}
+	if err := RunConvert(context.Background(), input, io.Discard, ConvertOptions{Format: "avi", Audio: &ConvertTrack{Codec: "copy"}}); err == nil || !strings.Contains(err.Error(), "unsupported conversion output format") {
+		t.Fatalf("expected invalid conversion error, got %v", err)
+	}
+}
+
+func TestRunConvertCancellationWhileWaitingForWASMSlot(t *testing.T) {
+	first, err := Acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first()
+	second, err := Acquire(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second()
+	input, err := NewDiskInput(context.Background(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer input.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	finished := make(chan error, 1)
+	go func() {
+		finished <- RunConvert(ctx, input, io.Discard, ConvertOptions{Format: "mp3", Audio: &ConvertTrack{Codec: "mp3"}})
+	}()
+	cancel()
+	select {
+	case err := <-finished:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context cancellation, got %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("conversion did not stop while waiting for a WASM slot")
+	}
+}
+
+func TestRunMediaAcquiredRejectsMissingInputs(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := RunMediaAcquired(ctx, [3]Input{}, io.Discard, MediaOptions{Format: "mp4"}); err == nil || !strings.Contains(err.Error(), "missing video input") {
+		t.Fatalf("expected missing video input error, got %v", err)
+	}
+	if err := RunMediaAcquired(ctx, [3]Input{}, io.Discard, MediaOptions{Format: "mp4", Args: []string{"-i", "/etc/passwd"}}); err == nil || !strings.Contains(err.Error(), "unsupported output option") {
+		t.Fatalf("expected invalid media options error, got %v", err)
+	}
+	if err := Run(ctx, nil, nil, io.Discard, "mp4", []string{"-i", "/etc/passwd"}); err == nil || !strings.Contains(err.Error(), "unsupported output option") {
+		t.Fatalf("expected invalid Run arguments error, got %v", err)
 	}
 }

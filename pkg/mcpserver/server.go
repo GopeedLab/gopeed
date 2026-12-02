@@ -20,8 +20,12 @@ import (
 const developmentVersion = "dev"
 
 const serverInstructions = "Gopeed is a download manager for HTTP, HTTPS, BitTorrent, magnet, and ED2K resources. " +
-	"When the user asks to download a resource and provides a supported URL or URI, use create_task. " +
-	"Use resolve_task first when the user needs resource metadata or wants to select files before creating the task. " +
+	"When the user provides a supported URL or URI, always call resolve_task before creating tasks; it runs matching enabled extensions. " +
+	"Inspect the result: if it has an id, create_task with rid; for multi-file BitTorrent resources, use opts.selectFiles with indexes from res.files. " +
+	"If the result has independent res.files instead of an id, let the user select files and call create_task once per selected file with the exact file.req and opts.name set to file.name. " +
+	"Preserve every field in extension-provided file.req, especially labels; never rebuild it from its URL because labels may distinguish files that share the same URL. " +
+	"For REST batch creation, send selected members to POST /api/v1/tasks/batch in reqs, using rid or the complete req plus opts.name as appropriate. " +
+	"Do not send a newly reconstructed raw URL directly to create_task when it should pass through an extension. " +
 	"If the user has not provided a concrete URL or URI, ask for one instead of inventing it."
 
 // NewHandler returns a stateless Streamable HTTP MCP handler.
@@ -172,9 +176,9 @@ func requestExtraSchema() *jsonschema.Schema {
 	btSchema.Properties["trackers"].Type = "array"
 
 	return &jsonschema.Schema{
-		Type:        "object",
-		Description: "Protocol-specific request settings. Must match exactly one of the HTTP or BitTorrent schemas.",
-		OneOf:       []*jsonschema.Schema{httpSchema, btSchema},
+		Types:       []string{"object", "null"},
+		Description: "Optional protocol-specific request settings. Null means no settings; otherwise the object must match the HTTP or BitTorrent schema.",
+		OneOf:       []*jsonschema.Schema{httpSchema, btSchema, {Type: "null"}},
 	}
 }
 
@@ -352,7 +356,7 @@ func registerTools(server *mcp.Server, downloader *download.Downloader) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:         "resolve_task",
 		Title:        "Resolve task",
-		Description:  "Resolve an HTTP, HTTPS, BitTorrent, magnet, or ED2K request and return its resource metadata and files. This runs URL-matching Gopeed extensions (for example YouTube). For extension-supported URLs, call this first and pass the returned id as rid to create_task.",
+		Description:  "Always resolve a supported URL or URI before creating tasks. This runs matching enabled Gopeed extensions and returns res plus either a resource id or independent res.files. If id is present, use it as create_task.rid. If res.files is present without id, let the user select files and create each selected file using its exact file.req (including labels) and opts.name=file.name. Do not rebuild extension file.req from its URL. For BitTorrent multi-file resources, use the returned id with opts.selectFiles.",
 		InputSchema:  downloadInputSchema[resolveTaskInput](),
 		OutputSchema: toolOutputSchema[resolveTaskOutput](),
 		Annotations:  &mcp.ToolAnnotations{ReadOnlyHint: true, OpenWorldHint: &openWorld},
@@ -378,7 +382,7 @@ func registerTools(server *mcp.Server, downloader *download.Downloader) {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "create_task",
 		Title:       "Create task",
-		Description: "Create and start a Gopeed download task. For URLs handled by Gopeed extensions (for example YouTube), call resolve_task first and pass its returned id as rid so the extension can resolve the media and apply its settings. Passing req directly creates a direct task and bypasses URL-matching extension resolution. Also accepts BitTorrent, magnet, and ED2K requests.",
+		Description: "Create and start a task after resolve_task. If its result has id, pass that value as rid; for BitTorrent multi-file resources, use opts.selectFiles with the original res.files indexes. If an extension returns independent res.files without id, pass the selected file's complete file.req as req and set opts.name to file.name. Preserve file.req exactly, especially labels, because different extension files may share a URL. A newly constructed raw req bypasses URL resolution and is only for an intentional direct download. Also accepts BitTorrent, magnet, and ED2K requests.",
 		InputSchema: downloadInputSchema[createTaskInput](),
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: &nondestructive, OpenWorldHint: &openWorld},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, input *createTaskInput) (*mcp.CallToolResult, *createTaskOutput, error) {

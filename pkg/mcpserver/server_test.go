@@ -6,9 +6,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -82,8 +85,25 @@ func TestStreamableHTTPTools(t *testing.T) {
 	if resolveTaskTool == nil || createTaskTool == nil {
 		t.Fatal("download tools not found")
 	}
-	if !strings.Contains(resolveTaskTool.Description, "Gopeed extensions") || !strings.Contains(createTaskTool.Description, "resolve_task first") || !strings.Contains(createTaskTool.Description, "bypasses URL-matching extension resolution") {
-		t.Fatalf("MCP descriptions do not explain the extension-aware resolve_task -> create_task flow: resolve=%q create=%q", resolveTaskTool.Description, createTaskTool.Description)
+	for _, instruction := range []string{
+		"always call resolve_task before creating tasks",
+		"exact file.req",
+		"especially labels",
+		"POST /api/v1/tasks/batch",
+	} {
+		if !strings.Contains(serverInstructions, instruction) {
+			t.Errorf("global MCP instructions are missing %q: %s", instruction, serverInstructions)
+		}
+	}
+	for _, instruction := range []string{"Always resolve a supported URL or URI", "res.files", "exact file.req", "opts.selectFiles"} {
+		if !strings.Contains(resolveTaskTool.Description, instruction) {
+			t.Errorf("resolve_task description is missing %q: %s", instruction, resolveTaskTool.Description)
+		}
+	}
+	for _, instruction := range []string{"after resolve_task", "opts.name", "labels", "opts.selectFiles"} {
+		if !strings.Contains(createTaskTool.Description, instruction) {
+			t.Errorf("create_task description is missing %q: %s", instruction, createTaskTool.Description)
+		}
 	}
 	if instructions := session.InitializeResult().Instructions; instructions != serverInstructions {
 		t.Fatalf("server instructions = %q, want %q", instructions, serverInstructions)
@@ -96,14 +116,17 @@ func TestStreamableHTTPTools(t *testing.T) {
 		if bytes.Contains(inputSchema, []byte(`"extra":true`)) {
 			t.Fatalf("%s input schema contains unconstrained boolean schema for extra: %s", tool.Name, inputSchema)
 		}
+		if !bytes.Contains(inputSchema, []byte(`"labels"`)) {
+			t.Fatalf("%s input schema does not expose request labels needed by extension-resolved files: %s", tool.Name, inputSchema)
+		}
 		var schema map[string]any
 		if err := json.Unmarshal(inputSchema, &schema); err != nil {
 			t.Fatal(err)
 		}
 		reqExtra := nestedSchemaProperty(t, schema, "req", "extra")
 		branches, ok := reqExtra["oneOf"].([]any)
-		if reqExtra["type"] != "object" || !ok || len(branches) != 2 {
-			t.Fatalf("%s req.extra schema = %#v, want an object with two oneOf branches", tool.Name, reqExtra)
+		if !schemaIncludesType(reqExtra, "object") || !schemaIncludesType(reqExtra, "null") || !ok || len(branches) != 3 {
+			t.Fatalf("%s req.extra schema = %#v, want HTTP, BitTorrent, or null", tool.Name, reqExtra)
 		}
 		if tool.Name == "resolve_task" {
 			properties := schema["properties"].(map[string]any)
@@ -201,8 +224,9 @@ func TestStreamableHTTPTools(t *testing.T) {
 		Name: "create_task",
 		Arguments: map[string]any{
 			"req": map[string]any{
-				"url":   downloadServer.URL,
-				"extra": map[string]any{"header": map[string]any{"X-Gopeed-Test": "mcp-object"}},
+				"url":    downloadServer.URL,
+				"extra":  map[string]any{"header": map[string]any{"X-Gopeed-Test": "mcp-object"}},
+				"labels": map[string]any{"mediaKind": "subtitle", "language": "en"},
 			},
 			"opts": map[string]any{"path": t.TempDir()},
 		},
@@ -214,6 +238,19 @@ func TestStreamableHTTPTools(t *testing.T) {
 		t.Fatalf("create_task returned tool error: %+v", result.Content)
 	}
 	created := result.StructuredContent.(map[string]any)
+	getCreated, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "get_task",
+		Arguments: map[string]any{"id": created["id"]},
+	})
+	if err != nil || getCreated.IsError {
+		t.Fatalf("get_task after extension-file create: result=%+v err=%v", getCreated, err)
+	}
+	task := getCreated.StructuredContent.(map[string]any)["task"].(map[string]any)
+	req := task["req"].(map[string]any)
+	labels := req["labels"].(map[string]any)
+	if labels["mediaKind"] != "subtitle" || labels["language"] != "en" {
+		t.Fatalf("extension request labels were not preserved: %#v", labels)
+	}
 	for _, name := range []string{"get_task", "get_task_stats"} {
 		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
 			Name:      name,
@@ -268,5 +305,111 @@ func TestStreamableHTTPRejectsCrossOriginRequest(t *testing.T) {
 
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusForbidden)
+	}
+}
+
+func TestDownloadRequestPreservesExtensionLabels(t *testing.T) {
+	labels := map[string]string{
+		"mediaKind": "subtitle",
+		"language":  "zh-Hans",
+		"format":    "srt",
+	}
+	req, err := (&downloadRequest{
+		URL:    "https://www.youtube.com/api/timedtext?v=example",
+		RawURL: "https://www.youtube.com/watch?v=example",
+		Labels: labels,
+	}).baseRequest()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(req.Labels, labels) {
+		t.Fatalf("request labels = %#v, want %#v", req.Labels, labels)
+	}
+	if req.RawURL != "https://www.youtube.com/watch?v=example" {
+		t.Fatalf("raw URL was not preserved: %q", req.RawURL)
+	}
+}
+
+// Resolve two independent files with the same URL through a real extension,
+// then send each complete request back through the MCP transport.
+func TestMCPResolvedExtensionFilesRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	d := download.NewDownloader(&download.DownloaderConfig{
+		Storage: download.NewMemStorage(), StorageDir: t.TempDir(),
+	})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	folder := t.TempDir()
+	manifest := `{"name":"mcp-roundtrip","title":"MCP roundtrip","version":"0.0.1","scripts":[{"event":"onResolve","match":{"urls":["*://example.test/*"]},"entry":"index.js"},{"event":"onStart","match":{"labels":["mcp-fixture"]},"entry":"index.js"}]}`
+	script := `gopeed.events.onResolve(ctx => {
+      ctx.res = { files: ["video","subtitle"].map(kind => ({
+        name: kind + ".txt",
+        req: {url:ctx.req.url, labels:{"mcp-fixture":"1",kind}}
+      })) };
+    });
+    gopeed.events.onStart(async ctx => {
+      const kind=ctx.task.meta.req.labels.kind;
+      const url=await gopeed.runtime.blob.createObjectURL(new Blob([kind],{type:"text/plain"}));
+      await ctx.task.meta.req.setUrl(url);
+    });`
+	for name, content := range map[string]string{"manifest.json": manifest, "index.js": script} {
+		if err := os.WriteFile(filepath.Join(folder, name), []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := d.InstallExtensionByFolder(folder, false); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(NewHandler(d))
+	defer srv.Close()
+	session, err := mcp.NewClient(&mcp.Implementation{Name: "roundtrip", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: srv.URL}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer session.Close()
+	call := func(name string, args map[string]any) map[string]any {
+		t.Helper()
+		r, err := session.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.IsError {
+			b, _ := json.Marshal(r.Content)
+			t.Fatalf("%s: %s (args: %#v)", name, b, args)
+		}
+		return r.StructuredContent.(map[string]any)
+	}
+	result := call("resolve_task", map[string]any{"req": map[string]any{"url": "https://example.test/media"}})
+	if id, _ := result["id"].(string); id != "" {
+		t.Fatalf("unexpected resource ID %q", id)
+	}
+	files := result["res"].(map[string]any)["files"].([]any)
+	if len(files) != 2 {
+		t.Fatalf("files = %v", files)
+	}
+	output := t.TempDir()
+	for _, value := range files {
+		file := value.(map[string]any)
+		req := file["req"].(map[string]any)
+		created := call("create_task", map[string]any{"req": req, "opts": map[string]any{"name": file["name"], "path": output}})
+		task := call("get_task", map[string]any{"id": created["id"]})["task"].(map[string]any)
+		if !reflect.DeepEqual(task["req"].(map[string]any)["labels"], req["labels"]) {
+			t.Fatalf("labels lost: %v", task)
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for _, kind := range []string{"video", "subtitle"} {
+		for {
+			data, err := os.ReadFile(filepath.Join(output, kind+".txt"))
+			if err == nil && string(data) == kind {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s download: data=%q err=%v", kind, data, err)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
 	}
 }

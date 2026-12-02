@@ -568,3 +568,46 @@ func TestFFmpegConvertCancellationAndValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestFFmpegCancelBeforeInputFactoryStarts(t *testing.T) {
+	e := NewEngine(nil)
+	defer e.Close()
+	result, err := e.RunString(`(async()=>{
+	  let called = false;
+	  const stream = __gopeed_ffmpeg.convert({
+	    input: async () => { called = true; return { url: 'https://example.test/audio.mp4' }; },
+	    output: { format: 'mp3', audio: { codec: 'mp3' } },
+	  });
+	  await stream.cancel();
+	  await new Promise(resolve => setTimeout(resolve, 20));
+	  return called;
+	})()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(result) != "false" {
+		t.Fatalf("input factory ran after cancellation: %v", result)
+	}
+}
+
+func TestFFmpegStartRejectsInvalidConvertOptions(t *testing.T) {
+	e := NewEngine(nil)
+	defer e.Close()
+	result, err := e.RunString(`(()=>{
+	  const id = __gopeed_ffmpeg_create({ convert: { format: 'mp3', audio: { codec: 'mp3' } } });
+	  try {
+	    __gopeed_ffmpeg_start(id, { convert: { format: 'avi', audio: { codec: 'copy' } } });
+	    return false;
+	  } catch (error) {
+	    return /unsupported conversion output format/.test(error.message);
+	  } finally {
+	    __gopeed_ffmpeg_cancel(id);
+	  }
+	})()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(result) != "true" {
+		t.Fatalf("invalid conversion options were not rejected at start: %v", result)
+	}
+}

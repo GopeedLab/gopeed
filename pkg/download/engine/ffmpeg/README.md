@@ -254,13 +254,15 @@ for the non-seekable WASM output.
 
 ## Agent / MCP automation
 
-For YouTube or other URLs handled by Gopeed extensions, an agent should call
-MCP `resolve_task` first and pass the returned resource `id` as `rid` to
-`create_task`. The equivalent REST flow is `POST /api/v1/resolve`, followed by
-`POST /api/v1/tasks` with the returned `rid`. This runs the URL-matching
-extension's `onResolve` hook and carries its resolved file list and global
-preferences into the task. Passing a raw `req` directly to `create_task` is a
-direct-download path and intentionally bypasses URL-matching extension
-resolution. The extension's saved global media preferences are therefore
-reused without per-download dialogs or an additional agent-specific settings
-API.
+Call MCP `resolve_task` first for supported URLs so matching enabled
+extensions can run `onResolve`. If the result contains an `id`, pass it as
+`rid` to `create_task`; for multi-file BitTorrent resources use the original
+file indexes in `opts.selectFiles`. If it returns independent `res.files`
+without an ID, create each selected file with its complete `file.req` and
+`opts.name = file.name`. Preserve all request fields, especially labels, even
+when multiple files share the same URL.
+
+REST clients can submit the same selected members in `reqs` through
+`POST /api/v1/tasks/batch`. See the [batch API documentation](../../../../_docs/task-batch-api.md).
+Do not reconstruct a raw URL request in place of an extension-resolved file
+request: this bypasses URL-matching resolution and loses its processing context.
