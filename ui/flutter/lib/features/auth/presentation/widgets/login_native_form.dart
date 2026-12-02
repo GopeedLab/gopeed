@@ -34,3 +34,10 @@ class NativeLoginForm extends StatelessWidget {
     return platform.buildLoginNativeForm(config: config, onSubmit: onSubmit, onChanged: onChanged);
   }
 }
+
+/// Offers the credentials to the browser password manager once the sign-in
+/// succeeded, so the next visit can autofill them. No-op off Web.
+void storeWebLoginCredentials({required String username, required String password}) {
+  if (!kIsWeb) return;
+  platform.storeLoginCredentials(username: username, password: password);
+}

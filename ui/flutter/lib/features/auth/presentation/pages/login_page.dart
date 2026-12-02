@@ -14,6 +14,7 @@ import '../../../../shared/theme/app_palette.dart';
 import '../../application/web_auth_controller.dart';
 import '../widgets/login_brand_art.dart';
 import '../widgets/login_form.dart';
+import '../widgets/login_native_form.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -66,6 +67,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       setState(() => _loginFailure = failure);
       return;
     }
+
+    // The submit is intercepted, so the browser never sees a form submission and
+    // would not offer to save the password by itself.
+    storeWebLoginCredentials(username: usernameValue, password: passwordValue);
 
     setState(() => _completingLogin = true);
     try {
