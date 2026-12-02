@@ -114,7 +114,7 @@ RSS 与存活堆是两种指标。Ekuma 在大 bundle 的进程峰值上更低�
 在 macOS arm64，同一探针开启可选 Intl 后，Ekuma 从 **7.10 MiB 增至 15.43 MiB**；gzip 从 2.71 MiB 增至 9.66 MiB。
 
 
-本轮不导入可选的 `ekuma/intl`，三个被测扩展的解析不依赖它。需要 Intl 时应单独核算其数据表成本，不应沿用无 Intl 的体积结论。
+项目锁定的 goja 没有内置 Intl；实测 `typeof Intl` 返回 `undefined`。Ekuma 默认不导入 Intl 时也返回 `undefined`，显式导入 `ekuma/intl` 后返回 `object`，见 [intl-probe.txt](results/ekuma-2026-12-02/intl-probe.txt)。因此上表的 goja / Ekuma 默认体积比较双方均不带 Intl。开启 Ekuma Intl 的额外体积属于新增国际化能力的成本，不计入本次默认替换成本。三个被测扩展的解析不依赖 Intl。
 
 | CLI 目标 | 原生产 goja (MiB) | 再加 moejs/webapi (MiB) | 再加 Ekuma core (MiB) |
 | --- | ---: | ---: | ---: |
