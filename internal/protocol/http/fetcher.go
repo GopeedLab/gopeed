@@ -518,6 +518,15 @@ func (f *Fetcher) Resolve(req *base.Request) error {
 	contentRange := resp.Header.Get(base.HttpHeaderContentRange)
 	if acceptRanges == base.HttpHeaderBytes || strings.HasPrefix(contentRange, base.HttpHeaderBytes) {
 		res.Range = true
+	} else if f.probeRangeSupport(ctx, resp) {
+		res.Range = true
+	}
+	if err := ctx.Err(); err != nil {
+		// Resolve was cancelled during the probe.
+		resp.Body.Close()
+		reqCancel()
+		f.setState(stateError)
+		return err
 	}
 
 	// A partial response describes one segment, not the whole resource.
