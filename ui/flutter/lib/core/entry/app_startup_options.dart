@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/model/downloader_config.dart';
+
 final appStartupOptionsProvider = Provider<AppStartupOptions>((_) => const AppStartupOptions(hidden: false));
 
 class AppStartupOptions {
-  const AppStartupOptions({required this.hidden});
+  const AppStartupOptions({required this.hidden, this.minimized = false});
 
   factory AppStartupOptions.fromArgs(List<String> args) {
     return AppStartupOptions(
@@ -12,9 +14,17 @@ class AppStartupOptions {
   }
 
   final bool hidden;
+  final bool minimized;
 
   AppStartupOptions withInitialUri(Uri? uri) {
     return AppStartupOptions(hidden: hidden || (uri != null && isSilentGopeedWakeUri(uri)));
+  }
+
+  /// Applies the user's startup window setting. An already hidden start, such
+  /// as launch at startup, stays hidden.
+  AppStartupOptions withWindowMode(StartupWindowMode mode) {
+    if (hidden) return this;
+    return AppStartupOptions(hidden: mode == StartupWindowMode.tray, minimized: mode == StartupWindowMode.minimized);
   }
 }
 

@@ -15,7 +15,7 @@ class AppWindowBootstrap {
     'gopeed/progress_window',
   ).invokeMethod<void>('setSize', {'width': size.width.round(), 'height': size.height.ceil()});
 
-  static Future<void> setupMainWindow({bool hidden = false}) async {
+  static Future<void> setupMainWindow({bool hidden = false, bool minimized = false}) async {
     if (!AppWindowChrome.isDesktopWindow) {
       return;
     }
@@ -38,22 +38,30 @@ class AppWindowBootstrap {
       if (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS) {
         await windowManager.setHasShadow(true);
       }
-      if (!hidden) {
+      if (minimized) {
+        await windowManager.show(inactive: true);
+        await windowManager.minimize();
+      } else if (!hidden) {
         await windowManager.show();
         await windowManager.focus();
       }
     });
   }
 
-  static Future<void> restoreMainWindowState(WindowStateConfig windowState, {required bool hidden}) async {
+  static Future<void> restoreMainWindowState(
+    WindowStateConfig windowState, {
+    required bool hidden,
+    bool minimized = false,
+  }) async {
     final width = windowState.width;
     final height = windowState.height;
     if (width != null && height != null && width > 0 && height > 0) {
       await windowManager.setSize(Size(width, height));
       await windowManager.center();
     }
-    // On Windows, maximizing a hidden window also shows it.
-    if (!hidden && windowState.isMaximized) {
+    // On Windows, maximizing a hidden window also shows it, and maximizing a
+    // minimized one restores it.
+    if (!hidden && !minimized && windowState.isMaximized) {
       await windowManager.maximize();
     }
   }
