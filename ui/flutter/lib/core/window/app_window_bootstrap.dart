@@ -15,7 +15,7 @@ class AppWindowBootstrap {
     'gopeed/progress_window',
   ).invokeMethod<void>('setSize', {'width': size.width.round(), 'height': size.height.ceil()});
 
-  static Future<void> setupMainWindow({bool hidden = false}) async {
+  static Future<void> setupMainWindow({bool hidden = false, bool minimized = false}) async {
     if (!AppWindowChrome.isDesktopWindow) {
       return;
     }
@@ -38,7 +38,10 @@ class AppWindowBootstrap {
       if (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS) {
         await windowManager.setHasShadow(true);
       }
-      if (!hidden) {
+      if (minimized) {
+        await windowManager.show(inactive: true);
+        await windowManager.minimize();
+      } else if (!hidden) {
         await windowManager.show();
         await windowManager.focus();
       }
