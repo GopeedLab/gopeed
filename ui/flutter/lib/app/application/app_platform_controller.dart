@@ -64,6 +64,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   bool _started = false;
   String? _trayLocaleConfig;
   StartupWindowMode? _startupWindowMode;
+  WindowStateConfig? _windowStateAwaitingRestore;
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
   bool _runAsMenubarApp = false;
@@ -142,11 +143,13 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     final extra = ref.read(appRuntimeControllerProvider).value!.downloaderConfig.extra;
     await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
     final startupOptions = ref.read(appStartupOptionsProvider);
-    await AppWindowBootstrap.restoreMainWindowState(
-      extra.windowState,
-      hidden: startupOptions.hidden,
-      minimized: startupOptions.minimized,
-    );
+    // A minimized window ignores size changes and maximizing would restore it,
+    // so its saved state waits for the first restore.
+    if (startupOptions.minimized) {
+      _windowStateAwaitingRestore = extra.windowState;
+    } else {
+      await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: startupOptions.hidden);
+    }
     await _syncStartupWindowPreference(extra.startupWindowMode);
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
@@ -437,6 +440,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     // Windows requires a foreground menu owner to dismiss on outside clicks.
     // ignore: deprecated_member_use
     trayManager.popUpContextMenu(bringAppToFront: true);
+  }
+
+  @override
+  void onWindowRestore() {
+    final windowState = _windowStateAwaitingRestore;
+    if (windowState == null) return;
+    _windowStateAwaitingRestore = null;
+    unawaited(AppWindowBootstrap.restoreMainWindowState(windowState, hidden: false));
   }
 
   @override
