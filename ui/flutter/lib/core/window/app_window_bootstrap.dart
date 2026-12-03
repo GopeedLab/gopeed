@@ -48,20 +48,15 @@ class AppWindowBootstrap {
     });
   }
 
-  static Future<void> restoreMainWindowState(
-    WindowStateConfig windowState, {
-    required bool hidden,
-    bool minimized = false,
-  }) async {
+  static Future<void> restoreMainWindowState(WindowStateConfig windowState, {required bool hidden}) async {
     final width = windowState.width;
     final height = windowState.height;
     if (width != null && height != null && width > 0 && height > 0) {
       await windowManager.setSize(Size(width, height));
       await windowManager.center();
     }
-    // On Windows, maximizing a hidden window also shows it, and maximizing a
-    // minimized one restores it.
-    if (!hidden && !minimized && windowState.isMaximized) {
+    // On Windows, maximizing a hidden window also shows it.
+    if (!hidden && windowState.isMaximized) {
       await windowManager.maximize();
     }
   }
