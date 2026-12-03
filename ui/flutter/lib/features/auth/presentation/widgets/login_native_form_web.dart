@@ -73,7 +73,7 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
         form.removeEventListener('input', _inputListener);
         form.removeEventListener('change', _inputListener);
       }
-      if (_keyDownListener != null) form.removeEventListener('keydown', _keyDownListener);
+      if (_keyDownListener != null) web.window.removeEventListener('keydown', _keyDownListener, true.toJS);
     }
     _hostObserver?.disconnect();
     super.dispose();
@@ -138,9 +138,11 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
     // Some password managers only dispatch change, not input.
     form.addEventListener('change', _inputListener);
     // Flutter keeps Tab for its own focus traversal, which would strand the
-    // caret in the username field; the native form walks its own order.
+    // caret in the username field; the native form walks its own order. Flutter
+    // handles the key on `window` in the capture phase and stops it there, so
+    // the listener has to sit at the same place.
     _keyDownListener = _handleKeyDown.toJS;
-    form.addEventListener('keydown', _keyDownListener);
+    web.window.addEventListener('keydown', _keyDownListener, true.toJS);
 
     _applyConfig(force: true);
     _exposeToPasswordManagers();
@@ -322,19 +324,27 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
   /// username field, so the password stays empty and the sign-in is rejected.
   void _handleKeyDown(web.KeyboardEvent event) {
     if (event.key != 'Tab') return;
+    final active = web.document.activeElement;
     final order = <web.HTMLElement>[
       if (_username != null && !_username!.disabled) _username!,
       if (_password != null && !_password!.disabled) _password!,
       if (_submitButton != null && !_submitButton!.disabled) _submitButton!,
     ];
-    if (order.isEmpty) return;
-    event.preventDefault();
-    final active = web.document.activeElement;
     final index = order.indexWhere((element) => element == active);
+    // Leave Tab alone everywhere else on the page.
+    if (index == -1) return;
+    event.preventDefault();
     final next = event.shiftKey
-        ? (index <= 0 ? order.length - 1 : index - 1)
-        : (index == -1 || index == order.length - 1 ? 0 : index + 1);
-    order[next].focus();
+        ? (index == 0 ? order.length - 1 : index - 1)
+        : (index == order.length - 1 ? 0 : index + 1);
+    final target = order[next];
+    target.focus();
+    // Flutter processes the same key later in the frame and pulls the focus
+    // back to the first field, so put it where the user asked on the next one.
+    web.window.requestAnimationFrame(((num _) {
+      if (!mounted) return;
+      if (web.document.activeElement != target) target.focus();
+    }).toJS);
   }
 }
 
