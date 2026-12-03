@@ -13,6 +13,7 @@ import 'core/entry/app_initializer.dart';
 import 'core/entry/app_startup_options.dart';
 import 'core/window/app_window_bootstrap.dart';
 import 'core/window/app_window_launch_context.dart';
+import 'core/window/startup_window_preference.dart';
 import 'core/window/window_capability_transport.dart';
 import 'util/util.dart';
 
@@ -43,14 +44,20 @@ Future<void> main(List<String> args) async {
   }
 
   var startupOptions = AppStartupOptions.fromArgs(args);
+  Uri? initialUri;
   if (Util.isDesktop() && !startupOptions.hidden) {
     try {
-      startupOptions = startupOptions.withInitialUri(await AppLinks().getInitialLink());
+      initialUri = await AppLinks().getInitialLink();
+      startupOptions = startupOptions.withInitialUri(initialUri);
     } catch (_) {}
   }
 
   await AppInitializer.ensureStorageInitialized();
-  await AppWindowBootstrap.setupMainWindow(hidden: startupOptions.hidden);
+  // Opening a link or a file asks for the app, so the setting does not apply.
+  if (Util.isDesktop() && initialUri == null) {
+    startupOptions = startupOptions.withWindowMode(await StartupWindowPreference(Util.getStorageDir()).read());
+  }
+  await AppWindowBootstrap.setupMainWindow(hidden: startupOptions.hidden, minimized: startupOptions.minimized);
   runApp(
     ProviderScope(overrides: [appStartupOptionsProvider.overrideWithValue(startupOptions)], child: const GopeedApp()),
   );

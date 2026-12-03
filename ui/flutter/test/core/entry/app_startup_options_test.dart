@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gopeed/api/model/downloader_config.dart';
 import 'package:gopeed/core/entry/app_startup_options.dart';
 
 void main() {
@@ -21,6 +22,30 @@ void main() {
 
     expect(options.withInitialUri(Uri.parse('gopeed:?hidden=true')).hidden, isTrue);
     expect(options.withInitialUri(Uri.parse('gopeed:///create')).hidden, isFalse);
+  });
+
+  test('applies the startup window setting', () {
+    final options = AppStartupOptions.fromArgs(const []);
+
+    final normal = options.withWindowMode(StartupWindowMode.normal);
+    expect((normal.hidden, normal.minimized), (false, false));
+    final minimized = options.withWindowMode(StartupWindowMode.minimized);
+    expect((minimized.hidden, minimized.minimized), (false, true));
+    final tray = options.withWindowMode(StartupWindowMode.tray);
+    expect((tray.hidden, tray.minimized), (true, false));
+  });
+
+  test('keeps a hidden start hidden whatever the setting is', () {
+    final options = AppStartupOptions.fromArgs(const ['--hidden']).withWindowMode(StartupWindowMode.minimized);
+
+    expect((options.hidden, options.minimized), (true, false));
+  });
+
+  test('persists the startup window setting in the extra config', () {
+    expect(ExtraConfig.fromJson({}).startupWindowMode, StartupWindowMode.normal);
+    expect(ExtraConfig.fromJson({'startupWindowMode': 'unknown'}).startupWindowMode, StartupWindowMode.normal);
+    final json = ExtraConfig(startupWindowMode: StartupWindowMode.tray).toJson();
+    expect(ExtraConfig.fromJson(json).startupWindowMode, StartupWindowMode.tray);
   });
 
   test('recognizes only the root hidden wake URI', () {

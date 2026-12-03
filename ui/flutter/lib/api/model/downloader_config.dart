@@ -206,6 +206,9 @@ class Ed2kConfig {
   Map<String, dynamic> toJson() => _$Ed2kConfigToJson(this);
 }
 
+/// How the desktop main window appears when the app is opened.
+enum StartupWindowMode { normal, minimized, tray }
+
 @JsonSerializable(explicitToJson: true)
 class ExtraConfig {
   String themeMode;
@@ -223,6 +226,8 @@ class ExtraConfig {
   Map<String, String> bookmarks;
   List<String> createHistory;
   bool runAsMenubarApp;
+  @JsonKey(unknownEnumValue: StartupWindowMode.normal)
+  StartupWindowMode startupWindowMode;
   bool analyticsEnabled;
 
   /// Persisted UUID fallback; IDs returned by platform APIs are not stored here.
@@ -244,6 +249,7 @@ class ExtraConfig {
     this.bookmarks = const {},
     this.createHistory = const [],
     this.runAsMenubarApp = false,
+    this.startupWindowMode = StartupWindowMode.normal,
     this.analyticsEnabled = true,
     this.deviceId = '',
   }) : windowState = windowState ?? WindowStateConfig();
