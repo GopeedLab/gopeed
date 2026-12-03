@@ -322,8 +322,9 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
   /// Tab moves through username, password and the submit button, then wraps.
   /// Without this Flutter swallows the key and the caret never leaves the
   /// username field, so the password stays empty and the sign-in is rejected.
+  /// Enter is handled here for the same reason: Flutter prevents its default
+  /// action, so the browser never submits the form on its own.
   void _handleKeyDown(web.KeyboardEvent event) {
-    if (event.key != 'Tab') return;
     final active = web.document.activeElement;
     final order = <web.HTMLElement>[
       if (_username != null && !_username!.disabled) _username!,
@@ -331,8 +332,14 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
       if (_submitButton != null && !_submitButton!.disabled) _submitButton!,
     ];
     final index = order.indexWhere((element) => element == active);
-    // Leave Tab alone everywhere else on the page.
+    // Leave keys alone everywhere else on the page.
     if (index == -1) return;
+    if (event.key == 'Enter') {
+      event.preventDefault();
+      _form?.requestSubmit();
+      return;
+    }
+    if (event.key != 'Tab') return;
     event.preventDefault();
     final next = event.shiftKey
         ? (index == 0 ? order.length - 1 : index - 1)
