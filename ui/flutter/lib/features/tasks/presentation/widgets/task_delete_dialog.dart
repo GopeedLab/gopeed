@@ -5,6 +5,7 @@ import '../../../../core/capabilities/storage_capability.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 Future<bool?> showRememberedTaskDeleteDialog(
   BuildContext context, {
@@ -35,9 +36,8 @@ Future<bool?> showTaskDeleteDialog(
   int? fileCount,
 }) async {
   var deleteFiles = !keepFiles;
-  final dialog = const DialogOverlayHandler().show<bool?>(
+  final dialog = showAppDialog<bool?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       return StatefulBuilder(
@@ -45,6 +45,7 @@ Future<bool?> showTaskDeleteDialog(
           final palette = AppPalette.of(dialogContext);
           final contentWidth = (MediaQuery.sizeOf(dialogContext).width - 128).clamp(180.0, 380.0);
           return AlertDialog(
+            barrierColor: Colors.transparent,
             leading: Container(
               key: const ValueKey('task-delete-dialog-icon'),
               width: 40,

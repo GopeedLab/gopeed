@@ -31,6 +31,7 @@ import '../widgets/extension_icon.dart';
 import '../widgets/extension_setting_field.dart';
 import '../widgets/extension_update_dialog.dart';
 import '../widgets/extension_update_status.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 // Keep three columns in the 1024px reference window with the wider primary rail.
 const _extensionCardMinWidth = 280.0;
@@ -1142,11 +1143,11 @@ class _ExtensionCard extends ConsumerWidget {
 }
 
 Future<bool> _showRemoveExtensionDialog(BuildContext context, String extensionName) async {
-  final overlay = const shad.DialogOverlayHandler().show<bool>(
+  final overlay = showAppDialog<bool>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => shad.AlertDialog(
+      barrierColor: shad.Colors.transparent,
       key: const ValueKey('remove-extension-dialog'),
       title: Text(dialogContext.l10n.removeExtensionTitle),
       content: Text(dialogContext.l10n.removeExtensionConfirm(extensionName)),

@@ -11,6 +11,7 @@ import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_copy_icon_button.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import 'settings_item.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class McpSettingsItem extends StatelessWidget {
   const McpSettingsItem({
@@ -186,9 +187,8 @@ Future<void> showMcpAgentSetupDialog(
 }) async {
   var selectedAgent = _McpAgent.codex;
   var useManualApiTokenTemplate = false;
-  final overlay = const shad.DialogOverlayHandler().show<void>(
+  final overlay = showAppDialog<void>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: true,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
@@ -203,6 +203,7 @@ Future<void> showMcpAgentSetupDialog(
         final clipboardSnippet = _agentSnippet(selectedAgent, endpoint: endpoint, apiToken: clipboardToken);
 
         return shad.AlertDialog(
+          barrierColor: shad.Colors.transparent,
           key: const ValueKey('mcp-agent-setup-dialog'),
           padding: const EdgeInsets.all(AppDesignTokens.space24),
           title: SizedBox(
