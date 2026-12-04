@@ -15,6 +15,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/GopeedLab/gopeed/internal/httpclient"
@@ -486,7 +487,19 @@ func parseFilenameFallback(cd string) string {
 // It correctly handles quoted values where semicolons inside quotes should not be treated as delimiters.
 // It also handles HTML entities in unquoted values (e.g., &amp; should not be split at the semicolon).
 // Returns the end index (exclusive) of the value, or -1 if it extends to the end of the string.
+// The index is relative to the given string, including any leading whitespace.
 func findParamValueEnd(value string) int {
+	// Callers slice the untrimmed value with the returned index, so account
+	// for the whitespace skipped here (e.g. "filename*= UTF-8''a.zip; ...").
+	offset := len(value) - len(strings.TrimLeftFunc(value, unicode.IsSpace))
+	if end := paramValueEnd(value[offset:]); end != -1 {
+		return offset + end
+	}
+	return -1
+}
+
+// paramValueEnd implements findParamValueEnd for a value without leading whitespace.
+func paramValueEnd(value string) int {
 	value = strings.TrimSpace(value)
 	if len(value) == 0 {
 		return 0
