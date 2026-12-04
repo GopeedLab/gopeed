@@ -3,17 +3,18 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row;
 
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/widgets/app_primary_button.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 enum PendingUpdateDecision { updateTask, createTask, cancel }
 
 Future<PendingUpdateDecision?> showPendingUpdateDialog(BuildContext context, {required String taskName}) {
-  final dialog = const DialogOverlayHandler().show<PendingUpdateDecision>(
+  final dialog = showAppDialog<PendingUpdateDecision>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       final contentWidth = (MediaQuery.sizeOf(dialogContext).width - 64).clamp(240.0, 420.0);
       return AlertDialog(
+        barrierColor: Colors.transparent,
         title: Text(dialogContext.l10n.pendingUpdateFound),
         content: SizedBox(
           width: contentWidth,

@@ -6,11 +6,11 @@ import '../../../../l10n/l10n.dart';
 import '../../../../shared/widgets/app_loading_button.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../application/extensions_controller.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 Future<void> showExtensionUpdateDialog(BuildContext context, api.Extension extension) async {
-  final overlay = const DialogOverlayHandler().show<bool>(
+  final overlay = showAppDialog<bool>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (_) => _ExtensionUpdateDialog(extension: extension),
   );
@@ -57,6 +57,7 @@ class _ExtensionUpdateDialogState extends ConsumerState<_ExtensionUpdateDialog> 
     return PopScope(
       canPop: !_updating,
       child: AlertDialog(
+        barrierColor: Colors.transparent,
         key: const ValueKey('extension-update-dialog'),
         title: Text(context.l10n.newVersionAvailable),
         content: Column(
