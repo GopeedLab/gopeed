@@ -887,8 +887,6 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 	return result, nil
 }
 
-const maxTaskGroupDirSuffix = 1000
-
 func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, error) {
 	parentOpts, err := d.initOptions(&base.Options{Path: parentPath}, "")
 	if err != nil {
@@ -915,42 +913,16 @@ func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, error
 	}
 	d.lock.Lock()
 	defer d.lock.Unlock()
-	requested := filepath.Join(parentPath, name)
-	var dir string
-	for suffix := 0; suffix <= maxTaskGroupDirSuffix; suffix++ {
-		candidate := requested
-		if suffix > 0 {
-			candidate = fmt.Sprintf("%s (%d)", requested, suffix)
-		}
-		if !d.isDownloadPathAllowed(candidate) {
-			return nil, errors.New("task group directory is outside the white list")
-		}
-		reserved := false
-		for _, existing := range d.groups {
-			if existing.Path == candidate {
-				reserved = true
-				break
-			}
-		}
-		if reserved {
-			continue
-		}
-		if err := os.MkdirAll(parentPath, 0755); err != nil {
-			return nil, err
-		}
-		if err := os.Mkdir(candidate, 0755); err != nil {
-			if errors.Is(err, os.ErrExist) {
-				continue
-			}
-			return nil, err
-		}
-		dir = candidate
-		break
+	// Same-name groups intentionally share one directory; duplicate files inside
+	// are still resolved per file at task creation time.
+	dir := filepath.Join(parentPath, name)
+	if !d.isDownloadPathAllowed(dir) {
+		return nil, errors.New("task group directory is outside the white list")
 	}
-	if dir == "" {
-		return nil, errors.New("too many duplicate task group directories")
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return nil, err
 	}
-	group := &TaskGroup{ID: NewTask().ID, Name: filepath.Base(dir), Path: dir, CreatedAt: time.Now()}
+	group := &TaskGroup{ID: NewTask().ID, Name: name, Path: dir, CreatedAt: time.Now()}
 	if err := d.storage.Put(bucketTaskGroup, group.ID, group); err != nil {
 		_ = os.Remove(dir)
 		return nil, err
@@ -1434,7 +1406,18 @@ func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string
 		}
 		// Reserve the path until its final filesystem operation finishes.
 		if forceGroups[id] != nil {
-			if err := os.RemoveAll(group.Path); err != nil {
+			// Same-name groups share one directory; a force delete must not
+			// wipe files that still belong to another live group.
+			shared := false
+			for _, other := range d.groups {
+				if other.ID != id && other.Path == group.Path {
+					shared = true
+					break
+				}
+			}
+			if shared {
+				removeEmptyGroupDirectories(group.Path)
+			} else if err := os.RemoveAll(group.Path); err != nil {
 				if firstErr == nil {
 					firstErr = err
 				}
