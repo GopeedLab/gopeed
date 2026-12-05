@@ -676,18 +676,22 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist/cli
+          archives="$PWD/dist/cli"
           for os in linux darwin windows; do
+            platform=$os
+            if [[ "$os" == darwin ]]; then platform=macos; fi
             for arch in amd64 arm64; do
               binary=gopeed
               if [[ "$os" == windows ]]; then binary=gopeed.exe; fi
-              archive="gopeed-cli-v${VERSION}-${os}-${arch}.zip"
+              name="gopeed-cli-v${VERSION}-${platform}-${arch}"
+              mkdir -p "$RUNNER_TEMP/$name"
               GOOS="$os" GOARCH="$arch" go build -trimpath -tags nosqlite \
                 -ldflags="-s -w -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" \
-                -o "$RUNNER_TEMP/$binary" ./cmd/gopeed
+                -o "$RUNNER_TEMP/$name/$binary" ./cmd/gopeed
               if [[ "$os/$arch" == linux/amd64 ]]; then
-                "$RUNNER_TEMP/$binary" ext eval --format json -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
+                "$RUNNER_TEMP/$name/$binary" ext eval --format json -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
               fi
-              zip -jq "dist/cli/$archive" "$RUNNER_TEMP/$binary"
+              (cd "$RUNNER_TEMP" && zip -qr "$archives/$name.zip" "$name")
             done
           done
           (cd dist/cli && sha256sum *.zip > gopeed-cli-checksums.txt)

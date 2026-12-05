@@ -69,7 +69,7 @@ Install the CLI with `go install`:
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
-Release builds include `gopeed-cli-v<version>-<os>-<arch>.zip`.
+Release builds use the same platform names and archive layout as Gopeed Web. For Intel Macs, download `gopeed-cli-v<version>-macos-amd64.zip` and run `gopeed` inside the extracted folder. Apple Silicon uses `macos-arm64`.
 
 ```sh
 gopeed -D ./downloads https://example.com/demo.zip

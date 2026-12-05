@@ -69,7 +69,7 @@
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
-发布资产包含 `gopeed-cli-v<version>-<os>-<arch>.zip`。
+CLI 压缩包的平台名和目录结构与 Gopeed Web 一致。Intel Mac 下载 `gopeed-cli-v<version>-macos-amd64.zip`，解压后运行同名目录里的 `gopeed`。Apple Silicon 对应 `macos-arm64`。
 
 ```sh
 gopeed -D ./downloads https://example.com/demo.zip
