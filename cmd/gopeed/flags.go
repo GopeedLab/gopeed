@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/display"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
 )
 
 type commandOptions struct {
@@ -49,9 +49,9 @@ const usage = `Usage:
   gopeed ext eval [flags] <script-file>
 `
 
-func parse(args []string, formats display.Registry, help io.Writer) (cmd commandOptions, out outputOptions, err error) {
+func parse(args []string, printers printer.Registry, help io.Writer) (cmd commandOptions, out outputOptions, err error) {
 	cmd.command = "download"
-	out.format = display.Default
+	out.format = printer.Default
 	if len(args) > 0 {
 		switch args[0] {
 		case "resolve":
@@ -71,7 +71,7 @@ func parse(args []string, formats display.Registry, help io.Writer) (cmd command
 	// The caller reports errors once, in the selected format.
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
-	fs.StringVar(&out.format, "format", display.Default, "Output format ("+formats.Names()+")")
+	fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
 	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "WebView provider (go or rpc)")
 	fs.StringVar(&cmd.webview.network, "webview-network", "", "WebView RPC network (unix or tcp)")
 	fs.StringVar(&cmd.webview.address, "webview-address", "", "WebView RPC address")
@@ -85,7 +85,7 @@ func parse(args []string, formats display.Registry, help io.Writer) (cmd command
 		fs.StringVar(&cmd.dir, "D", dir, "Download directory")
 		fs.StringVar(&cmd.checksum, "checksum", "", "Expected HTTP checksum (hex)")
 		fs.StringVar(&cmd.checksumAlgo, "checksum-algo", "md5", "Checksum algorithm (md5, sha1 or sha256)")
-		fs.BoolVar(&out.verbose, "verbose", false, "Show terminal progress on stderr for result-only formats")
+		fs.BoolVar(&out.verbose, "verbose", false, "Show terminal progress on stderr with JSON output")
 	}
 	if cmd.command == "eval" {
 		fs.StringVar(&cmd.script, "e", "", "Inline JavaScript")

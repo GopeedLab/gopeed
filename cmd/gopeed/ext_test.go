@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/display"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
 	"github.com/GopeedLab/gopeed/pkg/download"
 )
@@ -162,7 +163,7 @@ func TestOrdinaryDownload(t *testing.T) {
 	checkFile(t, receipt, 0, receipt.Files[0].Path, payload)
 
 	out, _ = invoke(t, 1, "-D", dir, "--format=json", "--checksum", strings.Repeat("0", 32), url)
-	var failure display.Failure
+	var failure result.Failure
 	if err := json.Unmarshal([]byte(out), &failure); err != nil || failure.Status != "failed" || !strings.Contains(strings.ToLower(failure.Error), "checksum") {
 		t.Fatalf("%s %v", out, err)
 	}
@@ -183,14 +184,21 @@ func TestCLIUsage(t *testing.T) {
 	}
 }
 
-// Register a third format and exercise the real dispatcher. The test format
-// receives native values and failure results through the same renderer.
-func TestAdditionalFormat(t *testing.T) {
-	formats := display.Formats()
-	formats["sample"] = display.Encoded(func(w io.Writer, value any) error {
-		_, err := fmt.Fprintf(w, "sample(%T)", value)
-		return err
-	})
+// A registered printer can consume the stream and write just the final value
+// for every command, including failures.
+func TestAdditionalPrinter(t *testing.T) {
+	printers := printer.Builtins()
+	printers["sample"] = func(opts printer.Options) printer.Printer {
+		return printer.Printer{Print: func(events iter.Seq[result.Event]) error {
+			for event := range events {
+				if final, ok := event.(result.Final); ok {
+					_, err := fmt.Fprintf(opts.Stdout, "sample(%T)", final.Value)
+					return err
+				}
+			}
+			return nil
+		}}
+	}
 	fixture, err := filepath.Abs("../../pkg/download/testdata/extensions/blob")
 	if err != nil {
 		t.Fatal(err)
@@ -203,25 +211,23 @@ func TestAdditionalFormat(t *testing.T) {
 		{[]string{"ext", "eval", "-e", `"value"`}, 0, "sample(string)"},
 		{[]string{"resolve", "--extension", fixture, "https://example.com/blob"}, 0, "sample(*download.ResolveResult)"},
 		{[]string{"--extension", fixture, "-D", t.TempDir(), "https://example.com/blob"}, 0, "sample(result.Download)"},
-		{[]string{"ext", "eval", "-e", `throw Error("failed")`}, 1, "sample(display.Failure)"},
+		{[]string{"ext", "eval", "-e", `throw Error("failed")`}, 1, "sample(result.Failure)"},
 	} {
 		var out bytes.Buffer
-		code := runCLI(append(tc.args, "--format", "sample"), &out, io.Discard, formats)
+		code := runCLI(append(tc.args, "--format", "sample"), &out, io.Discard, printers)
 		if code != tc.code || out.String() != tc.want {
 			t.Errorf("%v: %d %q", tc.args, code, out.String())
 		}
 	}
 	var help bytes.Buffer
-	if code := runCLI([]string{"--help"}, io.Discard, &help, formats); code != 0 || !strings.Contains(help.String(), "json, sample, text") {
+	if code := runCLI([]string{"--help"}, io.Discard, &help, printers); code != 0 || !strings.Contains(help.String(), "json, sample, text") {
 		t.Fatal(help.String())
 	}
 }
 
-// The server releases the second half only after the renderer has written the
-// first half's progress. A renderer that buffers everything until exit fails.
 func TestLiveProgress(t *testing.T) {
 	const half = 64 * 1024
-	for _, name := range []string{"text", "stream"} {
+	for _, name := range []string{"text", "json", "summary"} {
 		t.Run(name, func(t *testing.T) {
 			resume := make(chan struct{})
 			var once sync.Once
@@ -235,50 +241,99 @@ func TestLiveProgress(t *testing.T) {
 				case <-r.Context().Done():
 					return
 				case <-time.After(10 * time.Second):
-					t.Error("renderer did not publish progress during transfer")
+					t.Error("printer did not consume the halfway event during transfer")
 				}
 				w.Write(chunk)
 			}))
 			defer server.Close()
-			formats := display.Formats()
-			formats["stream"] = func(stdout, stderr io.Writer) display.Renderer {
-				return display.Renderer{
-					Progress: func(p result.Progress) error {
-						_, err := fmt.Fprintf(stdout, "%s %d/%d\n", p.State, p.Downloaded, p.Total)
-						return err
-					},
-					Write: func(value any) error {
-						_, err := fmt.Fprintf(stdout, "%T\n", value)
-						return err
-					},
-				}
+			printers := printer.Builtins()
+			printers["summary"] = func(opts printer.Options) printer.Printer {
+				return printer.Printer{Print: func(events iter.Seq[result.Event]) error {
+					var halfway, completed bool
+					for event := range events {
+						switch e := event.(type) {
+						case result.Progress:
+							halfway = halfway || (e.State == result.Running && e.Downloaded == half)
+							completed = completed || e.State == result.Completed
+						case result.Final:
+							_, err := fmt.Fprintf(opts.Stdout, "halfway=%t completed=%t result=%T", halfway, completed, e.Value)
+							return err
+						}
+					}
+					return nil
+				}}
 			}
 
 			var out bytes.Buffer
-			want := "\rdownloading... [■■■■■■■■■■□□□□□□□□□□] 50.0%"
-			if name == "stream" {
-				want = "running 65536/131072\n"
-			}
-			open := formats[name]
-			formats[name] = func(stdout, stderr io.Writer) display.Renderer {
-				r := open(stdout, stderr)
-				update := r.Progress
-				r.Progress = func(p result.Progress) error {
-					err := update(p)
-					if strings.Contains(out.String(), want) {
-						once.Do(func() { close(resume) })
-					}
-					return err
+			open := printers[name]
+			printers[name] = func(opts printer.Options) printer.Printer {
+				p := open(opts)
+				printEvents := p.Print
+				p.Print = func(events iter.Seq[result.Event]) error {
+					return printEvents(func(yield func(result.Event) bool) {
+						for event := range events {
+							if !yield(event) {
+								return
+							}
+							update, ok := event.(result.Progress)
+							if !ok || update.State != result.Running || update.Downloaded != half {
+								continue
+							}
+							if name == "text" {
+								if !strings.Contains(out.String(), "\rdownloading... [■■■■■■■■■■□□□□□□□□□□] 50.0%") {
+									t.Errorf("halfway progress bar: %q", out.String())
+								}
+							} else if out.Len() != 0 {
+								t.Errorf("unexpected output during transfer: %q", out.String())
+							}
+							once.Do(func() { close(resume) })
+						}
+					})
 				}
-				return r
+				return p
 			}
-			code := runCLI([]string{"-D", t.TempDir(), "--format", name, server.URL + "/slow.bin"}, &out, io.Discard, formats)
-			if code != 0 || !strings.Contains(out.String(), want) {
+			code := runCLI([]string{"-D", t.TempDir(), "--format", name, server.URL + "/slow.bin"}, &out, io.Discard, printers)
+			if code != 0 {
 				t.Fatalf("exit=%d stdout=%q", code, out.String())
 			}
-			if name == "stream" && !strings.HasSuffix(out.String(), "completed 131072/131072\nresult.Download\n") {
-				t.Fatalf("stream completion: %q", out.String())
+			switch name {
+			case "summary":
+				if out.String() != "halfway=true completed=true result=result.Download" {
+					t.Fatal(out.String())
+				}
+			case "json":
+				var receipt result.Download
+				if err := json.Unmarshal(out.Bytes(), &receipt); err != nil || len(receipt.Files) != 1 || receipt.Files[0].Size != 2*half {
+					t.Fatalf("JSON receipt: %s, %v", out.String(), err)
+				}
 			}
 		})
+	}
+}
+
+func TestPrinterStopsEarly(t *testing.T) {
+	fixture, err := filepath.Abs("../../pkg/download/testdata/extensions/blob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	printers := printer.Builtins()
+	printers["stop"] = func(opts printer.Options) printer.Printer {
+		return printer.Printer{Print: func(events iter.Seq[result.Event]) error {
+			for event := range events {
+				if _, ok := event.(result.Progress); !ok {
+					t.Fatalf("first event = %T", event)
+				}
+				break
+			}
+			for range events {
+				t.Fatal("iterating again restarted the download")
+			}
+			return io.ErrClosedPipe
+		}}
+	}
+	var stdout, stderr bytes.Buffer
+	code := runCLI([]string{"--format", "stop", "--extension", fixture, "-D", t.TempDir(), "https://example.com/blob"}, &stdout, &stderr, printers)
+	if code != 1 || stdout.Len() != 0 || !strings.Contains(stderr.String(), io.ErrClosedPipe.Error()) {
+		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 }

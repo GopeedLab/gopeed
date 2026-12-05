@@ -1,4 +1,3 @@
-// Package result defines the download receipt shared by the CLI and its renderers.
 package result
 
 type Download struct {
@@ -12,7 +11,7 @@ type File struct {
 	Size int64  `json:"size"`
 }
 
-// Progress describes one task in a download invocation. Only the CLI renderer
+// Progress describes one task in a download invocation. Only the printer
 // decides how to present these snapshots.
 type Progress struct {
 	TaskID, Name             string

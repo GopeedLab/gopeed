@@ -12,6 +12,8 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/protocol/http"
 )
 
+var errStopPrinting = errors.New("printer stopped consuming events")
+
 type downloadTarget struct {
 	request   *base.Request
 	resolveID string
@@ -63,7 +65,7 @@ func downloadTargets(d *download.Downloader, req *base.Request, cmd commandOptio
 	return targets, nil
 }
 
-func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, progress func(result.Progress) error) (result.Download, error) {
+func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, progress func(result.Progress) bool) (result.Download, error) {
 	var receipt result.Download
 	targets, err := downloadTargets(d, req, cmd)
 	if err != nil {
@@ -73,10 +75,7 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 	// Register before creating even the first task. A local Blob may finish before
 	// CreateDirect returns its ID. Buffer completions until submission finishes.
 	done := make(chan *download.Event, len(targets))
-	var updates chan string
-	if progress != nil {
-		updates = make(chan string, len(targets))
-	}
+	updates := make(chan string, len(targets))
 	stopped := make(chan struct{})
 	defer close(stopped)
 	d.Listener(func(e *download.Event) {
@@ -99,10 +98,7 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 	pending := make(map[string]int, len(targets))
 	var failures []error
 	taskProgress := make([]result.Progress, len(targets))
-	report := func(i int, phase result.ProgressState) error {
-		if progress == nil {
-			return nil
-		}
+	report := func(i int, phase result.ProgressState) bool {
 		p := taskProgress[i]
 		p.State = phase
 		if snapshot, err := d.RuntimeStatus(p.TaskID); err == nil {
@@ -122,15 +118,13 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 			continue
 		}
 		pending[id] = i
-		if progress != nil {
-			name := target.options.Name
-			if name == "" {
-				name = req.URL
-			}
-			taskProgress[i] = result.Progress{TaskID: id, TaskCount: len(targets), Name: name, State: result.Running}
-			if err := progress(taskProgress[i]); err != nil {
-				return receipt, err
-			}
+		name := target.options.Name
+		if name == "" {
+			name = req.URL
+		}
+		taskProgress[i] = result.Progress{TaskID: id, TaskCount: len(targets), Name: name, State: result.Running}
+		if !progress(taskProgress[i]) {
+			return receipt, errStopPrinting
 		}
 	}
 
@@ -155,13 +149,13 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 				}
 				failures = append(failures, taskErr)
 			}
-			if err := report(i, phase); err != nil {
-				return receipt, err
+			if !report(i, phase) {
+				return receipt, errStopPrinting
 			}
 		case id := <-updates:
 			if i, active := pending[id]; active {
-				if err := report(i, result.Running); err != nil {
-					return receipt, err
+				if !report(i, result.Running) {
+					return receipt, errStopPrinting
 				}
 			}
 		}

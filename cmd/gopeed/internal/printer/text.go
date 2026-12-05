@@ -1,9 +1,10 @@
-package display
+package printer
 
 import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"iter"
 	"path/filepath"
 	"strings"
 
@@ -12,21 +13,30 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/util"
 )
 
-func text(stdout, stderr io.Writer) Renderer {
-	bar := &progressBar{out: stdout}
-	return Renderer{
-		DownloadLog: stdout,
-		Progress:    bar.update,
-		Write: func(value any) error {
-			if failure, ok := value.(Failure); ok {
-				if bar.started {
-					_, err := fmt.Fprintf(stdout, "reason: %s", failure.Error)
-					return err
+func textPrinter(opts Options) Printer {
+	return Printer{
+		DownloadLog: opts.Stdout,
+		Print: func(events iter.Seq[result.Event]) error {
+			bar := progressBar{out: opts.Stdout}
+			for event := range events {
+				switch e := event.(type) {
+				case result.Progress:
+					if err := bar.update(e); err != nil {
+						return err
+					}
+				case result.Final:
+					if failure, ok := e.Value.(result.Failure); ok {
+						if bar.started {
+							_, err := fmt.Fprintf(opts.Stdout, "reason: %s", failure.Error)
+							return err
+						}
+						_, err := fmt.Fprintf(opts.Stderr, "gopeed: %s\n", failure.Error)
+						return err
+					}
+					return writeText(opts.Stdout, e.Value)
 				}
-				_, err := fmt.Fprintf(stderr, "gopeed: %s\n", failure.Error)
-				return err
 			}
-			return writeText(stdout, value)
+			return nil
 		},
 	}
 }
