@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"sync"
 )
 
@@ -36,7 +35,7 @@ func (w *frameWriter) frame(body []byte) error {
 	return err
 }
 
-func (w *frameWriter) reply(response Response, chunks bool) error {
+func (w *frameWriter) reply(response Response, v2 bool) error {
 	body, err := json.Marshal(response)
 	if err != nil {
 		return err
@@ -44,8 +43,8 @@ func (w *frameWriter) reply(response Response, chunks bool) error {
 	if len(body) <= maxFrameBytes {
 		return w.frame(body)
 	}
-	if !chunks || len(body) > maxResponseBytes {
-		small, _ := json.Marshal(Response{ID: response.ID, Code: 1, Message: "response exceeds negotiated size limit"})
+	if !v2 || len(body) > maxResponseBytes {
+		small, _ := json.Marshal(Response{ID: response.ID, Code: 1, Message: "response exceeds native message size limit"})
 		return w.frame(small)
 	}
 	total := (len(body) + chunkBytes - 1) / chunkBytes
@@ -74,7 +73,7 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer func() { cancel(context.Canceled); workers.Wait() }()
 	slots := make(chan struct{}, maxConcurrent)
-	first, v2, chunks := true, false, false
+	first, v2 := true, false
 	for {
 		var size uint32
 		if err := binary.Read(in, binary.NativeEndian, &size); err != nil {
@@ -103,8 +102,7 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 		if first && msg.Method == "hello" && msg.ID != "" {
 			first = false
 			var hello struct {
-				ProtocolVersion int
-				Capabilities    []string
+				ProtocolVersion int `json:"protocolVersion"`
 			}
 			if err := json.Unmarshal(msg.Params, &hello); err != nil || hello.ProtocolVersion != 2 {
 				if err := writer.reply(Response{ID: msg.ID, Code: 1, Message: "unsupported protocol version"}, false); err != nil {
@@ -113,12 +111,7 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 				continue
 			}
 			v2 = true
-			chunks = slices.Contains(hello.Capabilities, "chunkedResponse")
-			caps := []string{}
-			if chunks {
-				caps = append(caps, "chunkedResponse")
-			}
-			if err := writer.reply(Response{ID: msg.ID, Data: map[string]any{"protocolVersion": 2, "forward": true, "capabilities": caps}}, false); err != nil {
+			if err := writer.reply(Response{ID: msg.ID, Data: hello}, false); err != nil {
 				return err
 			}
 			continue
@@ -146,7 +139,7 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 					response.Data = data
 				}
 			}
-			return writer.reply(response, chunks)
+			return writer.reply(response, v2)
 		}
 		if !v2 {
 			if err := handle(); err != nil {

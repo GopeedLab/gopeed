@@ -61,8 +61,8 @@ func TestConcurrentNativeRequests(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- serve(input, output, handlers) }()
 	sendTestFrame(t, client, map[string]any{"_id": "h", "method": "hello", "params": map[string]any{"protocolVersion": 2}})
-	if !bytes.Contains(readTestFrame(t, browser), []byte(`"_id":"h"`)) {
-		t.Fatal("handshake ID missing")
+	if got := string(readTestFrame(t, browser)); got != `{"_id":"h","code":0,"data":{"protocolVersion":2}}` {
+		t.Fatalf("unexpected handshake: %s", got)
 	}
 	sendTestFrame(t, client, Message{ID: "first", Method: "create"})
 	<-ready
