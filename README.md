@@ -63,13 +63,16 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 
 ### 🛠️ Command-line tool
 
-Install the CLI with `go install`:
+Release archives include native WebView support. Download the ZIP for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+On Linux, every invocation of the release binary requires GTK 3 and WebKitGTK 4.1. If a library is missing, the system loader prints its name to stderr before the CLI starts, even for `gopeed --help`. On Debian 12 and Ubuntu 22.04/24.04, install the runtime package, which also pulls in GTK 3:
+
+```sh
+sudo apt update && sudo apt install libwebkit2gtk-4.1-0
+gopeed --help
 ```
 
-Release builds use the same platform names and archive layout as Gopeed Web. For Intel Macs, download `gopeed-cli-v<version>-macos-amd64.zip` and run `gopeed` inside the extracted folder. Apple Silicon uses `macos-arm64`.
+Ordinary downloads run without a display. Extensions that open a local WebView need a graphical session or a virtual display such as Xvfb. macOS uses system WebKit. Windows uses the Microsoft Edge WebView2 Runtime.
 
 ```sh
 gopeed -D ./downloads https://example.com/demo.zip

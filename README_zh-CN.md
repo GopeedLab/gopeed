@@ -63,13 +63,16 @@
 
 ### 🛠️ 命令行工具
 
-使用`go install`安装：
+发布版 CLI 内置原生 WebView 支持。从 GitHub Releases 下载对应平台的 ZIP，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+Linux 发布版启动时需要 GTK 3 和 WebKitGTK 4.1。缺少运行库时，系统加载器会在 CLI 启动前把缺失的库名写到标准错误，即使执行 `gopeed --help` 也一样。Debian 12、Ubuntu 22.04 和 24.04 可以用下面的命令安装 WebKitGTK 运行包，包管理器会一并安装 GTK 3。
+
+```sh
+sudo apt update && sudo apt install libwebkit2gtk-4.1-0
+gopeed --help
 ```
 
-CLI 压缩包的平台名和目录结构与 Gopeed Web 一致。Intel Mac 下载 `gopeed-cli-v<version>-macos-amd64.zip`，解压后运行同名目录里的 `gopeed`。Apple Silicon 对应 `macos-arm64`。
+普通下载可以在无显示环境中运行。扩展打开本地 WebView 时需要图形会话，在 CI 或无桌面的服务器上可以使用 Xvfb。macOS 使用系统 WebKit，Windows 使用 Microsoft Edge WebView2 Runtime。
 
 ```sh
 gopeed -D ./downloads https://example.com/demo.zip

@@ -663,42 +663,22 @@ jobs:
           overwrite: true
   build-cli:
     if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'cli' }}
-    runs-on: ubuntu-latest
     needs: [get-release]
+    uses: ./.github/workflows/cli.yml
+    with:
+      version: ${{ needs.get-release.outputs.version }}
+  upload-cli:
+    needs: [get-release, build-cli]
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/download-artifact@v4
         with:
-          go-version: ${{ env.GO_VERSION }}
-      - name: Build CLI archives
-        env:
-          VERSION: ${{ needs.get-release.outputs.version }}
-          CGO_ENABLED: "0"
-        run: |
-          mkdir -p dist/cli
-          archives="$PWD/dist/cli"
-          for os in linux darwin windows; do
-            platform=$os
-            if [[ "$os" == darwin ]]; then platform=macos; fi
-            for arch in amd64 arm64; do
-              binary=gopeed
-              if [[ "$os" == windows ]]; then binary=gopeed.exe; fi
-              name="gopeed-cli-v${VERSION}-${platform}-${arch}"
-              mkdir -p "$RUNNER_TEMP/$name"
-              GOOS="$os" GOARCH="$arch" go build -trimpath -tags nosqlite \
-                -ldflags="-s -w -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" \
-                -o "$RUNNER_TEMP/$name/$binary" ./cmd/gopeed
-              if [[ "$os/$arch" == linux/amd64 ]]; then
-                "$RUNNER_TEMP/$name/$binary" ext eval --format json -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
-              fi
-              (cd "$RUNNER_TEMP" && zip -qr "$archives/$name.zip" "$name")
-            done
-          done
-          (cd dist/cli && sha256sum *.zip > gopeed-cli-checksums.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: cli-dist
-          path: dist/cli/
+          pattern: cli-*
+          path: dist/cli
+          merge-multiple: true
+      - name: Generate CLI checksums
+        working-directory: dist/cli
+        run: sha256sum *.zip > gopeed-cli-checksums.txt
       - uses: shogo82148/actions-upload-release-asset@v1
         with:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
