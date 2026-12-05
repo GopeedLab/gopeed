@@ -20,11 +20,7 @@ type downloadTarget struct {
 	options   base.Options
 }
 
-func downloadTargets(d *download.Downloader, req *base.Request, cmd commandOptions) ([]downloadTarget, error) {
-	dir, err := filepath.Abs(cmd.dir)
-	if err != nil {
-		return nil, err
-	}
+func downloadTargets(d *download.Downloader, req *base.Request, cmd commandOptions, dir string) ([]downloadTarget, error) {
 	extra := http.OptsExtra{Connections: cmd.connections}
 	if cmd.checksum != "" {
 		extra.Checksum = &http.ChecksumOption{Algorithm: cmd.checksumAlgo, Expected: cmd.checksum}
@@ -67,7 +63,11 @@ func downloadTargets(d *download.Downloader, req *base.Request, cmd commandOptio
 
 func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, progress func(result.Progress) bool) (result.Download, error) {
 	var receipt result.Download
-	targets, err := downloadTargets(d, req, cmd)
+	outputDir, err := filepath.Abs(cmd.dir)
+	if err != nil {
+		return receipt, err
+	}
+	targets, err := downloadTargets(d, req, cmd, outputDir)
 	if err != nil {
 		return receipt, err
 	}
@@ -140,7 +140,7 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 			taskErr := e.Err
 			phase := result.Completed
 			if taskErr == nil {
-				files[i], taskErr = savedFiles(e.Task)
+				files[i], taskErr = savedFiles(e.Task, outputDir)
 			}
 			if taskErr != nil {
 				phase = result.Failed
@@ -171,7 +171,7 @@ func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, 
 	return receipt, nil
 }
 
-func savedFiles(task *download.Task) ([]result.File, error) {
+func savedFiles(task *download.Task, outputDir string) ([]result.File, error) {
 	meta := task.Meta
 	if meta.Res == nil || len(meta.Res.Files) == 0 {
 		return nil, errors.New("completed task has no file metadata")
@@ -196,7 +196,11 @@ func savedFiles(task *download.Task) ([]result.File, error) {
 		if err != nil {
 			return nil, err
 		}
-		files = append(files, result.File{Path: path, Size: info.Size()})
+		file := result.File{Path: path, Size: info.Size()}
+		if rel, err := filepath.Rel(outputDir, path); err == nil && filepath.IsLocal(rel) {
+			file.RelativePath = filepath.ToSlash(rel)
+		}
+		files = append(files, file)
 	}
 	return files, nil
 }

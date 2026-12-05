@@ -7,8 +7,10 @@ type Download struct {
 }
 
 type File struct {
-	Path string `json:"path"`
-	Size int64  `json:"size"`
+	// RelativePath uses slash separators for files under the requested output directory.
+	RelativePath string `json:"relativePath,omitempty"`
+	Path         string `json:"path"`
+	Size         int64  `json:"size"`
 }
 
 // Progress describes one task in a download invocation. Only the printer

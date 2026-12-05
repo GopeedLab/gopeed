@@ -47,10 +47,10 @@ func invoke(t *testing.T, wantCode int, args ...string) (string, string) {
 	return out.String(), diag.String()
 }
 
-func checkFile(t *testing.T, receipt result.Download, index int, path, content string) {
+func checkFile(t *testing.T, receipt result.Download, index int, path, relativePath, content string) {
 	t.Helper()
 	if receipt.Status != "completed" || index >= len(receipt.Files) ||
-		receipt.Files[index] != (result.File{Path: path, Size: int64(len(content))}) {
+		receipt.Files[index] != (result.File{Path: path, RelativePath: relativePath, Size: int64(len(content))}) {
 		t.Fatalf("unexpected receipt: %+v", receipt)
 	}
 	actual, err := os.ReadFile(path)
@@ -95,7 +95,7 @@ func TestResolveAndDownloadLocalExtension(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &receipt); err != nil {
 		t.Fatal(err)
 	}
-	checkFile(t, receipt, 0, filepath.Join(dir, "blob-blob", "hello.txt"), "hello world")
+	checkFile(t, receipt, 0, filepath.Join(dir, "blob-blob", "hello.txt"), "blob-blob/hello.txt", "hello world")
 }
 
 func TestExtensionDownloadsEveryFile(t *testing.T) {
@@ -124,7 +124,7 @@ func TestExtensionDownloadsEveryFile(t *testing.T) {
 		t.Fatal(out)
 	}
 	for i, name := range []string{"one", "two"} {
-		checkFile(t, receipt, i, filepath.Join(dir, "pair", "sub", name), name)
+		checkFile(t, receipt, i, filepath.Join(dir, "pair", "sub", name), "pair/sub/"+name, name)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestOrdinaryDownload(t *testing.T) {
 	if len(receipt.Files) != 1 || receipt.Files[0].Path == filepath.Join(dir, "demo.txt") || strings.Contains(diag, "\rdownloading... [") {
 		t.Fatalf("repeat: %s, %s", out, diag)
 	}
-	checkFile(t, receipt, 0, receipt.Files[0].Path, payload)
+	checkFile(t, receipt, 0, receipt.Files[0].Path, filepath.Base(receipt.Files[0].Path), payload)
 
 	out, _ = invoke(t, 1, "-D", dir, "--format=json", "--checksum", strings.Repeat("0", 32), url)
 	var failure result.Failure
