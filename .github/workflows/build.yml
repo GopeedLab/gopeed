@@ -5,8 +5,21 @@ on:
     inputs:
       platform:
         description: "Build platform"
+        type: choice
         required: true
         default: "all"
+        options:
+          - all
+          - windows
+          - macos
+          - linux
+          - snap
+          - android
+          - ios
+          - cli
+          - web
+          - qnap
+          - docker
       test:
         description: "Test mode"
         required: true
