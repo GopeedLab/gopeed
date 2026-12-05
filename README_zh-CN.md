@@ -69,6 +69,16 @@
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
+发布资产包含 `gopeed-cli-v<version>-<os>-<arch>.zip`。测试本地扩展时，将含有 manifest 的目录传给 CLI。
+
+```bash
+gopeed ext resolve ./my-extension https://example.com/page
+gopeed ext download ./my-extension https://example.com/page ./downloads
+gopeed ext eval -e 'gopeed.host.env.version'
+```
+
+`resolve` 输出解析结果，`download` 在同一进程内解析并下载全部文件。JSON 结果写入标准输出，日志写入标准错误。`gopeed ext --help` 列出设置、标签和 WebView RPC 参数。要使用本机原生 WebView，安装对应平台的 WebView 构建依赖后，运行 `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`。
+
 ## 🔌 浏览器扩展
 
 Gopeed 还提供了浏览器扩展用于接管浏览器下载，支持 Chrome、Edge、Firefox 等浏览器，具体请参考：[https://github.com/GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 
@@ -15,6 +16,9 @@ import (
 const progressWidth = 20
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "ext" {
+		os.Exit(runExtensionCommand(os.Args[2:]))
+	}
 	args := parse()
 
 	var wg sync.WaitGroup

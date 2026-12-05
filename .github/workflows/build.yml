@@ -648,6 +648,45 @@ jobs:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
           asset_path: ui/flutter/dist/*
           overwrite: true
+  build-cli:
+    if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'cli' }}
+    runs-on: ubuntu-latest
+    needs: [get-release]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build CLI archives
+        env:
+          VERSION: ${{ needs.get-release.outputs.version }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist/cli
+          for os in linux darwin windows; do
+            for arch in amd64 arm64; do
+              binary=gopeed
+              if [[ "$os" == windows ]]; then binary=gopeed.exe; fi
+              archive="gopeed-cli-v${VERSION}-${os}-${arch}.zip"
+              GOOS="$os" GOARCH="$arch" go build -trimpath -tags nosqlite \
+                -ldflags="-s -w -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" \
+                -o "$RUNNER_TEMP/$binary" ./cmd/gopeed
+              if [[ "$os/$arch" == linux/amd64 ]]; then
+                "$RUNNER_TEMP/$binary" ext eval -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
+              fi
+              zip -jq "dist/cli/$archive" "$RUNNER_TEMP/$binary"
+            done
+          done
+          (cd dist/cli && sha256sum *.zip > gopeed-cli-checksums.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/cli/
+      - uses: shogo82148/actions-upload-release-asset@v1
+        with:
+          upload_url: ${{ needs.get-release.outputs.upload_url }}
+          asset_path: dist/cli/*
+          overwrite: true
   build-web:
     if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'web' || github.event.inputs.platform == 'qnap' }}
     runs-on: ubuntu-latest

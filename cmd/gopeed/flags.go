@@ -24,6 +24,10 @@ func parse() *args {
 	args.dir = flag.String("D", dir, "Store directory.")
 	args.checksum = flag.String("checksum", "", "Expected checksum hash (hex encoded).")
 	args.checksumAlgo = flag.String("checksum-algo", "md5", "Checksum algorithm: md5, sha1, or sha256.")
+	flag.Usage = func() {
+		fmt.Fprintln(flag.CommandLine.Output(), "Usage: gopeed [flags] <url> | gopeed ext <resolve|download|eval> [args]")
+		flag.PrintDefaults()
+	}
 	flag.Parse()
 	t := flag.Args()
 	if len(t) > 0 {

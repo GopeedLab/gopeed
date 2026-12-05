@@ -69,6 +69,16 @@ Install the CLI with `go install`:
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
+Release builds include `gopeed-cli-v<version>-<os>-<arch>.zip`. To run a local extension, point the CLI at the directory containing its manifest:
+
+```bash
+gopeed ext resolve ./my-extension https://example.com/page
+gopeed ext download ./my-extension https://example.com/page ./downloads
+gopeed ext eval -e 'gopeed.host.env.version'
+```
+
+`resolve` prints the resolved resource. `download` resolves the URL and saves every file in the same session. Both write JSON results to stdout and diagnostics to stderr. Use `gopeed ext --help` for settings, labels and WebView RPC options. For a local native WebView, install with `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest` and the platform's native WebView build dependencies.
+
 ## 🔌 Browser Extension
 
 Use the Gopeed browser extension to send downloads from Chrome, Edge, Firefox, and other compatible browsers directly to Gopeed: [GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

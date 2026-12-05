@@ -4,15 +4,17 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/GopeedLab/gopeed/internal/webview/goprovider"
 	"github.com/GopeedLab/gopeed/internal/webview/rpcprovider"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/download"
 	enginewebview "github.com/GopeedLab/gopeed/pkg/download/engine/webview"
+	"github.com/dop251/goja_nodejs/console"
+	"github.com/dop251/goja_nodejs/require"
 )
 
 type kvFlag map[string]string
@@ -50,49 +52,47 @@ func (l *kvFlag) Set(value string) error {
 	return nil
 }
 
-func main() {
-	os.Exit(goprovider.RunMainThreadLoop(run))
-}
-
-func run() int {
-	if len(os.Args) < 2 {
-		usage()
+func runExt(args []string) int {
+	if len(args) == 0 {
+		extUsage()
 		return 2
 	}
 
-	switch os.Args[1] {
+	// Keep console.log and console.warn on stderr, including in child JS VMs.
+	logLine := func(s string) { log.Print(s) }
+	require.RegisterCoreModule(console.ModuleName, console.RequireWithPrinter(&console.StdPrinter{
+		StdoutPrint: logLine, StderrPrint: logLine,
+	}))
+
+	var err error
+	switch args[0] {
 	case "resolve":
-		if err := runResolve(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
+		err = runResolve(args[1:])
 	case "download":
-		if err := runDownload(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
+		err = runDownload(args[1:])
 	case "eval":
-		if err := runEval(os.Args[2:]); err != nil {
-			fmt.Fprintln(os.Stderr, err)
-			return 1
-		}
+		err = runEval(args[1:])
 	case "-h", "--help", "help":
-		usage()
+		extUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "unknown subcommand %q\n", os.Args[1])
-		usage()
+		fmt.Fprintf(os.Stderr, "unknown extension subcommand %q\n", args[0])
+		extUsage()
 		return 2
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
 	return 0
 }
 
-func usage() {
-	fmt.Fprintf(os.Stderr, `gopeed extmock CLI
+func extUsage() {
+	fmt.Fprintf(os.Stderr, `Gopeed extension commands
 
 Usage:
-  extmock resolve [flags] <extension-dir> <url>
-  extmock download [flags] <extension-dir> <url> <output-dir>
-  extmock eval [flags] [script-file]
+  gopeed ext resolve [flags] <extension-dir> <url>
+  gopeed ext download [flags] <extension-dir> <url> <output-dir>
+  gopeed ext eval [flags] [script-file]
 
 Flags:
   -label key=value   Request label, repeatable
@@ -105,11 +105,11 @@ Flags:
   -pretty            Pretty-print JSON output
 
 Examples:
-  extmock resolve ./ https://www.google.com
-  extmock download ./ https://example.com/video /tmp/extmock-download
-  extmock resolve ./ https://example.com/video -label env=test -setting token=abc
-  extmock eval ./test.js
-  extmock eval -e "new Blob(['hello']).size"
+  gopeed ext resolve ./ https://www.google.com
+  gopeed ext download ./ https://example.com/video ./downloads
+  gopeed ext resolve ./ https://example.com/video -label env=test -setting token=abc
+  gopeed ext eval ./test.js
+  gopeed ext eval -e "new Blob(['hello']).size"
 `)
 }
 
@@ -148,7 +148,7 @@ func runResolve(args []string) error {
 	}
 	url := positionalArgs[1]
 
-	d, cleanup, err := newExtMockDownloader(cfg)
+	d, cleanup, err := newExtensionDownloader(cfg)
 	if err != nil {
 		return err
 	}
@@ -231,7 +231,7 @@ func runDownload(args []string) error {
 		return err
 	}
 
-	d, cleanup, err := newExtMockDownloader(cfg)
+	d, cleanup, err := newExtensionDownloader(cfg)
 	if err != nil {
 		return err
 	}
@@ -366,13 +366,13 @@ func runEval(args []string) error {
 		return fmt.Errorf("eval expects at most 1 script file path")
 	}
 
-	d, cleanup, err := newExtMockDownloader(cfg)
+	d, cleanup, err := newExtensionDownloader(cfg)
 	if err != nil {
 		return err
 	}
 	defer cleanup()
 
-	runtime, err := d.NewExtensionEngine(newExtMockExtension(), map[string]any{})
+	runtime, err := d.NewExtensionEngine(newEvalExtension(), map[string]any{})
 	if err != nil {
 		return err
 	}
@@ -523,8 +523,8 @@ func toAnyMap(values kvFlag) map[string]any {
 	return result
 }
 
-func newExtMockDownloader(cfg webViewConfig) (*download.Downloader, func(), error) {
-	webViewProvider, err := newExtMockWebViewProvider(cfg)
+func newExtensionDownloader(cfg webViewConfig) (*download.Downloader, func(), error) {
+	webViewProvider, err := newExtensionWebViewProvider(cfg)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -532,6 +532,9 @@ func newExtMockDownloader(cfg webViewConfig) (*download.Downloader, func(), erro
 		Storage:         download.NewMemStorage(),
 		WebViewProvider: webViewProvider,
 	})
+	// stdout is the JSON result channel for all extension commands.
+	d.Logger.Logger = d.Logger.Output(os.Stderr)
+	d.ExtensionLogger.Logger = d.ExtensionLogger.Output(os.Stderr)
 	if err := d.Setup(); err != nil {
 		return nil, nil, err
 	}
@@ -541,7 +544,7 @@ func newExtMockDownloader(cfg webViewConfig) (*download.Downloader, func(), erro
 	return d, cleanup, nil
 }
 
-func newExtMockExtension() *download.Extension {
+func newEvalExtension() *download.Extension {
 	return &download.Extension{
 		Name:    "extmock",
 		Author:  "gopeed",
@@ -551,10 +554,10 @@ func newExtMockExtension() *download.Extension {
 	}
 }
 
-func newExtMockWebViewProvider(cfg webViewConfig) (enginewebview.Provider, error) {
+func newExtensionWebViewProvider(cfg webViewConfig) (enginewebview.Provider, error) {
 	switch cfg.provider {
 	case "", "go":
-		return goprovider.New(), nil
+		return localWebViewProvider(), nil
 	case "rpc":
 		rpcCfg, err := resolveRPCConfig(cfg)
 		if err != nil {
