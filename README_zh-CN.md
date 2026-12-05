@@ -69,15 +69,20 @@
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
-发布资产包含 `gopeed-cli-v<version>-<os>-<arch>.zip`。测试本地扩展时，将含有 manifest 的目录传给 CLI。
+发布资产包含 `gopeed-cli-v<version>-<os>-<arch>.zip`。
 
-```bash
-gopeed ext resolve ./my-extension https://example.com/page
-gopeed ext download ./my-extension https://example.com/page ./downloads
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
 gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
-`resolve` 输出解析结果，`download` 在同一进程内解析并下载全部文件。JSON 结果写入标准输出，日志写入标准错误。`gopeed ext --help` 列出设置、标签和 WebView RPC 参数。要使用本机原生 WebView，安装对应平台的 WebView 构建依赖后，运行 `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`。
+默认在终端显示进度和实际保存路径。`resolve` 预览文件名和大小。`--extension` 在本次调用中加载含有 manifest 的本地目录，下载时在同一进程内保存扩展解析出的全部文件。
+
+三个命令都支持 `--format json`。成功下载后，标准输出写入一个对象，例如 `{"status":"completed","files":[{"path":"/downloads/demo.zip","size":1024}]}`。路径为绝对路径，大小以字节计。`resolve` 返回解析结果，`ext eval` 返回脚本值。执行失败时返回 `{"status":"failed","error":"…"}`，进程以非零状态退出。日志和 `--verbose` 开启的下载进度都写入标准错误。
+
+运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。要使用本机原生 WebView，安装对应平台的 WebView 构建依赖后，运行 `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`。
 
 ## 🔌 浏览器扩展
 

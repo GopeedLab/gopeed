@@ -1,0 +1,180 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
+	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/download"
+	"github.com/GopeedLab/gopeed/pkg/protocol/http"
+)
+
+type progressFunc func(name string, downloaded, total, speed int64)
+
+type downloadTarget struct {
+	request   *base.Request
+	resolveID string
+	options   base.Options
+}
+
+func downloadTargets(d *download.Downloader, req *base.Request, cmd commandOptions) ([]downloadTarget, error) {
+	dir, err := filepath.Abs(cmd.dir)
+	if err != nil {
+		return nil, err
+	}
+	extra := http.OptsExtra{Connections: cmd.connections}
+	if cmd.checksum != "" {
+		extra.Checksum = &http.ChecksumOption{Algorithm: cmd.checksumAlgo, Expected: cmd.checksum}
+	}
+	opts := base.Options{Path: dir, Extra: extra}
+	if cmd.extension == "" {
+		return []downloadTarget{{request: req, options: opts}}, nil
+	}
+
+	rr, err := d.Resolve(req)
+	if err != nil {
+		return nil, err
+	}
+	// A protocol-handled resource has one cached fetcher, including multi-file torrents.
+	if rr.ID != "" {
+		return []downloadTarget{{resolveID: rr.ID, options: opts}}, nil
+	}
+	if rr.Res == nil || len(rr.Res.Files) == 0 {
+		return nil, errors.New("extension resolved no files")
+	}
+	if rr.Res.Name != "" && !filepath.IsLocal(rr.Res.Name) {
+		return nil, fmt.Errorf("invalid resource folder %q", rr.Res.Name)
+	}
+	var targets []downloadTarget
+	for _, f := range rr.Res.Files {
+		if f == nil || f.Req == nil {
+			return nil, errors.New("resolved file has no request")
+		}
+		if !filepath.IsLocal(f.Name) || filepath.Base(f.Name) != f.Name ||
+			(f.Path != "" && !filepath.IsLocal(f.Path)) {
+			return nil, fmt.Errorf("invalid resolved file path for %q", f.Name)
+		}
+		options := opts
+		options.Name = f.Name
+		options.Path = filepath.Join(dir, rr.Res.Name, f.Path)
+		targets = append(targets, downloadTarget{request: f.Req, options: options})
+	}
+	return targets, nil
+}
+
+func runDownload(d *download.Downloader, req *base.Request, cmd commandOptions, progress progressFunc) (result.Download, error) {
+	var receipt result.Download
+	targets, err := downloadTargets(d, req, cmd)
+	if err != nil {
+		return receipt, err
+	}
+
+	// Register before creating even the first task. A local Blob may finish before
+	// CreateDirect returns its ID. Buffer completions until submission finishes.
+	done := make(chan *download.Event, len(targets))
+	stopped := make(chan struct{})
+	defer close(stopped)
+	d.Listener(func(e *download.Event) {
+		if e.Key == download.EventKeyFinally {
+			select {
+			case done <- e:
+			case <-stopped:
+			}
+		}
+	})
+
+	pending := make(map[string]int, len(targets))
+	var failures []error
+	for i, target := range targets {
+		var id string
+		if target.resolveID != "" {
+			id, err = d.CreateWithOptions(target.resolveID, &target.options)
+		} else {
+			id, err = d.CreateDirect(target.request, &target.options)
+		}
+		if err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		pending[id] = i
+	}
+
+	var ticks <-chan time.Time
+	if progress != nil {
+		progress(req.URL, 0, 0, 0)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		ticks = ticker.C
+	}
+	files := make([][]result.File, len(targets))
+	for len(pending) > 0 {
+		select {
+		case e := <-done:
+			i, ok := pending[e.Task.ID]
+			if !ok {
+				continue
+			}
+			delete(pending, e.Task.ID)
+			if e.Err != nil {
+				failures = append(failures, fmt.Errorf("%s: %w", e.Task.Name(), e.Err))
+				continue
+			}
+			files[i], err = savedFiles(e.Task)
+			if err != nil {
+				failures = append(failures, err)
+			}
+		case <-ticks:
+			for id, i := range pending {
+				if state, err := d.RuntimeStatus(id); err == nil {
+					name := targets[i].options.Name
+					if name == "" {
+						name = req.URL
+					}
+					progress(name, state.Downloaded, state.Total, state.Speed)
+				}
+			}
+		}
+	}
+	if err := errors.Join(failures...); err != nil {
+		return receipt, err
+	}
+	receipt.Status = "completed"
+	for _, group := range files {
+		receipt.Files = append(receipt.Files, group...)
+	}
+	return receipt, nil
+}
+
+func savedFiles(task *download.Task) ([]result.File, error) {
+	meta := task.Meta
+	if meta.Res == nil || len(meta.Res.Files) == 0 {
+		return nil, errors.New("completed task has no file metadata")
+	}
+	var files []result.File
+	// A multi-file protocol task may carry an explicit selection.
+	opts := *meta.Opts
+	opts.InitSelectFiles(len(meta.Res.Files))
+	for _, index := range opts.SelectFiles {
+		if index < 0 || index >= len(meta.Res.Files) {
+			return nil, fmt.Errorf("invalid completed file index %d", index)
+		}
+		var path string
+		if meta.Res.Name == "" {
+			path = meta.SingleFilepath()
+		} else {
+			file := meta.Res.Files[index]
+			path = filepath.Join(meta.FolderPath(), file.Path, file.Name)
+		}
+		path = filepath.Clean(path)
+		info, err := os.Stat(path)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, result.File{Path: path, Size: info.Size()})
+	}
+	return files, nil
+}

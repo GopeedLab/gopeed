@@ -9,6 +9,6 @@ import (
 
 func localWebViewProvider() webview.Provider { return goprovider.New() }
 
-func runExtensionCommand(args []string) int {
-	return goprovider.RunMainThreadLoop(func() int { return runExt(args) })
+func runMainThread(run func() int) int {
+	return goprovider.RunMainThreadLoop(run)
 }

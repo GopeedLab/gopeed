@@ -69,15 +69,20 @@ Install the CLI with `go install`:
 go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
 ```
 
-Release builds include `gopeed-cli-v<version>-<os>-<arch>.zip`. To run a local extension, point the CLI at the directory containing its manifest:
+Release builds include `gopeed-cli-v<version>-<os>-<arch>.zip`.
 
-```bash
-gopeed ext resolve ./my-extension https://example.com/page
-gopeed ext download ./my-extension https://example.com/page ./downloads
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
 gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
-`resolve` prints the resolved resource. `download` resolves the URL and saves every file in the same session. Both write JSON results to stdout and diagnostics to stderr. Use `gopeed ext --help` for settings, labels and WebView RPC options. For a local native WebView, install with `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest` and the platform's native WebView build dependencies.
+Downloads show progress and the saved paths by default. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
+
+All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","size":1024}]}`. Paths are absolute and sizes are in bytes. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. Logs and optional `--verbose` download progress go to stderr.
+
+Run `gopeed --help` for settings, labels and WebView RPC options. For a local native WebView, install the platform's native WebView build dependencies and run `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`.
 
 ## 🔌 Browser Extension
 

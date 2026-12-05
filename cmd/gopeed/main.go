@@ -1,117 +1,75 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
+	"io"
+	"log"
 	"os"
-	"strings"
-	"sync"
 
-	"github.com/GopeedLab/gopeed/internal/fetcher"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/display"
 	"github.com/GopeedLab/gopeed/pkg/base"
-	"github.com/GopeedLab/gopeed/pkg/download"
-	"github.com/GopeedLab/gopeed/pkg/protocol/http"
-	"github.com/GopeedLab/gopeed/pkg/util"
+	"github.com/dop251/goja_nodejs/console"
+	"github.com/dop251/goja_nodejs/require"
 )
-
-const progressWidth = 20
 
 func main() {
-	if len(os.Args) > 1 && os.Args[1] == "ext" {
-		os.Exit(runExtensionCommand(os.Args[2:]))
-	}
-	args := parse()
-
-	var wg sync.WaitGroup
-	wg.Add(1)
-	var checksumOpt *http.ChecksumOption
-	if args.checksum != nil && *args.checksum != "" {
-		algo := "md5"
-		if args.checksumAlgo != nil && *args.checksumAlgo != "" {
-			algo = *args.checksumAlgo
-		}
-		checksumOpt = &http.ChecksumOption{
-			Algorithm: algo,
-			Expected:  *args.checksum,
-		}
-	}
-
-	_, err := download.Boot().
-		URL(args.url).
-		Listener(func(event *download.Event) {
-			if event.Key == download.EventKeyProgress {
-				printProgress(event.Task, "downloading...")
-			}
-			if event.Key == download.EventKeyFinally {
-				var title string
-				if event.Err != nil {
-					title = "fail"
-				} else {
-					title = "complete"
-				}
-				printProgress(event.Task, title)
-				fmt.Println()
-				if event.Err != nil {
-					fmt.Printf("reason: %s", event.Err.Error())
-				} else {
-					fmt.Printf("saving path: %s", *args.dir)
-				}
-				wg.Done()
-			}
-		}).
-		Create(&base.Options{
-			Path: *args.dir,
-			Extra: http.OptsExtra{
-				Connections: *args.connections,
-				Checksum:    checksumOpt,
-			},
-		})
-	if err != nil {
-		panic(err)
-	}
-	printProgress(emptyTask, "downloading...")
-	wg.Wait()
+	logLine := func(s string) { log.Print(s) }
+	require.RegisterCoreModule(console.ModuleName, console.RequireWithPrinter(&console.StdPrinter{
+		StdoutPrint: logLine, StderrPrint: logLine,
+	}))
+	os.Exit(runMainThread(func() int { return runCLI(os.Args[1:], os.Stdout, os.Stderr, display.Formats()) }))
 }
 
-var (
-	lastLineLen = 0
-	sb          = new(strings.Builder)
-	emptyTask   = &download.Task{
-		Progress: &download.Progress{},
-		Meta: &fetcher.FetcherMeta{
-			Res: &base.Resource{},
-		},
+func runCLI(args []string, stdout, stderr io.Writer, formats display.Registry) int {
+	cmd, out, err := parse(args, formats, stderr)
+	if errors.Is(err, flag.ErrHelp) {
+		return 0
 	}
-)
+	format, ok := formats[out.format]
+	if !ok {
+		fmt.Fprintf(stderr, "unknown format %q (available: %s)\n", out.format, formats.Names())
+		return 2
+	}
+	if err != nil {
+		format.ReportError(stdout, stderr, err)
+		return 2
+	}
+	var progress progressFunc
+	if out.verbose || format.ShowProgress {
+		progress = display.Progress(stderr)
+	}
+	value, err := execute(cmd, progress, stderr)
+	if err != nil {
+		format.ReportError(stdout, stderr, err)
+		return 1
+	}
+	if err := format.Write(stdout, value); err != nil {
+		format.ReportError(stdout, stderr, err)
+		return 1
+	}
+	return 0
+}
 
-func printProgress(task *download.Task, title string) {
-	var rate float64
-	if task.Meta.Res == nil {
-		task = emptyTask
+func execute(cmd commandOptions, progress progressFunc, logs io.Writer) (any, error) {
+	d, err := newDownloader(cmd.webview, logs)
+	if err != nil {
+		return nil, err
 	}
-	if task.Meta.Res.Size <= 0 {
-		rate = 0
-	} else {
-		rate = float64(task.Progress.Downloaded) / float64(task.Meta.Res.Size)
+	defer d.Close()
+
+	if cmd.command == "eval" {
+		return eval(d, cmd.script, cmd.input)
 	}
-	completeWidth := int(progressWidth * rate)
-	speed := util.ByteFmt(task.Progress.Speed)
-	totalSize := util.ByteFmt(task.Meta.Res.Size)
-	sb.WriteString(fmt.Sprintf("\r%s [", title))
-	for i := 0; i < progressWidth; i++ {
-		if i < completeWidth {
-			sb.WriteString("■")
-		} else {
-			sb.WriteString("□")
+	if cmd.extension != "" {
+		if err := loadExtension(d, cmd.extension, cmd.settings); err != nil {
+			return nil, err
 		}
 	}
-	sb.WriteString(fmt.Sprintf("] %.1f%%    %s/s    %s", rate*100, speed, totalSize))
-	if lastLineLen != 0 {
-		paddingLen := lastLineLen - sb.Len()
-		if paddingLen > 0 {
-			sb.WriteString(strings.Repeat(" ", paddingLen))
-		}
+	req := &base.Request{URL: cmd.input, Labels: cmd.labels}
+	if cmd.command == "resolve" {
+		return d.Resolve(req)
 	}
-	lastLineLen = sb.Len()
-	fmt.Print(sb.String())
-	sb.Reset()
+	return runDownload(d, req, cmd, progress)
 }

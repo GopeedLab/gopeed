@@ -672,7 +672,7 @@ jobs:
                 -ldflags="-s -w -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" \
                 -o "$RUNNER_TEMP/$binary" ./cmd/gopeed
               if [[ "$os/$arch" == linux/amd64 ]]; then
-                "$RUNNER_TEMP/$binary" ext eval -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
+                "$RUNNER_TEMP/$binary" ext eval --format json -e 'gopeed.host.env.version' | jq -e --arg version "$VERSION" '. == $version'
               fi
               zip -jq "dist/cli/$archive" "$RUNNER_TEMP/$binary"
             done

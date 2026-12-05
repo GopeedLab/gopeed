@@ -6,4 +6,4 @@ import "github.com/GopeedLab/gopeed/pkg/download/engine/webview"
 
 func localWebViewProvider() webview.Provider { return webview.NewUnavailableProvider() }
 
-func runExtensionCommand(args []string) int { return runExt(args) }
+func runMainThread(run func() int) int { return run() }
