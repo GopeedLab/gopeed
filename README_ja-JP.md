@@ -55,6 +55,13 @@ Gopeed を AI Agent と連携すると、自然言語でダウンロードを管
 | `pause_task` | タスクを一時停止します。 |
 | `continue_task` | 一時停止または失敗したタスクを再開します。 |
 | `delete_task` | タスクを削除し、必要に応じてダウンロード済みファイルも削除します。 |
+| `list_extensions`, `get_extension` | インストール済みの拡張機能のバージョン、有効状態、設定項目を確認します。 |
+| `install_extension` | Git リポジトリの URL（`#サブディレクトリ` を指定可能）または Gopeed ホスト上の開発フォルダの絶対パスからインストールします。 |
+| `set_extension_enabled`, `update_extension_settings` | 拡張機能を有効化・無効化したり、個別の設定を変更したりします。 |
+| `check_extension_update`, `update_extension` | マニフェストに記載されたリポジトリで更新を確認し、適用します。 |
+| `uninstall_extension` | 拡張機能と保存データを削除します。開発フォルダのソースは保持されます。 |
+
+インストール後、返された識別子で `get_extension` を呼び出します。リンクを解析する拡張機能は、サンプル URL で `resolve_task` を実行し、期待したファイルが返ることを確認できます。
 
 ## ⬇️ インストール
 

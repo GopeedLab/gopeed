@@ -55,6 +55,13 @@ Sau khi kết nối Gopeed với AI Agent, bạn có thể quản lý tải xu�
 | `pause_task` | Tạm dừng tác vụ. |
 | `continue_task` | Tiếp tục tác vụ đã tạm dừng hoặc bị lỗi. |
 | `delete_task` | Xóa tác vụ và có thể xóa cả các tệp đã tải xuống. |
+| `list_extensions`, `get_extension` | Xem phiên bản, trạng thái bật và các tùy chọn của tiện ích đã cài đặt. |
+| `install_extension` | Cài đặt từ URL kho Git (có thể thêm `#thư-mục-con`) hoặc đường dẫn tuyệt đối đến thư mục phát triển trên máy chạy Gopeed. |
+| `set_extension_enabled`, `update_extension_settings` | Bật, tắt tiện ích hoặc thay đổi từng tùy chọn trong manifest. |
+| `check_extension_update`, `update_extension` | Kiểm tra và cài đặt bản cập nhật từ kho Git trong manifest. |
+| `uninstall_extension` | Gỡ tiện ích và xóa dữ liệu đã lưu. Mã nguồn trong thư mục phát triển được giữ lại. |
+
+Sau khi cài đặt, dùng mã định danh vừa nhận để gọi `get_extension`. Với tiện ích phân tích liên kết, gọi `resolve_task` với một URL mẫu và kiểm tra các tệp trả về.
 
 ## ⬇️ Tải về
 

@@ -111,6 +111,9 @@ type Task struct {
 // Task so detail pages can poll progress without repeatedly transferring the
 // full task object.
 type TaskRuntimeStatus struct {
+	// Also used by MCP task summaries while the task is running.
+	Uploading       bool                `json:"-"`
+	UpdatedAt       time.Time           `json:"-"`
 	Status          base.Status         `json:"status"`
 	Used            int64               `json:"used"`
 	Speed           int64               `json:"speed"`

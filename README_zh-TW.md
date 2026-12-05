@@ -55,6 +55,13 @@
 | `pause_task` | 暫停任務。 |
 | `continue_task` | 繼續已暫停或失敗的任務。 |
 | `delete_task` | 刪除任務，並可選擇同時刪除已下載檔案。 |
+| `list_extensions`, `get_extension` | 查看已安裝擴充功能的版本、啟用狀態與設定項目。 |
+| `install_extension` | 從 Git 儲存庫網址（可附加 `#子目錄`）或 Gopeed 主機上的開發目錄絕對路徑安裝。 |
+| `set_extension_enabled`, `update_extension_settings` | 啟用或停用擴充功能，或修改指定的設定項目。 |
+| `check_extension_update`, `update_extension` | 依據擴充功能資訊清單中的儲存庫檢查並安裝更新。 |
+| `uninstall_extension` | 解除安裝擴充功能並刪除其儲存資料，保留開發目錄中的原始碼。 |
+
+安裝後，以傳回的識別碼呼叫 `get_extension`。對於解析連結的擴充功能，可再以範例網址呼叫 `resolve_task`，核對解析出的檔案。
 
 ## ⬇️ 下載
 

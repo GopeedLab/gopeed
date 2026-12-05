@@ -55,6 +55,13 @@
 | `pause_task` | 暂停任务。 |
 | `continue_task` | 继续已暂停或失败的任务。 |
 | `delete_task` | 删除任务，并可选择同时删除已下载文件。 |
+| `list_extensions`, `get_extension` | 查看已装扩展的版本、启用状态和设置项。 |
+| `install_extension` | 从 Git 仓库地址（可带 `#子目录`）或 Gopeed 主机上的开发目录绝对路径安装扩展。 |
+| `set_extension_enabled`, `update_extension_settings` | 启用、停用扩展，或修改指定的设置项。 |
+| `check_extension_update`, `update_extension` | 根据扩展清单里的仓库检查并安装更新。 |
+| `uninstall_extension` | 卸载扩展并删除其存储数据，保留开发目录中的源码。 |
+
+安装后用返回的标识调用 `get_extension`。对于解析类扩展，再用样例链接调用 `resolve_task`，核对解析出的文件。
 
 ## ⬇️ 下载
 
