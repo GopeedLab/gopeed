@@ -5,20 +5,37 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
 	"github.com/GopeedLab/gopeed/pkg/download"
 	"github.com/GopeedLab/gopeed/pkg/util"
 )
 
+func text(stdout, stderr io.Writer) Renderer {
+	bar := &progressBar{out: stdout}
+	return Renderer{
+		DownloadLog: stdout,
+		Progress:    bar.update,
+		Write: func(value any) error {
+			if failure, ok := value.(Failure); ok {
+				if bar.started {
+					_, err := fmt.Fprintf(stdout, "reason: %s", failure.Error)
+					return err
+				}
+				_, err := fmt.Fprintf(stderr, "gopeed: %s\n", failure.Error)
+				return err
+			}
+			return writeText(stdout, value)
+		},
+	}
+}
+
 func writeText(w io.Writer, value any) error {
 	switch v := value.(type) {
 	case result.Download:
-		for _, file := range v.Files {
-			if _, err := fmt.Fprintf(w, "Saved %s (%s)\n", file.Path, util.ByteFmt(file.Size)); err != nil {
-				return err
-			}
-		}
+		_, err := fmt.Fprintf(w, "saving path: %s", v.Directory)
+		return err
 	case *download.ResolveResult:
 		for _, file := range v.Res.Files {
 			name := filepath.Join(v.Res.Name, file.Path, file.Name)
@@ -30,9 +47,6 @@ func writeText(w io.Writer, value any) error {
 				return err
 			}
 		}
-	case Failure:
-		_, err := fmt.Fprintf(w, "gopeed: %s\n", v.Error)
-		return err
 	case string:
 		_, err := fmt.Fprintln(w, v)
 		return err
@@ -45,12 +59,41 @@ func writeText(w io.Writer, value any) error {
 	return nil
 }
 
-func Progress(w io.Writer) func(name string, downloaded, total, speed int64) {
-	return func(name string, downloaded, total, speed int64) {
-		if total > 0 {
-			fmt.Fprintf(w, "Downloading %s  %.1f%%  %s/s\n", name, 100*float64(downloaded)/float64(total), util.ByteFmt(speed))
-		} else {
-			fmt.Fprintf(w, "Downloading %s  %s  %s/s\n", name, util.ByteFmt(downloaded), util.ByteFmt(speed))
-		}
+type progressBar struct {
+	out     io.Writer
+	started bool
+	lineLen int
+}
+
+func (b *progressBar) update(p result.Progress) error {
+	const width = 20
+	b.started = true
+	title := "downloading..."
+	switch p.State {
+	case result.Completed:
+		title = "complete"
+	case result.Failed:
+		title = "fail"
 	}
+	if p.TaskCount > 1 {
+		title += " " + p.Name
+	}
+	var rate float64
+	if p.Total > 0 {
+		rate = float64(p.Downloaded) / float64(p.Total)
+	}
+	filled := min(width, max(0, int(width*rate)))
+	line := fmt.Sprintf("\r%s [%s%s] %.1f%%    %s/s    %s", title,
+		strings.Repeat("■", filled), strings.Repeat("□", width-filled),
+		rate*100, util.ByteFmt(p.Speed), util.ByteFmt(p.Total))
+	if len(line) < b.lineLen {
+		line += strings.Repeat(" ", b.lineLen-len(line))
+	}
+	b.lineLen = len(line)
+	if p.State != result.Running {
+		line += "\n"
+		b.lineLen = 0
+	}
+	_, err := io.WriteString(b.out, line)
+	return err
 }

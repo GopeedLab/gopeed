@@ -78,9 +78,9 @@ gopeed --extension ./my-extension -D ./downloads --format json https://example.c
 gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
-Downloads show progress and the saved paths by default. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
+By default, downloads refresh the progress bar in place on stdout. The final line shows the saving directory on success or the reason on failure. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
 
-All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","size":1024}]}`. Paths are absolute and sizes are in bytes. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. Logs and optional `--verbose` download progress go to stderr.
+All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","size":1024}]}`. Paths are absolute and sizes are in bytes. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. In JSON mode, logs go to stderr. Add `--verbose` to see the progress bar on stderr during the download.
 
 Run `gopeed --help` for settings, labels and WebView RPC options. For a local native WebView, install the platform's native WebView build dependencies and run `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`.
 

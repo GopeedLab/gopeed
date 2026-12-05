@@ -9,6 +9,7 @@ import (
 	"os"
 
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/display"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/dop251/goja_nodejs/console"
 	"github.com/dop251/goja_nodejs/require"
@@ -32,28 +33,29 @@ func runCLI(args []string, stdout, stderr io.Writer, formats display.Registry) i
 		fmt.Fprintf(stderr, "unknown format %q (available: %s)\n", out.format, formats.Names())
 		return 2
 	}
+	renderer := format.Open(stdout, stderr, out.verbose)
 	if err != nil {
-		format.ReportError(stdout, stderr, err)
+		renderer.ReportError(stderr, err)
 		return 2
 	}
-	var progress progressFunc
-	if out.verbose || format.ShowProgress {
-		progress = display.Progress(stderr)
+	coreLogs := stderr
+	if cmd.command == "download" {
+		coreLogs = renderer.DownloadLog
 	}
-	value, err := execute(cmd, progress, stderr)
+	value, err := execute(cmd, renderer.Progress, coreLogs, stderr)
 	if err != nil {
-		format.ReportError(stdout, stderr, err)
+		renderer.ReportError(stderr, err)
 		return 1
 	}
-	if err := format.Write(stdout, value); err != nil {
-		format.ReportError(stdout, stderr, err)
+	if err := renderer.Write(value); err != nil {
+		renderer.ReportError(stderr, err)
 		return 1
 	}
 	return 0
 }
 
-func execute(cmd commandOptions, progress progressFunc, logs io.Writer) (any, error) {
-	d, err := newDownloader(cmd.webview, logs)
+func execute(cmd commandOptions, progress func(result.Progress) error, coreLogs, extensionLogs io.Writer) (any, error) {
+	d, err := newDownloader(cmd.webview, coreLogs, extensionLogs)
 	if err != nil {
 		return nil, err
 	}

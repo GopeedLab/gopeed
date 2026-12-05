@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,7 +87,7 @@ func TestResolveAndDownloadLocalExtension(t *testing.T) {
 
 	dir := t.TempDir()
 	out, diag := invoke(t, 0, "--extension", fixture, url, "-D", dir, "--format", "json", "--verbose")
-	if !strings.Contains(diag, "Downloading") {
+	if !strings.Contains(diag, "\rdownloading... [") {
 		t.Fatalf("missing progress: %s", diag)
 	}
 	var receipt result.Download
@@ -134,8 +135,20 @@ func TestOrdinaryDownload(t *testing.T) {
 	defer server.Close()
 	url, dir := server.URL+"/demo.txt", t.TempDir()
 	out, diag := invoke(t, 0, "-D", dir, "-C", "2", url)
-	if !strings.Contains(out, filepath.Join(dir, "demo.txt")) || !strings.Contains(diag, "Downloading") {
+	const initial = "\rdownloading... [□□□□□□□□□□□□□□□□□□□□] 0.0%    unknown/s    unknown"
+	const complete = "\rcomplete [■■■■■■■■■■■■■■■■■■■■] 100.0%    8B/s    8B"
+	if !strings.HasPrefix(out, initial) || !strings.Contains(out, complete) || !strings.HasSuffix(out, "\nsaving path: "+dir) || diag != "" {
 		t.Fatalf("%q %q", out, diag)
+	}
+
+	out, diag = invoke(t, 0, "-D", "./downloads", "--format=text", url)
+	if !strings.HasSuffix(out, "\nsaving path: ./downloads") || diag != "" {
+		t.Fatalf("relative directory: stdout=%q stderr=%q", out, diag)
+	}
+	out, diag = invoke(t, 1, "-D", dir, "--checksum", strings.Repeat("0", 32), url)
+	if !strings.HasPrefix(out, initial) || !strings.Contains(out, "\rfail [") ||
+		!strings.Contains(out, "\nreason: checksum mismatch:") || diag != "" {
+		t.Fatalf("failed download: stdout=%q stderr=%q", out, diag)
 	}
 
 	out, diag = invoke(t, 0, "-D", dir, url, "--format=json")
@@ -143,7 +156,7 @@ func TestOrdinaryDownload(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &receipt); err != nil {
 		t.Fatal(err)
 	}
-	if len(receipt.Files) != 1 || receipt.Files[0].Path == filepath.Join(dir, "demo.txt") || strings.Contains(diag, "Downloading") {
+	if len(receipt.Files) != 1 || receipt.Files[0].Path == filepath.Join(dir, "demo.txt") || strings.Contains(diag, "\rdownloading... [") {
 		t.Fatalf("repeat: %s, %s", out, diag)
 	}
 	checkFile(t, receipt, 0, receipt.Files[0].Path, payload)
@@ -174,10 +187,10 @@ func TestCLIUsage(t *testing.T) {
 // receives native values and failure results through the same renderer.
 func TestAdditionalFormat(t *testing.T) {
 	formats := display.Formats()
-	formats["sample"] = display.Format{Write: func(w io.Writer, value any) error {
+	formats["sample"] = display.Encoded(func(w io.Writer, value any) error {
 		_, err := fmt.Fprintf(w, "sample(%T)", value)
 		return err
-	}}
+	})
 	fixture, err := filepath.Abs("../../pkg/download/testdata/extensions/blob")
 	if err != nil {
 		t.Fatal(err)
@@ -201,5 +214,71 @@ func TestAdditionalFormat(t *testing.T) {
 	var help bytes.Buffer
 	if code := runCLI([]string{"--help"}, io.Discard, &help, formats); code != 0 || !strings.Contains(help.String(), "json, sample, text") {
 		t.Fatal(help.String())
+	}
+}
+
+// The server releases the second half only after the renderer has written the
+// first half's progress. A renderer that buffers everything until exit fails.
+func TestLiveProgress(t *testing.T) {
+	const half = 64 * 1024
+	for _, name := range []string{"text", "stream"} {
+		t.Run(name, func(t *testing.T) {
+			resume := make(chan struct{})
+			var once sync.Once
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				chunk := make([]byte, half)
+				w.Header().Set("Content-Length", fmt.Sprint(2*half))
+				w.Write(chunk)
+				w.(http.Flusher).Flush()
+				select {
+				case <-resume:
+				case <-r.Context().Done():
+					return
+				case <-time.After(10 * time.Second):
+					t.Error("renderer did not publish progress during transfer")
+				}
+				w.Write(chunk)
+			}))
+			defer server.Close()
+			formats := display.Formats()
+			formats["stream"] = func(stdout, stderr io.Writer) display.Renderer {
+				return display.Renderer{
+					Progress: func(p result.Progress) error {
+						_, err := fmt.Fprintf(stdout, "%s %d/%d\n", p.State, p.Downloaded, p.Total)
+						return err
+					},
+					Write: func(value any) error {
+						_, err := fmt.Fprintf(stdout, "%T\n", value)
+						return err
+					},
+				}
+			}
+
+			var out bytes.Buffer
+			want := "\rdownloading... [■■■■■■■■■■□□□□□□□□□□] 50.0%"
+			if name == "stream" {
+				want = "running 65536/131072\n"
+			}
+			open := formats[name]
+			formats[name] = func(stdout, stderr io.Writer) display.Renderer {
+				r := open(stdout, stderr)
+				update := r.Progress
+				r.Progress = func(p result.Progress) error {
+					err := update(p)
+					if strings.Contains(out.String(), want) {
+						once.Do(func() { close(resume) })
+					}
+					return err
+				}
+				return r
+			}
+			code := runCLI([]string{"-D", t.TempDir(), "--format", name, server.URL + "/slow.bin"}, &out, io.Discard, formats)
+			if code != 0 || !strings.Contains(out.String(), want) {
+				t.Fatalf("exit=%d stdout=%q", code, out.String())
+			}
+			if name == "stream" && !strings.HasSuffix(out.String(), "completed 131072/131072\nresult.Download\n") {
+				t.Fatalf("stream completion: %q", out.String())
+			}
+		})
 	}
 }

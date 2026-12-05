@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/display"
@@ -77,10 +78,14 @@ func parse(args []string, formats display.Registry, help io.Writer) (cmd command
 	fs.StringVar(&cmd.webview.token, "webview-token", "", "WebView RPC bearer token")
 	if cmd.command == "download" {
 		fs.IntVar(&cmd.connections, "C", 16, "Concurrent HTTP connections")
-		fs.StringVar(&cmd.dir, "D", ".", "Download directory")
+		dir, err := os.Getwd()
+		if err != nil {
+			return cmd, out, err
+		}
+		fs.StringVar(&cmd.dir, "D", dir, "Download directory")
 		fs.StringVar(&cmd.checksum, "checksum", "", "Expected HTTP checksum (hex)")
 		fs.StringVar(&cmd.checksumAlgo, "checksum-algo", "md5", "Checksum algorithm (md5, sha1 or sha256)")
-		fs.BoolVar(&out.verbose, "verbose", false, "Show download progress on stderr")
+		fs.BoolVar(&out.verbose, "verbose", false, "Show terminal progress on stderr for result-only formats")
 	}
 	if cmd.command == "eval" {
 		fs.StringVar(&cmd.script, "e", "", "Inline JavaScript")

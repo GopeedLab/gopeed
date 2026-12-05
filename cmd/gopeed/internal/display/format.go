@@ -1,4 +1,4 @@
-// Package display renders CLI results after a command finishes.
+// Package display renders command results and live download progress.
 package display
 
 import (
@@ -8,25 +8,48 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
 )
 
 const Default = "text"
 
-// Format binds a result encoder to its terminal behavior. Each encoder receives
-// the same command value, including Failure when an operation fails.
-type Format struct {
-	Write          func(io.Writer, any) error
-	ShowProgress   bool
-	ErrorsToStderr bool
+// A Format opens a fresh renderer for each invocation. Progress and Write
+// are called serially. Write receives the final command value or a Failure.
+type Format func(stdout, stderr io.Writer) Renderer
+
+type Renderer struct {
+	Write       func(any) error
+	Progress    func(result.Progress) error
+	DownloadLog io.Writer
 }
 
 type Registry map[string]Format
 
 func Formats() Registry {
 	return Registry{
-		"text": {Write: writeText, ShowProgress: true, ErrorsToStderr: true},
-		"json": {Write: func(w io.Writer, v any) error { return json.NewEncoder(w).Encode(v) }},
+		"text": text,
+		"json": Encoded(func(w io.Writer, v any) error { return json.NewEncoder(w).Encode(v) }),
 	}
+}
+
+// Encoded adapts a format that only produces a final document.
+func Encoded(write func(io.Writer, any) error) Format {
+	return func(stdout, stderr io.Writer) Renderer {
+		return Renderer{Write: func(v any) error { return write(stdout, v) }}
+	}
+}
+
+func (f Format) Open(stdout, stderr io.Writer, verbose bool) Renderer {
+	r := f(stdout, stderr)
+	if r.DownloadLog == nil {
+		r.DownloadLog = stderr
+	}
+	if verbose && r.Progress == nil {
+		bar := &progressBar{out: stderr}
+		r.Progress = bar.update
+	}
+	return r
 }
 
 func (r Registry) Names() string {
@@ -38,12 +61,8 @@ type Failure struct {
 	Error  string `json:"error"`
 }
 
-func (f Format) ReportError(stdout, stderr io.Writer, cause error) {
-	dest := stdout
-	if f.ErrorsToStderr {
-		dest = stderr
-	}
-	if err := f.Write(dest, Failure{Status: "failed", Error: cause.Error()}); err != nil {
+func (r Renderer) ReportError(stderr io.Writer, cause error) {
+	if err := r.Write(Failure{Status: "failed", Error: cause.Error()}); err != nil {
 		fmt.Fprintln(stderr, err)
 	}
 }
