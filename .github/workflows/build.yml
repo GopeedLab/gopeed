@@ -664,21 +664,21 @@ jobs:
   build-cli:
     if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'cli' }}
     needs: [get-release]
-    uses: ./.github/workflows/cli.yml
-    with:
-      version: ${{ needs.get-release.outputs.version }}
-  upload-cli:
-    needs: [get-release, build-cli]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          pattern: cli-*
-          path: dist/cli
-          merge-multiple: true
-      - name: Generate CLI checksums
-        working-directory: dist/cli
-        run: sha256sum *.zip > gopeed-cli-checksums.txt
+          go-version-file: go.mod
+      - name: Build and verify six CLI archives
+        env:
+          VERSION: ${{ needs.get-release.outputs.version }}
+        run: bash .github/workflows/scripts/package_cli.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/cli/
+          if-no-files-found: error
       - uses: shogo82148/actions-upload-release-asset@v1
         with:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
