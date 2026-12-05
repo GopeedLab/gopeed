@@ -1,45 +1,152 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"strings"
+
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
 )
 
-type args struct {
-	url          string
-	connections  *int
-	dir          *string
-	checksum     *string
-	checksumAlgo *string
+type commandOptions struct {
+	command, input              string
+	dir, checksum, checksumAlgo string
+	connections                 int
+	extension                   string
+	labels, settings            kvFlag
+	script                      string
+	webview                     webViewConfig
 }
 
-func parse() *args {
-	dir, err := os.Getwd()
-	if err != nil {
-		panic(err)
+type outputOptions struct {
+	format  string
+	verbose bool
+}
+
+type kvFlag map[string]string
+
+func (l *kvFlag) String() string { return fmt.Sprint(map[string]string(*l)) }
+
+func (l *kvFlag) Set(pair string) error {
+	key, value, ok := strings.Cut(pair, "=")
+	if !ok || key == "" {
+		return fmt.Errorf("expected key=value, got %q", pair)
 	}
-	var args args
-	args.connections = flag.Int("C", 16, "Concurrent connections.")
-	args.dir = flag.String("D", dir, "Store directory.")
-	args.checksum = flag.String("checksum", "", "Expected checksum hash (hex encoded).")
-	args.checksumAlgo = flag.String("checksum-algo", "md5", "Checksum algorithm: md5, sha1, or sha256.")
-	flag.Parse()
-	t := flag.Args()
-	if len(t) > 0 {
-		args.url = t[0]
+	if *l == nil {
+		*l = make(kvFlag)
+	}
+	(*l)[key] = value
+	return nil
+}
+
+const usage = `Usage:
+  gopeed [flags] <url>
+  gopeed resolve [flags] <url>
+  gopeed ext eval [flags] -e <script>
+  gopeed ext eval [flags] <script-file>
+`
+
+func parse(args []string, printers printer.Registry, help io.Writer) (cmd commandOptions, out outputOptions, err error) {
+	cmd.command = "download"
+	out.format = printer.Default
+	if len(args) > 0 {
+		switch args[0] {
+		case "resolve":
+			cmd.command, args = "resolve", args[1:]
+		case "ext":
+			if len(args) == 2 && (args[1] == "-h" || args[1] == "--help") {
+				fmt.Fprint(help, usage)
+				return cmd, out, flag.ErrHelp
+			}
+			if len(args) < 2 || args[1] != "eval" {
+				return cmd, out, errors.New("expected gopeed ext eval (see gopeed --help)")
+			}
+			cmd.command, args = "eval", args[2:]
+		}
+	}
+	fs := flag.NewFlagSet(cmd.command, flag.ContinueOnError)
+	// The caller reports errors once, in the selected format.
+	fs.SetOutput(io.Discard)
+	fs.Usage = func() {}
+	fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
+	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "WebView provider (go or rpc)")
+	fs.StringVar(&cmd.webview.network, "webview-network", "", "WebView RPC network (unix or tcp)")
+	fs.StringVar(&cmd.webview.address, "webview-address", "", "WebView RPC address")
+	fs.StringVar(&cmd.webview.token, "webview-token", "", "WebView RPC bearer token")
+	if cmd.command == "download" {
+		fs.IntVar(&cmd.connections, "C", 16, "Concurrent HTTP connections")
+		dir, err := os.Getwd()
+		if err != nil {
+			return cmd, out, err
+		}
+		fs.StringVar(&cmd.dir, "D", dir, "Download directory")
+		fs.StringVar(&cmd.checksum, "checksum", "", "Expected HTTP checksum (hex)")
+		fs.StringVar(&cmd.checksumAlgo, "checksum-algo", "md5", "Checksum algorithm (md5, sha1 or sha256)")
+		fs.BoolVar(&out.verbose, "verbose", false, "Show terminal progress on stderr with JSON output")
+	}
+	if cmd.command == "eval" {
+		fs.StringVar(&cmd.script, "e", "", "Inline JavaScript")
+		fs.StringVar(&cmd.script, "eval", "", "Inline JavaScript")
 	} else {
-		gPrintln("missing url parameter, for example: gopeed https://www.google.com or gopeed bt.torrent or gopeed magnet:?xt=urn:btih:...")
-		gPrintln("try 'gopeed -h' for more information")
-		os.Exit(1)
+		fs.StringVar(&cmd.extension, "extension", "", "Load a local extension from this directory")
+		fs.Var(&cmd.labels, "label", "Request label (key=value, repeatable)")
+		fs.Var(&cmd.settings, "setting", "Local extension setting (key=value, repeatable)")
 	}
-	return &args
+
+	positionals, err := parseInterspersed(fs, args)
+	if errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(help, usage)
+		fs.SetOutput(help)
+		fs.PrintDefaults()
+	}
+	if err != nil {
+		return cmd, out, err
+	}
+	if len(cmd.settings) > 0 && cmd.extension == "" {
+		return cmd, out, errors.New("--setting requires --extension")
+	}
+	if cmd.command == "eval" && cmd.script != "" {
+		if len(positionals) != 0 {
+			return cmd, out, errors.New("provide either an inline script or a file")
+		}
+	} else if len(positionals) == 1 {
+		cmd.input = positionals[0]
+	} else if cmd.command == "eval" {
+		return cmd, out, errors.New("eval requires -e <script> or a script file")
+	} else {
+		return cmd, out, errors.New("expected one URL (see gopeed --help)")
+	}
+	return cmd, out, nil
 }
 
-func gPrint(msg string) {
-	fmt.Print("gopeed: " + msg)
-}
-
-func gPrintln(msg string) {
-	gPrint(msg + "\n")
+// Let flag.FlagSet consume option values while allowing options after a URL.
+func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var positional []string
+	for len(args) > 0 {
+		arg := args[0]
+		args = args[1:]
+		if arg == "--" {
+			return append(positional, args...), nil
+		}
+		if arg == "-" || !strings.HasPrefix(arg, "-") {
+			positional = append(positional, arg)
+			continue
+		}
+		option := []string{arg}
+		name, _, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		if f := fs.Lookup(name); f != nil && !hasValue && len(args) > 0 {
+			b, ok := f.Value.(interface{ IsBoolFlag() bool })
+			if !ok || !b.IsBoolFlag() {
+				option = append(option, args[0])
+				args = args[1:]
+			}
+		}
+		if err := fs.Parse(option); err != nil {
+			return nil, err
+		}
+	}
+	return positional, nil
 }

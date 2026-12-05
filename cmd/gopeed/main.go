@@ -1,113 +1,94 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"fmt"
-	"strings"
-	"sync"
+	"io"
+	"log"
+	"os"
 
-	"github.com/GopeedLab/gopeed/internal/fetcher"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
+	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/result"
 	"github.com/GopeedLab/gopeed/pkg/base"
-	"github.com/GopeedLab/gopeed/pkg/download"
-	"github.com/GopeedLab/gopeed/pkg/protocol/http"
-	"github.com/GopeedLab/gopeed/pkg/util"
+	"github.com/dop251/goja_nodejs/console"
+	"github.com/dop251/goja_nodejs/require"
 )
-
-const progressWidth = 20
 
 func main() {
-	args := parse()
-
-	var wg sync.WaitGroup
-	wg.Add(1)
-	var checksumOpt *http.ChecksumOption
-	if args.checksum != nil && *args.checksum != "" {
-		algo := "md5"
-		if args.checksumAlgo != nil && *args.checksumAlgo != "" {
-			algo = *args.checksumAlgo
-		}
-		checksumOpt = &http.ChecksumOption{
-			Algorithm: algo,
-			Expected:  *args.checksum,
-		}
-	}
-
-	_, err := download.Boot().
-		URL(args.url).
-		Listener(func(event *download.Event) {
-			if event.Key == download.EventKeyProgress {
-				printProgress(event.Task, "downloading...")
-			}
-			if event.Key == download.EventKeyFinally {
-				var title string
-				if event.Err != nil {
-					title = "fail"
-				} else {
-					title = "complete"
-				}
-				printProgress(event.Task, title)
-				fmt.Println()
-				if event.Err != nil {
-					fmt.Printf("reason: %s", event.Err.Error())
-				} else {
-					fmt.Printf("saving path: %s", *args.dir)
-				}
-				wg.Done()
-			}
-		}).
-		Create(&base.Options{
-			Path: *args.dir,
-			Extra: http.OptsExtra{
-				Connections: *args.connections,
-				Checksum:    checksumOpt,
-			},
-		})
-	if err != nil {
-		panic(err)
-	}
-	printProgress(emptyTask, "downloading...")
-	wg.Wait()
+	logLine := func(s string) { log.Print(s) }
+	require.RegisterCoreModule(console.ModuleName, console.RequireWithPrinter(&console.StdPrinter{
+		StdoutPrint: logLine, StderrPrint: logLine,
+	}))
+	os.Exit(runMainThread(func() int { return runCLI(os.Args[1:], os.Stdout, os.Stderr, printer.Builtins()) }))
 }
 
-var (
-	lastLineLen = 0
-	sb          = new(strings.Builder)
-	emptyTask   = &download.Task{
-		Progress: &download.Progress{},
-		Meta: &fetcher.FetcherMeta{
-			Res: &base.Resource{},
-		},
+func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) int {
+	cmd, out, parseErr := parse(args, printers, stderr)
+	if errors.Is(parseErr, flag.ErrHelp) {
+		return 0
 	}
-)
+	open, ok := printers[out.format]
+	if !ok {
+		fmt.Fprintf(stderr, "unknown format %q (available: %s)\n", out.format, printers.Names())
+		return 2
+	}
+	p := open(printer.Options{Stdout: stdout, Stderr: stderr, Verbose: out.verbose})
+	coreLogs := stderr
+	if cmd.command == "download" && p.DownloadLog != nil {
+		coreLogs = p.DownloadLog
+	}
 
-func printProgress(task *download.Task, title string) {
-	var rate float64
-	if task.Meta.Res == nil {
-		task = emptyTask
-	}
-	if task.Meta.Res.Size <= 0 {
-		rate = 0
-	} else {
-		rate = float64(task.Progress.Downloaded) / float64(task.Meta.Res.Size)
-	}
-	completeWidth := int(progressWidth * rate)
-	speed := util.ByteFmt(task.Progress.Speed)
-	totalSize := util.ByteFmt(task.Meta.Res.Size)
-	sb.WriteString(fmt.Sprintf("\r%s [", title))
-	for i := 0; i < progressWidth; i++ {
-		if i < completeWidth {
-			sb.WriteString("■")
+	// The printer drives the iterator synchronously. Breaking out during an
+	// update unwinds execute and closes the downloader before Print returns.
+	exitCode := 1
+	started := false
+	events := func(yield func(result.Event) bool) {
+		if started {
+			return
+		}
+		started = true
+		if parseErr != nil {
+			exitCode = 2
+			yield(result.Final{Value: result.NewFailure(parseErr)})
+			return
+		}
+		value, err := execute(cmd, func(p result.Progress) bool { return yield(p) }, coreLogs, stderr)
+		if errors.Is(err, errStopPrinting) {
+			return
+		}
+		if err != nil {
+			value = result.NewFailure(err)
 		} else {
-			sb.WriteString("□")
+			exitCode = 0
+		}
+		yield(result.Final{Value: value})
+	}
+	if err := p.Print(events); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	return exitCode
+}
+
+func execute(cmd commandOptions, progress func(result.Progress) bool, coreLogs, extensionLogs io.Writer) (any, error) {
+	d, err := newDownloader(cmd.webview, coreLogs, extensionLogs)
+	if err != nil {
+		return nil, err
+	}
+	defer d.Close()
+
+	if cmd.command == "eval" {
+		return eval(d, cmd.script, cmd.input)
+	}
+	if cmd.extension != "" {
+		if err := loadExtension(d, cmd.extension, cmd.settings); err != nil {
+			return nil, err
 		}
 	}
-	sb.WriteString(fmt.Sprintf("] %.1f%%    %s/s    %s", rate*100, speed, totalSize))
-	if lastLineLen != 0 {
-		paddingLen := lastLineLen - sb.Len()
-		if paddingLen > 0 {
-			sb.WriteString(strings.Repeat(" ", paddingLen))
-		}
+	req := &base.Request{URL: cmd.input, Labels: cmd.labels}
+	if cmd.command == "resolve" {
+		return d.Resolve(req)
 	}
-	lastLineLen = sb.Len()
-	fmt.Print(sb.String())
-	sb.Reset()
+	return runDownload(d, req, cmd, progress)
 }
