@@ -601,7 +601,7 @@ func summarizeTask(downloader *download.Downloader, task *download.Task) (TaskSu
 		ID:              task.ID,
 		Protocol:        task.Protocol,
 		Status:          status.Status,
-		Uploading:       task.Uploading,
+		Uploading:       status.Uploading,
 		Downloaded:      status.Downloaded,
 		Total:           status.Total,
 		Speed:           status.Speed,
@@ -610,7 +610,7 @@ func summarizeTask(downloader *download.Downloader, task *download.Task) (TaskSu
 		ExtractStatus:   status.ExtractStatus,
 		ExtractProgress: status.ExtractProgress,
 		CreatedAt:       task.CreatedAt,
-		UpdatedAt:       task.UpdatedAt,
+		UpdatedAt:       status.UpdatedAt,
 	}
 	if task.Meta != nil && task.Meta.Res != nil && len(task.Meta.Res.Files) > 0 {
 		summary.Name = task.Name()

@@ -1624,8 +1624,10 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 	defer task.statusLock.Unlock()
 
 	result := &TaskRuntimeStatus{
-		Status: task.Status,
-		Files:  make([]FileRuntimeStatus, 0),
+		Uploading: task.Uploading,
+		UpdatedAt: task.UpdatedAt,
+		Status:    task.Status,
+		Files:     make([]FileRuntimeStatus, 0),
 	}
 	if task.Progress != nil {
 		result.Used = task.Progress.Used
