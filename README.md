@@ -55,6 +55,13 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 | `pause_task` | Pause a task. |
 | `continue_task` | Continue a paused or failed task. |
 | `delete_task` | Delete a task, optionally deleting its downloaded files. |
+| `list_extensions`, `get_extension` | Inspect installed extensions, their versions, enabled state, and declared settings. |
+| `install_extension` | Install from a Git repository URL (optionally with `#subdirectory`) or an absolute development folder on the Gopeed host. |
+| `set_extension_enabled`, `update_extension_settings` | Enable or disable an extension, or change individual manifest settings. |
+| `check_extension_update`, `update_extension` | Check the manifest repository for an update and install it. |
+| `uninstall_extension` | Remove the extension and its stored data. Development source folders are kept. |
+
+After installation, use the returned identity with `get_extension`. For a resolver extension, call `resolve_task` on a sample URL and check the expected files.
 
 ## ⬇️ Download
 

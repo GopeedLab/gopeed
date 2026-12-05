@@ -1,4 +1,4 @@
-// Package mcpserver exposes Gopeed's task operations over the Model Context
+// Package mcpserver exposes Gopeed's task and extension operations over the Model Context
 // Protocol.
 package mcpserver
 
@@ -22,7 +22,9 @@ const developmentVersion = "dev"
 const serverInstructions = "Gopeed is a download manager for HTTP, HTTPS, BitTorrent, magnet, and ED2K resources. " +
 	"When the user asks to download a resource and provides a supported URL or URI, use create_task. " +
 	"Use resolve_task first when the user needs resource metadata or wants to select files before creating the task. " +
-	"If the user has not provided a concrete URL or URI, ask for one instead of inventing it."
+	"If the user has not provided a concrete URL or URI, ask for one instead of inventing it. " +
+	"When asked to install an extension, use install_extension and get_extension to confirm its identity, version, and enabled state. " +
+	"For a resolver extension, use resolve_task on a representative URL to verify the expected files."
 
 // NewHandler returns a stateless Streamable HTTP MCP handler.
 func NewHandler(downloader *download.Downloader) http.Handler {
@@ -50,6 +52,7 @@ func NewServer(downloader *download.Downloader) *mcp.Server {
 		Instructions: serverInstructions,
 	})
 	registerTools(server, downloader)
+	registerExtensionTools(server, downloader)
 	return server
 }
 
@@ -179,11 +182,15 @@ func requestExtraSchema() *jsonschema.Schema {
 }
 
 func downloadInputSchema[T any]() *jsonschema.Schema {
-	schema, err := jsonschema.For[T](&jsonschema.ForOptions{
+	return toolInputSchema[T](&jsonschema.ForOptions{
 		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
 			reflect.TypeFor[requestExtra](): requestExtraSchema(),
 		},
 	})
+}
+
+func toolInputSchema[T any](opts *jsonschema.ForOptions) *jsonschema.Schema {
+	schema, err := jsonschema.For[T](opts)
 	if err != nil {
 		panic(fmt.Sprintf("mcpserver: build tool input schema: %v", err))
 	}
