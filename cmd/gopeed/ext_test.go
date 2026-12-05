@@ -337,3 +337,32 @@ func TestPrinterStopsEarly(t *testing.T) {
 		t.Fatalf("exit=%d stdout=%q stderr=%q", code, stdout.String(), stderr.String())
 	}
 }
+
+func TestCLIUpstreamProxy(t *testing.T) {
+	const payload = "through the proxy"
+	const target = "http://proxy-fixture.invalid/hello.txt"
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.String() != target || r.Header.Get("Proxy-Authorization") != "Basic dXNlcjpwYXNz" {
+			t.Errorf("unexpected proxy request for %s", r.URL)
+			http.Error(w, "unexpected request", http.StatusBadRequest)
+			return
+		}
+		http.ServeContent(w, r, "hello.txt", time.Time{}, strings.NewReader(payload))
+	}))
+	defer proxy.Close()
+	address := strings.Replace(proxy.URL, "://", "://user:pass@", 1)
+	out, _ := invoke(t, 0, "resolve", "--proxy", address, "--format", "json", target)
+	if !strings.Contains(out, "hello.txt") {
+		t.Fatal(out)
+	}
+	dir := t.TempDir()
+	invoke(t, 0, "--proxy", address, "-D", dir, target)
+	got, err := os.ReadFile(filepath.Join(dir, "hello.txt"))
+	if err != nil || string(got) != payload {
+		t.Fatalf("download through proxy: %q, %v", got, err)
+	}
+	out, _ = invoke(t, 0, "ext", "eval", "--format", "json", "--proxy", address, "-e", "fetch('"+target+"').then(r => r.text())")
+	if strings.TrimSpace(out) != fmt.Sprintf("%q", payload) {
+		t.Fatal(out)
+	}
+}

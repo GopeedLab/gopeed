@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
+	"github.com/GopeedLab/gopeed/pkg/base"
 )
 
 type commandOptions struct {
@@ -19,6 +20,7 @@ type commandOptions struct {
 	labels, settings            kvFlag
 	script                      string
 	webview                     webViewConfig
+	proxy                       *base.DownloaderProxyConfig
 }
 
 type outputOptions struct {
@@ -72,6 +74,8 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
 	fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
+	var proxyURL string
+	fs.StringVar(&proxyURL, "proxy", "", "Upstream proxy URL (http, https, socks5 or socks5h)")
 	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "Use rpc to connect an external WebView")
 	fs.StringVar(&cmd.webview.network, "webview-network", "", "WebView RPC network (unix or tcp)")
 	fs.StringVar(&cmd.webview.address, "webview-address", "", "WebView RPC address")
@@ -104,6 +108,12 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 	}
 	if err != nil {
 		return cmd, out, err
+	}
+	if proxyURL != "" {
+		cmd.proxy, err = parseProxy(proxyURL)
+		if err != nil {
+			return cmd, out, err
+		}
 	}
 	if len(cmd.settings) > 0 && cmd.extension == "" {
 		return cmd, out, errors.New("--setting requires --extension")

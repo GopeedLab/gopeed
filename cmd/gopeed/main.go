@@ -72,7 +72,7 @@ func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) 
 }
 
 func execute(cmd commandOptions, progress func(result.Progress) bool, coreLogs, extensionLogs io.Writer) (any, error) {
-	d, err := newDownloader(cmd.webview, coreLogs, extensionLogs)
+	d, err := newDownloader(cmd, coreLogs, extensionLogs)
 	if err != nil {
 		return nil, err
 	}
