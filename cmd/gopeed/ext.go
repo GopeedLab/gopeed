@@ -67,8 +67,8 @@ func eval(d *download.Downloader, script, file string) (any, error) {
 
 func newExtensionWebViewProvider(cfg webViewConfig) (enginewebview.Provider, error) {
 	switch cfg.provider {
-	case "", "go":
-		return localWebViewProvider(), nil
+	case "":
+		return enginewebview.NewUnavailableProvider(), nil
 	case "rpc":
 		rpcCfg, err := resolveRPCConfig(cfg)
 		if err != nil {

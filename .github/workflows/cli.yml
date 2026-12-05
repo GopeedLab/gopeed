@@ -11,7 +11,7 @@ on:
       - ".github/workflows/build.yml"
       - ".github/workflows/cli.yml"
       - "cmd/gopeed/**"
-      - "internal/webview/goprovider/**"
+      - "internal/webview/rpcprovider/**"
       - "go.mod"
       - "go.sum"
 
@@ -33,7 +33,7 @@ jobs:
           - { platform: windows, arch: arm64, runner: windows-11-arm }
     runs-on: ${{ matrix.runner }}
     env:
-      CGO_ENABLED: "1"
+      CGO_ENABLED: "0"
       VERSION: ${{ inputs.version || '0.0.0-pr' }}
       ARCHIVE: gopeed-cli-v${{ inputs.version || '0.0.0-pr' }}-${{ matrix.platform }}-${{ matrix.arch }}
     steps:
@@ -41,31 +41,13 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Install WebKitGTK headers
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev
-      - name: Set up Windows ARM64 compiler
-        if: runner.os == 'Windows' && matrix.arch == 'arm64'
-        shell: pwsh
-        run: |
-          $version = "20251202"
-          $name = "llvm-mingw-$version-ucrt-aarch64"
-          $zip = "$env:RUNNER_TEMP/llvm.zip"
-          curl.exe -fL "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$name.zip" -o $zip
-          tar -xf $zip -C $env:RUNNER_TEMP
-          $bin = "$env:RUNNER_TEMP/$name/bin"
-          $bin >> $env:GITHUB_PATH
-          "CC=$bin/clang.exe" >> $env:GITHUB_ENV
-          "CXX=$bin/clang++.exe" >> $env:GITHUB_ENV
-      - name: Build native CLI
+      - name: Build standalone CLI
         shell: bash
         env:
           EXPECTED_ARCH: ${{ matrix.arch }}
         run: |
           test "$(go env GOARCH)" = "$EXPECTED_ARCH"
-          go build -trimpath -tags nosqlite,webview \
+          go build -trimpath -tags nosqlite \
             -ldflags="-s -w -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" \
             -o "$ARCHIVE/gopeed$(go env GOEXE)" ./cmd/gopeed
       - name: Package and check the CLI
@@ -79,20 +61,18 @@ jobs:
               output = subprocess.check_output([binary, "ext", "eval", "--format", "json", "-e", expression], timeout=60)
               return json.loads(output)
           assert evaluate("gopeed.host.env.version") == os.environ["VERSION"]
-          assert evaluate("gopeed.runtime.webview.isAvailable()") is True
+          assert evaluate("gopeed.runtime.webview.isAvailable()") is False
           with zipfile.ZipFile(f"{folder}.zip", "w", zipfile.ZIP_DEFLATED) as archive:
               archive.write(binary)
-      - name: Check Linux startup with and without runtime libraries
+      - name: Download in a minimal Linux container
         if: runner.os == 'Linux'
         run: |
-          docker run --rm -v "$PWD/$ARCHIVE:/cli:ro" debian:bookworm-slim sh -eu -c '
-            if /cli/gopeed --help >/tmp/stdout 2>/tmp/stderr; then exit 1; fi
-            test ! -s /tmp/stdout
-            grep -E "error while loading shared libraries: lib[^ ]+\.so" /tmp/stderr
-            apt-get update -qq
-            apt-get install -y --no-install-recommends libwebkit2gtk-4.1-0 >/dev/null
-            /cli/gopeed --help >/dev/null
-            test "$(/cli/gopeed ext eval --format json -e "gopeed.runtime.webview.isAvailable()")" = true
+          docker run --rm -v "$PWD/$ARCHIVE:/cli:ro" busybox:1.37 sh -eu -c '
+            mkdir -p /tmp/www /tmp/out
+            echo "portable CLI" > /tmp/www/file.txt
+            httpd -p 127.0.0.1:8080 -h /tmp/www
+            /cli/gopeed -D /tmp/out http://127.0.0.1:8080/file.txt
+            cmp /tmp/www/file.txt /tmp/out/file.txt
           '
       - uses: actions/upload-artifact@v4
         with:

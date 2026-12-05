@@ -72,7 +72,7 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
 	fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
-	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "WebView provider (go or rpc)")
+	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "Use rpc to connect an external WebView")
 	fs.StringVar(&cmd.webview.network, "webview-network", "", "WebView RPC network (unix or tcp)")
 	fs.StringVar(&cmd.webview.address, "webview-address", "", "WebView RPC address")
 	fs.StringVar(&cmd.webview.token, "webview-token", "", "WebView RPC bearer token")

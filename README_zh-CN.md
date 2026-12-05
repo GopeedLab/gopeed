@@ -63,9 +63,9 @@
 
 ### 🛠️ 命令行工具
 
-发布版 CLI 内置原生 WebView 支持。从 GitHub Releases 下载对应平台的 ZIP，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
+从 GitHub Releases 下载对应平台的 ZIP，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
 
-普通下载可以在无显示环境中运行。扩展打开本地 WebView 时需要图形会话，在 CI 或无桌面的服务器上可以使用 Xvfb。macOS 使用系统 WebKit，Windows 使用 Microsoft Edge WebView2 Runtime。
+扩展需要 WebView 时，可以用 `--webview-provider rpc` 连接外部服务。
 
 ```sh
 gopeed -D ./downloads https://example.com/demo.zip
@@ -78,7 +78,7 @@ gopeed ext eval -e 'gopeed.host.env.version'
 
 三个命令都支持 `--format json`。成功下载后，标准输出写入一个对象，例如 `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`。用绝对路径 `path` 读取文件，用 `size` 断言字节数。输出目录内的文件还包含 `relativePath`，保留实际落盘的子目录和文件名，各平台统一用 `/` 分隔。`resolve` 返回解析结果，`ext eval` 返回脚本值。执行失败时返回 `{"status":"failed","error":"…"}`，进程以非零状态退出。JSON 模式下，日志写入标准错误。加上 `--verbose` 可以在标准错误查看实时进度条。
 
-运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。要使用本机原生 WebView，安装对应平台的 WebView 构建依赖后，运行 `go install -tags webview github.com/GopeedLab/gopeed/cmd/gopeed@latest`。
+运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。
 
 ## 🔌 浏览器扩展
 

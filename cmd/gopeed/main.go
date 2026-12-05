@@ -20,7 +20,7 @@ func main() {
 	require.RegisterCoreModule(console.ModuleName, console.RequireWithPrinter(&console.StdPrinter{
 		StdoutPrint: logLine, StderrPrint: logLine,
 	}))
-	os.Exit(runMainThread(func() int { return runCLI(os.Args[1:], os.Stdout, os.Stderr, printer.Builtins()) }))
+	os.Exit(runCLI(os.Args[1:], os.Stdout, os.Stderr, printer.Builtins()))
 }
 
 func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) int {

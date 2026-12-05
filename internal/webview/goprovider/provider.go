@@ -24,12 +24,6 @@ func New() enginewebview.Provider {
 }
 
 func (p *Provider) IsAvailable() bool {
-	if runtimepkg.GOOS == "linux" {
-		// GTK and WebKitGTK are linked into this provider. The Linux loader
-		// has already resolved their runtime SONAMEs before Go can run.
-		// The upstream probe checks the unversioned development symlinks.
-		return true
-	}
 	return webview.IsAvailable()
 }
 
