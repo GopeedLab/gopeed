@@ -124,20 +124,7 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 			return nil, err
 		}
 
-		headers := make(map[string]string)
-		if message.Meta != nil {
-			metaJson, _ := json.Marshal(message.Meta)
-			headers["X-Gopeed-Host-Meta"] = string(metaJson)
-		}
-		resp, err := postToFlutter(message.ctx, "/create", buf, headers, 10*time.Second)
-		if err != nil {
-			return nil, err
-		}
-		defer resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("desktop create: %s", resp.Status)
-		}
-		return nil, nil
+		return desktopCreate(message, buf)
 	},
 	"forward": func(message *Message) (data any, err error) {
 		var request struct {

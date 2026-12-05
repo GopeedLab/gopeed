@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 
 import '../../api/model/create_task.dart';
 import '../../api/model/result.dart';
+import '../../core/window/app_window_payload.dart';
 import 'server.dart';
 
-typedef HostCreateHandler = Future<void> Function(CreateTask createTask, bool silent);
+typedef HostCreateHandler = Future<bool> Function(CreateTask createTask, bool silent, BrowserPanel? panel);
 
 typedef HostForwardHandler =
     Future<dynamic> Function({required String path, required String method, dynamic data, Map<String, dynamic>? query});
@@ -17,6 +20,15 @@ class HostRpcService {
   static final HostRpcService instance = HostRpcService._();
 
   RpcServerHandle? _server;
+  final _panels = <String, StreamController<Map<String, dynamic>>>{};
+
+  bool sendPanelEvent(String id, String event, {Object? data}) {
+    final stream = _panels[id];
+    if (stream == null || stream.isClosed || event.isEmpty) return false;
+    stream.add({'_id': id, 'type': 'event', 'event': event, 'data': ?data});
+    if (event == 'closed' || event == 'returnToBrowser') unawaited(stream.close());
+    return true;
+  }
 
   Future<RpcBinding> start({
     required HostCreateHandler onCreate,
@@ -35,7 +47,38 @@ class HostRpcService {
           final silent = jsonMeta['silent'] as bool? ?? false;
           final params = await ctx.readText();
           final createTask = CreateTask.fromJson(_decodeParams(params));
-          await onCreate(createTask, silent);
+          final id = jsonMeta['_id'] as String?;
+          final requested =
+              !silent && jsonMeta['events'] == true && ctx.request.headers.value('Accept') == 'application/x-ndjson';
+          if (id == null || !requested || _panels.length >= 64 || _panels.containsKey(id)) {
+            await onCreate(createTask, silent, id == null ? null : BrowserPanel(id));
+            return;
+          }
+
+          final stream = StreamController<Map<String, dynamic>>();
+          _panels[id] = stream;
+          void close() {
+            if (!stream.isClosed) unawaited(stream.close());
+          }
+
+          final expiry = Timer(const Duration(minutes: 30), close);
+          unawaited(ctx.response.done.then<void>((_) => close(), onError: (Object _) => close()));
+          try {
+            final opened = await onCreate(createTask, silent, BrowserPanel(id, events: true));
+            if (!opened) return;
+            ctx.response.headers.contentType = ContentType('application', 'x-ndjson', charset: 'utf-8');
+            ctx.response.bufferOutput = false;
+            ctx.response.writeln(jsonEncode({'_id': id, 'code': 0}));
+            await ctx.response.flush();
+            await for (final event in stream.stream) {
+              ctx.response.writeln(jsonEncode(event));
+              await ctx.response.flush();
+            }
+          } finally {
+            expiry.cancel();
+            _panels.remove(id);
+            close();
+          }
         },
         '/forward': (ctx) async {
           try {
@@ -76,6 +119,9 @@ class HostRpcService {
   }
 
   Future<void> stop() async {
+    for (final stream in _panels.values) {
+      if (!stream.isClosed) unawaited(stream.close());
+    }
     final server = _server;
     _server = null;
     if (server != null) {

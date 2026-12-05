@@ -73,6 +73,10 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer func() { cancel(context.Canceled); workers.Wait() }()
 	slots := make(chan struct{}, maxConcurrent)
+	stop := func(err error) {
+		cancel(err)
+		_ = in.Close()
+	}
 	first, v2 := true, false
 	for {
 		var size uint32
@@ -135,6 +139,21 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 					if errors.Is(err, errForwardUnavailable) {
 						response.Code = 2
 					}
+				} else if panel, ok := data.(*panelStream); ok {
+					if err := writer.reply(response, true); err != nil {
+						panel.close()
+						return err
+					}
+					// Release the command slot as soon as the panel is acknowledged.
+					workers.Add(1)
+					go func() {
+						defer workers.Done()
+						defer panel.close()
+						if err := panel.forward(writer, msg.ID); err != nil {
+							stop(err)
+						}
+					}()
+					return nil
 				} else {
 					response.Data = data
 				}
@@ -157,8 +176,7 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 			defer workers.Done()
 			defer func() { <-slots }()
 			if err := handle(); err != nil {
-				cancel(err)
-				_ = in.Close()
+				stop(err)
 			}
 		}()
 	}
