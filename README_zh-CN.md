@@ -63,11 +63,22 @@
 
 ### 🛠️ 命令行工具
 
-使用`go install`安装：
+从 GitHub Releases 下载对应平台的 `gopeed-cli-v<版本>-<平台>-<架构>.zip`，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+扩展需要 WebView 时，可以用 `--webview-provider rpc` 连接外部服务。
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+默认下载时在标准输出原地刷新进度条，成功后显示保存目录，失败时显示原因。`resolve` 预览文件名和大小。`--extension` 在本次调用中加载含有 manifest 的本地目录，下载时在同一进程内保存扩展解析出的全部文件。
+
+三个命令都支持 `--format json`。成功下载后，标准输出写入一个对象，例如 `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`。用绝对路径 `path` 读取文件，用 `size` 断言字节数。输出目录内的文件还包含 `relativePath`，保留实际落盘的子目录和文件名，各平台统一用 `/` 分隔。`resolve` 返回解析结果，`ext eval` 返回脚本值。执行失败时返回 `{"status":"failed","error":"…"}`，进程以非零状态退出。JSON 模式下，日志写入标准错误。加上 `--verbose` 可以在标准错误查看实时进度条。
+
+指定 `--proxy http://127.0.0.1:7890` 可以让资源解析、扩展的 fetch 请求和下载使用同一代理。运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。
 
 ## 🔌 浏览器扩展
 
