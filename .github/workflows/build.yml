@@ -677,12 +677,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cli-dist
-          path: dist/cli/
+          path: dist/cli/*.zip
           if-no-files-found: error
       - uses: shogo82148/actions-upload-release-asset@v1
         with:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
-          asset_path: dist/cli/*
+          asset_path: dist/cli/*.zip
           overwrite: true
   build-web:
     if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'web' || github.event.inputs.platform == 'qnap' }}

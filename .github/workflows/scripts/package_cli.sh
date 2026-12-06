@@ -7,7 +7,6 @@ dist="$PWD/dist/cli"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 mkdir -p "$dist"
-archives=()
 
 for os in linux darwin windows; do
   platform=$os
@@ -30,10 +29,8 @@ for os in linux darwin windows; do
     done
     (cd "$stage" && zip -q "$name.zip" "$name/$binary")
     mv "$stage/$name.zip" "$dist/"
-    archives+=("$name.zip")
   done
 done
-(cd "$dist" && sha256sum "${archives[@]}" > gopeed-cli-checksums.txt)
 
 # Run the packaged Linux executable on the build runner and in a minimal image.
 name="gopeed-cli-v${version}-linux-amd64"

@@ -28,5 +28,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: cli-dist
-          path: dist/cli/
+          path: dist/cli/*.zip
           if-no-files-found: error
