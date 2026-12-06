@@ -374,6 +374,9 @@ jobs:
           url: https://github.com/GopeedLab/gopeed
           vendor: GopeedLab
           maintainer: GopeedLab <support@gopeed.com>
+          dependencies:
+            - webkit2gtk4.1
+            - gtk3
           build_arch: $RPM_ARCH
           EOF
 
