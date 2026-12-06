@@ -78,6 +78,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:host="*" android:mimeType="application/x-bittorrent" />
             </intent-filter>
+            <!-- Browsers send plain http(s) VIEW intents without a MIME type, and
+                 a filter that declares android:mimeType only matches intents that
+                 carry one, so the plain url case needs a scheme-only filter. The
+                 typed case keeps the filter below. -->
+            <intent-filter android:label="Gopeed">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
             <intent-filter android:label="Gopeed">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -90,10 +101,13 @@
                 <action android:name="android.intent.action.VIEW_DOWNLOADS" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- Browsers add CATEGORY_BROWSABLE when they resolve an intent: URI,
+                 so the share filter has to accept that category as well. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
