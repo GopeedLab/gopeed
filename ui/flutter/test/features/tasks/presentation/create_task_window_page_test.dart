@@ -1431,7 +1431,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the default download directory toggle needs a manual directory choice', (tester) async {
+  testWidgets('the default download directory toggle is available without picking a directory', (tester) async {
     await _pumpCreateTaskWithCategories(
       tester,
       downloadDir: 'C:/Downloads',
@@ -1443,13 +1443,78 @@ void main() {
     );
 
     final checkbox = find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'));
-    // The global default directory is only saved for a directory the user
-    // named, so the toggle stays disabled until then.
-    expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNull);
+    // The directory field already names a directory, so saving it as the
+    // default must not require opening the picker again first.
+    expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNotNull);
 
     await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), 'D:/Other');
     await tester.pumpAndSettle();
     expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNotNull);
+    await _settleToastTimers(tester);
+  });
+
+  testWidgets('a typed directory saved as default also moves the built-in categories', (tester) async {
+    tester.view.physicalSize = const Size(900, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => DownloadDirectoryPicker.debugPlatformOverride = null);
+
+    CreateTaskBatch? batch;
+    DownloaderConfig? savedConfig;
+    final config = DownloaderConfig(downloadDir: '/downloads')
+      ..extra.defaultDirectDownload = true
+      ..categories = [
+        DownloadCategory(
+          name: '',
+          nameKey: 'categoryVideo',
+          path: '/downloads/Video',
+          isBuiltIn: true,
+          extensions: const ['mp4'],
+        ),
+      ];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => config)
+      ..bind(GopeedMethods.putConfig, (next) {
+        savedConfig = next;
+        return const RpcUnit();
+      })
+      ..bind(GopeedMethods.createTaskBatch, (request) {
+        batch = request;
+        // The backend persists the default directory while creating the task,
+        // so the page has to remember the directory it replaced itself.
+        config.downloadDir = request.reqs!.single.opts!.path!;
+        return CreateTaskBatchResult(taskIds: ['task-1']);
+      })
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    final capabilities = AppCapabilities(LocalCapabilityInvoker(registry));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appCapabilitiesProvider.overrideWithValue(capabilities)],
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: AppComponentThemes(child: const CreateTaskWindowPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), '/data');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/video.mp4');
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pumpAndSettle();
+
+    expect(batch, isNotNull);
+    expect(batch!.reqs!.single.opts?.asDefaultPath, isTrue);
+    expect(batch!.reqs!.single.opts?.path, '/data');
+    expect(savedConfig?.downloadDir, '/data');
+    expect(savedConfig?.categories.single.path, '/data/Video');
+    expect(tester.takeException(), isNull);
     await _settleToastTimers(tester);
   });
 
