@@ -555,7 +555,6 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                             key: const ValueKey('create-task-directory-options-row'),
                             stacked: stacked,
                             asDefaultPath: _asDefaultPath,
-                            canSetAsDefaultPath: _directoryManuallySet,
                             activeIndex: _activeCategoryIndex,
                             onAsDefaultPathChanged: (value) => setState(() => _asDefaultPath = value),
                             shortcuts: [
@@ -911,13 +910,24 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
 
   Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
-    if (_asDefaultPath && _directoryManuallySet && _directoryController.text.trim().isNotEmpty) {
+    if (_asDefaultPath && _directoryController.text.trim().isNotEmpty) {
       try {
         final service = ref.read(gopeedServiceProvider);
         final config = await service.getConfig();
         if (!mounted || session != _createSession) return;
-        config.downloadDir = _directoryController.text.trim();
+        final directory = _directoryController.text.trim();
+        // The backend saves the new default as soon as the task is created, so
+        // the directory it replaced has to come from the value this page
+        // loaded. The settings page moves the built-in category directories
+        // with the default one, and a store must not keep categories pointing
+        // at the directory the user just replaced.
+        final previousDirectory = _configuredDownloadDirectory.isEmpty
+            ? config.downloadDir
+            : _configuredDownloadDirectory;
+        rebaseBuiltinCategoryPaths(config, oldDir: previousDirectory, newDir: directory);
+        config.downloadDir = directory;
         await service.putConfig(config);
+        if (mounted && session == _createSession) _configuredDownloadDirectory = directory;
       } catch (error) {
         if (mounted && session == _createSession) _showToast(error.toString());
       }
@@ -1654,10 +1664,9 @@ class _DirectDownloadToggle extends StatelessWidget {
 }
 
 class _AsDefaultPathToggle extends StatelessWidget {
-  const _AsDefaultPathToggle({required this.value, required this.enabled, required this.onChanged});
+  const _AsDefaultPathToggle({required this.value, required this.onChanged});
 
   final bool value;
-  final bool enabled;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -1666,7 +1675,7 @@ class _AsDefaultPathToggle extends StatelessWidget {
     return GestureDetector(
       key: const ValueKey('create-task-remember-download-directory'),
       behavior: HitTestBehavior.opaque,
-      onTap: enabled ? () => onChanged(!value) : null,
+      onTap: () => onChanged(!value),
       child: SizedBox(
         height: 24,
         child: Row(
@@ -1675,7 +1684,7 @@ class _AsDefaultPathToggle extends StatelessWidget {
             Checkbox(
               key: const ValueKey('create-task-remember-download-directory-checkbox'),
               state: value ? CheckboxState.checked : CheckboxState.unchecked,
-              onChanged: enabled ? (_) => onChanged(!value) : null,
+              onChanged: (_) => onChanged(!value),
             ),
             const SizedBox(width: AppDesignTokens.checkboxLabelGap),
             Flexible(
@@ -1707,7 +1716,6 @@ class _DirectoryOptions extends StatelessWidget {
     super.key,
     required this.stacked,
     required this.asDefaultPath,
-    required this.canSetAsDefaultPath,
     required this.activeIndex,
     required this.onAsDefaultPathChanged,
     required this.shortcuts,
@@ -1716,10 +1724,6 @@ class _DirectoryOptions extends StatelessWidget {
 
   final bool stacked;
   final bool asDefaultPath;
-
-  /// The global default download directory is only saved for a directory the
-  /// user named explicitly, so the toggle stays disabled until then.
-  final bool canSetAsDefaultPath;
   final int? activeIndex;
   final ValueChanged<bool> onAsDefaultPathChanged;
   final List<_DirectoryShortcut> shortcuts;
@@ -1727,11 +1731,7 @@ class _DirectoryOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final toggle = _AsDefaultPathToggle(
-      value: asDefaultPath,
-      enabled: canSetAsDefaultPath,
-      onChanged: onAsDefaultPathChanged,
-    );
+    final toggle = _AsDefaultPathToggle(value: asDefaultPath, onChanged: onAsDefaultPathChanged);
     final shortcutList = _DirectoryShortcuts(
       shortcuts: shortcuts,
       activeIndex: activeIndex,
