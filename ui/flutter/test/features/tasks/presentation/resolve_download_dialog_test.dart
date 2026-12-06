@@ -141,13 +141,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(released, isEmpty);
   });
-  for (final width in [390.0, 700.0, 1024.0]) {
+  for (final width in [390.0, 700.0, 1024.0, 1920.0]) {
     testWidgets('file list fits and exposes ready selections at width $width', (tester) async {
       final registry = CapabilityRegistry(createAppCapabilityCodecs())
         ..bind(GopeedMethods.resolve, (_) => resolved('file.txt'));
       await open(tester, [pending('source')], registry, width: width);
       await tester.pumpAndSettle();
       expect(find.text('File List'), findsOneWidget);
+      final dialog = tester.widget<shad.AlertDialog>(find.byType(shad.AlertDialog));
+      final title = tester.getRect(find.byWidget(dialog.title!));
+      final tree = tester.getRect(find.byType(ResolveFileTree));
+      expect(tree.left, closeTo(title.left, 1));
+      expect(tree.right, closeTo(title.right, 1));
       expect(tester.widget<AppLoadingButton>(find.byKey(const ValueKey('resolve-create-button'))).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     });

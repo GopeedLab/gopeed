@@ -131,7 +131,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
         ],
       ),
       content: SizedBox(
-        width: screen.width < 760 ? screen.width - 68 : 720,
+        width: double.infinity,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
