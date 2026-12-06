@@ -54,6 +54,36 @@ func TestParseFilenameWithAmpersand(t *testing.T) {
 	}
 }
 
+// TestParseFilenameLeadingWhitespace checks that whitespace after "=" does not
+// cut the last characters off a value that is followed by more parameters.
+func TestParseFilenameLeadingWhitespace(t *testing.T) {
+	tests := []struct {
+		name        string
+		disposition string
+		want        string
+	}{
+		{
+			name:        "extended filename with space after equals and more params",
+			disposition: "attachment; filename*= UTF-8''report.zip; filename=report.zip",
+			want:        "report.zip",
+		},
+		{
+			name:        "unquoted filename with space after equals and more params",
+			disposition: `attachment; filename= my report.zip; size=3`,
+			want:        "my report.zip",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := parseFilename(tt.disposition)
+			if got != tt.want {
+				t.Errorf("parseFilename() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestFindParamValueEnd tests the helper function for finding parameter value boundaries
 func TestFindParamValueEnd(t *testing.T) {
 	tests := []struct {
@@ -80,6 +110,16 @@ func TestFindParamValueEnd(t *testing.T) {
 			name:  "unquoted value without semicolon",
 			value: `test.txt`,
 			want:  -1,
+		},
+		{
+			name:  "leading whitespace before unquoted value",
+			value: `  test.txt; charset=utf-8`,
+			want:  10, // index into the untrimmed input
+		},
+		{
+			name:  "leading whitespace before quoted value",
+			value: ` "a;b.txt"; charset=utf-8`,
+			want:  10, // index into the untrimmed input
 		},
 	}
 
