@@ -45,6 +45,7 @@ import '../widgets/history_search_field.dart';
 import '../widgets/create_task_action_buttons.dart';
 import '../widgets/create_task_advanced_toggle.dart';
 import '../widgets/resolve_download_dialog.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class CreateTaskWindowPage extends ConsumerStatefulWidget {
   const CreateTaskWindowPage({
@@ -1385,9 +1386,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     if (!mounted) return;
     final filterController = TextEditingController();
     var filterQuery = '';
-    final dialog = const DialogOverlayHandler().show<void>(
+    final dialog = showAppDialog<void>(
       context: context,
-      alignment: Alignment.center,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
@@ -1399,6 +1399,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                 ? histories
                 : histories.where((value) => value.toLowerCase().contains(normalizedQuery)).toList(growable: false);
             return AlertDialog(
+              barrierColor: Colors.transparent,
               padding: const EdgeInsets.all(18),
               title: SizedBox(
                 key: const ValueKey('create-history-title-bar'),

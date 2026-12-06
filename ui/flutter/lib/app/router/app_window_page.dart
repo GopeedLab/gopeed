@@ -2,6 +2,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 
 import '../../shared/theme/app_design_tokens.dart';
 import '../../shared/theme/app_palette.dart';
+import '../../shared/widgets/app_dialog.dart';
 import '../../core/utils/breakpoints.dart';
 
 /// A routed modal keeps its underlying page mounted and participates in Back.
@@ -12,11 +13,10 @@ class AppWindowPage<T> extends Page<T> {
   final Size preferredSize;
 
   @override
-  Route<T> createRoute(BuildContext context) => DialogRoute<T>(
+  Route<T> createRoute(BuildContext context) => AppDialogRoute<T>(
     context: context,
     settings: this,
     barrierDismissible: false,
-    barrierColor: Theme.of(context).colorScheme.background.withValues(alpha: 0.6),
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
     alignment: Alignment.center,
     fullScreen: true,

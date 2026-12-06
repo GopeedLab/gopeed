@@ -13,6 +13,7 @@ import '../../../../shared/widgets/app_tooltip.dart';
 import '../../application/pending_download.dart';
 import 'create_task_action_buttons.dart';
 import 'resolve_file_tree.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 Future<bool> showResolveDownloadsDialog(
   BuildContext context, {
@@ -20,9 +21,8 @@ Future<bool> showResolveDownloadsDialog(
   required GopeedService service,
   ValueChanged<List<PendingDownload>>? onBatchCreated,
 }) async {
-  final dialog = const DialogOverlayHandler().show<bool>(
+  final dialog = showAppDialog<bool>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (_) => _ResolveDownloadsDialog(sources: sources, service: service, onBatchCreated: onBatchCreated),
   );
@@ -152,6 +152,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
         !widget.sources.any((source) => source.loading) &&
         widget.sources.any((source) => source.hasSelection);
     return AlertDialog(
+      barrierColor: Colors.transparent,
       padding: const EdgeInsets.all(18),
       title: Row(
         children: [

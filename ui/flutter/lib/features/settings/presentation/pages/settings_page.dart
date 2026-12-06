@@ -45,6 +45,7 @@ import '../widgets/settings_item.dart';
 import '../widgets/settings_list_editor.dart';
 import '../widgets/theme_settings_control.dart';
 import '../widgets/tracker_subscriptions_control.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 enum _SettingsSection { basic, downloads, advanced }
 
@@ -1316,11 +1317,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<bool> _confirmDisableApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('disable-api-server-dialog'),
         title: Text(dialogContext.l10n.stopListening),
         content: Text(dialogContext.l10n.disableApiServerConfirm),
@@ -1342,11 +1343,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<bool> _confirmRestartApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('restart-api-server-dialog'),
         title: Text(dialogContext.l10n.saveAndRestartApiServer),
         content: Text(dialogContext.l10n.restartApiServerConfirm),
