@@ -1,0 +1,13 @@
+=== RUN   TestMoeScratchProbe
+=== RUN   TestMoeScratchProbe/bilibili
+    scratch_probe_test.go:35: heap before=35.996 MiB after=35.971 MiB reduction=0.025 MiB
+=== RUN   TestMoeScratchProbe/youtube
+    scratch_probe_test.go:35: heap before=61.871 MiB after=61.848 MiB reduction=0.023 MiB
+=== RUN   TestMoeScratchProbe/twitter
+    scratch_probe_test.go:35: heap before=24.070 MiB after=24.051 MiB reduction=0.019 MiB
+--- PASS: TestMoeScratchProbe (0.74s)
+    --- PASS: TestMoeScratchProbe/bilibili (0.23s)
+    --- PASS: TestMoeScratchProbe/youtube (0.35s)
+    --- PASS: TestMoeScratchProbe/twitter (0.15s)
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	1.316s

@@ -1,0 +1,6 @@
+/testdata/extensions/
+/bin/
+__pycache__/
+
+/testdata/standard/
+/testdata/player/
