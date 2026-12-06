@@ -70,7 +70,20 @@ Gopeed を AI Agent と連携すると、自然言語でダウンロードを管
 - [公式サイトからダウンロード](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
-### 🛠️ コマンドツール
+### 🛠️ コマンドラインツール
+
+GitHub Releases から対象環境の `gopeed-cli-v<version>-<platform>-<arch>.zip` をダウンロードし、展開したフォルダーの `gopeed`（Windows では `gopeed.exe`）を実行します。Intel Mac は `macos-amd64`、Apple Silicon は `macos-arm64` を選びます。
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
+```
+
+ダウンロード中は進捗が表示されます。`resolve` で対象ファイルを確認できます。`--extension` には `manifest.json` を含むディレクトリを指定します。`--format json` を付けると、解析結果や保存したファイルのパスとサイズを取得できます。
+
+解析とダウンロードにプロキシを使うには `--proxy http://127.0.0.1:7890` を指定します。拡張機能から WebView を使うには `--webview-provider rpc` で外部サービスに接続します。すべてのオプションは `gopeed --help` で確認できます。
 
 ## 📱 WeChat 公式アカウント
 
