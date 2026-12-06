@@ -4312,8 +4312,8 @@ func TestDownloader_TaskGroupDirectoryValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder (1)" || d.groups[second.ParentID].Path != filepath.Join(root, "folder (1)") {
-		t.Fatalf("group identity/dedup failed: %+v", second)
+	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder" || d.groups[second.ParentID].Path != filepath.Join(root, "folder") {
+		t.Fatalf("same-name group did not reuse directory: %+v", second)
 	}
 	batch := taskGroupBatch(root, 2)
 	batch.Reqs[0].Opts = &base.Options{Path: filepath.Join(root, "nested")}
@@ -4343,20 +4343,25 @@ func TestDownloader_TaskGroupConcurrentNames(t *testing.T) {
 			errs <- err
 		}()
 	}
-	ids, paths := map[string]bool{}, map[string]bool{}
+	ids := map[string]bool{}
+	var path string
 	for range 4 {
 		result := <-results
 		if err := <-errs; err != nil {
 			t.Fatal(err)
 		}
 		d.lock.Lock()
-		path := d.groups[result.ParentID].Path
+		groupPath := d.groups[result.ParentID].Path
 		d.lock.Unlock()
-		if ids[result.ParentID] || paths[path] {
-			t.Fatal("concurrent groups share identity/directory")
+		if ids[result.ParentID] {
+			t.Fatal("concurrent groups share identity")
+		}
+		if path == "" {
+			path = groupPath
+		} else if groupPath != path {
+			t.Fatalf("same-name groups split directories: %s vs %s", path, groupPath)
 		}
 		ids[result.ParentID] = true
-		paths[path] = true
 	}
 }
 
@@ -4511,8 +4516,8 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatal("reserved metadata path was reused")
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatal("same-name group did not reuse the reserved directory")
 	}
 	marker := filepath.Join(d.groups[second.ParentID].Path, "second-group.txt")
 	if err := os.WriteFile(marker, []byte("retain"), 0600); err != nil {
@@ -4737,8 +4742,12 @@ func TestDownloader_TaskGroupSeparateBatchCreatesSeparateGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatalf("separate batch calls shared a group: first=%+v second=%+v", first, second)
+	if first.ParentID == second.ParentID {
+		t.Fatalf("separate batch calls merged into one group: first=%+v second=%+v", first, second)
+	}
+	// Same-name groups share the directory by design; only identities differ.
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatalf("same-name groups split directories: %s vs %s", d.groups[first.ParentID].Path, d.groups[second.ParentID].Path)
 	}
 	if d.GetTask(second.TaskIDs[0]).ParentID != second.ParentID {
 		t.Fatal("second batch member has wrong group")
