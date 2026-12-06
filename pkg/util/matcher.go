@@ -63,7 +63,7 @@ func matchHost(pattern string, host string) bool {
 		return true
 	}
 	if strings.HasPrefix(pattern, "*.") {
-		return strings.HasSuffix(host, pattern[1:])
+		return host == pattern[2:] || strings.HasSuffix(host, pattern[1:])
 	}
 	return pattern == host
 }

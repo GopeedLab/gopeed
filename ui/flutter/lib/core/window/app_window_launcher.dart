@@ -22,7 +22,13 @@ class AppWindowLauncher {
       await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
       // Every request deliberately creates a new child window. Create-task
       // windows are independent and are never reused.
-      await WindowController.create(WindowConfiguration(arguments: payload.toRaw(), hiddenAtLaunch: true));
+      final window = await WindowController.create(
+        WindowConfiguration(arguments: payload.toRaw(), hiddenAtLaunch: true),
+      );
+      final panel = payload.browserPanel;
+      if (panel != null && panel.events) {
+        AppWindowCapabilityHost.instance.trackBrowserPanel(window.windowId, panel.requestId);
+      }
       // Keep the native window hidden until the child engine has applied its
       // final size, centered position, chrome, and foreground behavior in
       // AppWindowBootstrap.setupSubWindow.

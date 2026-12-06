@@ -12,6 +12,8 @@ func TestMatch(t *testing.T) {
 		{"https://*/*", []string{"https://www.google.com", "https://example.org/foo/bar.html"}, true},
 		{"*://www.google.com", []string{"https://www.google.com/", "https://www.google.com"}, true},
 		{"*://*.google.com/", []string{"https://a.www.google.com/", "https://c.www.google.com/", "https://www.google.com/"}, true},
+		{"https://*.google.com/*", []string{"https://google.com/", "https://google.com/foo"}, true},
+		{"https://*.google.com/*", []string{"https://notgoogle.com/", "https://google.com.evil.org/"}, false},
 		{"https://*/foo*", []string{"https://www.google.com/foo", "https://example.com/foo/bar.html"}, true},
 		{"https://www.google.com/*/b/*", []string{"https://www.google.com/a/b", "https://www.google.com/a/b/c"}, true},
 		{"https://*.google.com/foo*bar", []string{"https://www.google.com/foo/baz/bar", "https://docs.google.com/foobar"}, true},

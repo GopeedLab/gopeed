@@ -205,14 +205,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   Future<void> _initHostRpc() async {
     final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
     await HostRpcService.instance.start(
-      onCreate: (createTask, silent) async {
+      onCreate: (createTask, silent, panel) async {
         final pendingUpdate = ref.read(pendingUpdateTaskProvider);
         if (pendingUpdate != null && createTask.req != null) {
           ref
               .read(pendingUpdateRequestProvider.notifier)
               .set(PendingUpdateRequest(task: pendingUpdate, createTask: createTask));
           await _showMainWindow();
-          return;
+          return false;
         }
         final request = createTask.req;
         if (request != null) {
@@ -220,9 +220,10 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         }
         if (silent) {
           await ref.read(gopeedServiceProvider).createTask(createTask);
-          return;
+          return false;
         }
-        await AppRouter.openCreateTask(createTask: createTask);
+        await AppRouter.openCreateTask(createTask: createTask, panel: panel);
+        return true;
       },
       onForward: ({required path, required method, data, query}) {
         return api.forward(path, method: method, data: data, queryParameters: query);

@@ -16,6 +16,9 @@ dependencies:
   - libayatana-appindicator3-1
   - gir1.2-ayatanaappindicator3-0.1
   - libkeybinder-3.0-0
+  - libwebkit2gtk-4.1-0
+  - libjavascriptcoregtk-4.1-0
+  - libgtk-3-0
 
 keywords:
   - Application
