@@ -63,7 +63,7 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 
 ### 🛠️ Command-line tool
 
-Download the ZIP for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
+Download `gopeed-cli-v<version>-<platform>-<arch>.zip` for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
 
 Use `--webview-provider rpc` to connect an extension to an external WebView service.
 
@@ -78,7 +78,7 @@ By default, downloads refresh the progress bar in place on stdout. The final lin
 
 All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`. Use the absolute `path` to read a saved file and `size` for its byte count. For files inside the output directory, `relativePath` gives the actual saved name and subdirectories with `/` separators on every platform. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. In JSON mode, logs go to stderr. Add `--verbose` to see the progress bar on stderr during the download.
 
-Run `gopeed --help` for settings, labels and WebView RPC options.
+Pass `--proxy http://127.0.0.1:7890` to route resolution, extension fetches and downloads through the same proxy. Run `gopeed --help` for settings, labels and WebView RPC options.
 
 ## 🔌 Browser Extension
 
