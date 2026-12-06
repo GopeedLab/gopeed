@@ -4,8 +4,8 @@ This document defines the internal communication contract between the main windo
 
 ## 1. Ownership
 
-- The main window is the only owner of the Gopeed runtime, Gopeed API connection, and Hive database.
-- Child windows must never initialize `libgopeed`, initialize the Gopeed HTTP client, or open a Hive box.
+- The main window owns the Gopeed runtime and the native client. The Go runtime owns persistent storage.
+- Child windows must never initialize `libgopeed` or the Gopeed API client.
 - Child windows access application capabilities through `AppCapabilities` only.
 - Immutable window launch input, such as the window type and an initial create-task request, may use `AppWindowPayload`.
 - API addresses, API tokens, appearance state, locale, and persisted data must not be placed in launch payloads.
@@ -26,7 +26,7 @@ Presentation / Riverpod controllers
           |               |
  CapabilityRegistry  WindowMethodChannel
           |               |
- Gopeed HTTP/FFI + Hive in the main window
+ Gopeed FFI client in the main window
 ```
 
 The presentation layer must not branch on whether it is running in a main or child window. The root `ProviderScope` selects the local or remote capability implementation.
@@ -89,21 +89,17 @@ State broadcasting must observe the owning Riverpod state centrally. Do not broa
 
 ## 6. Storage
 
-- `Database` remains the low-level Hive implementation and is main-window infrastructure.
+- The main window reads and writes application preferences through the Go configuration API.
 - Product code used by child windows depends on `AppStorageService`.
 - Storage RPC methods expose business capabilities such as create-history operations, not raw `box.get` or `box.put` access.
 - Prefer batch mutations across the window boundary. For example, save all parsed URLs in one `saveCreateHistory(List<String>)` call.
 - New child-window storage requirements must be added to `StorageMethods` and bound in the main registry.
+- Config reads, full config saves, and create-history mutations share one main-window queue. Each history mutation reads, changes, and writes the config within that queue. History reads wait for earlier saves.
+- `StorageMethods` owns `extra.createHistory`; full config saves preserve its latest value inside the queue so stale settings or child-window snapshots cannot overwrite history.
 
-## 7. Gopeed Backend Migration
+## 7. Gopeed Backend
 
-All structured task, configuration, extension, and webhook operations are exposed through `GopeedService`. The local registry currently binds them to `lib/api/api.dart`.
-
-When the backend moves to FFI:
-
-- Replace the main-window local bindings or their underlying implementation.
-- Keep `GopeedMethods`, `GopeedService`, child-window transport, pages, and controllers unchanged.
-- Keep raw HTTP proxy functionality separate unless an explicit capability contract is introduced for it.
+All structured task, configuration, extension, and webhook operations are exposed through `GopeedService`. The local registry calls the client in `lib/api/api.dart`, which uses the desktop FFI transport. Child windows invoke the same operations through the window capability channel.
 
 ## 8. Adding A Capability
 
@@ -120,11 +116,65 @@ When the backend moves to FFI:
 Child-window code must not:
 
 - Import `lib/api/api.dart`.
-- Call `api.init` or access the Gopeed socket/address/token.
-- Import or access `Database.instance`.
-- Open Hive boxes.
+- Initialize or access the Gopeed client directly.
 - Receive API configuration or persisted data through `AppWindowPayload`.
 - Add feature-specific MethodChannels.
 - Parse RPC JSON directly inside a page or widget.
 
 These constraints keep all backend and persistence ownership in the main window and allow multiple child windows to operate concurrently without database locks or duplicated Gopeed runtimes.
+
+## 10. Batch Task Creation
+
+`GopeedMethods.createTaskBatch` carries `CreateTaskBatch` through the existing
+codec registry. Each member accepts either `rid` from resolve or `req`, plus
+creation `opts`. A nonempty `rid` takes priority. BT selections retain their
+original file indexes in `opts.selectFiles`.
+
+Both ordinary and grouped creation return `CreateTaskBatchResult`, an object
+with `taskIds` and an optional `parentId`. A successful response completes the
+batch, including partial success. The preview tracks completed batches so a
+failed batch can be retried without repeating successful batches. Creation does
+not accept a group ID to append members to an existing group.
+
+## 11. Opening Child Surfaces
+
+Use `AppRouter.openCreateTask(createTask: ...)` for task creation from the main
+window, deep links, browser capture and the tray:
+
+- Desktop launches an independent native child window through
+  `AppWindowLauncher.open(payload)` and the existing capability transport.
+- Web pushes an `AppWindowPage` on the root Navigator. This routed shadcn modal
+  keeps the current section, filters and scroll state mounted underneath it.
+- Native mobile retains the full-page flow, including later share requests.
+- If native child-window creation fails, the main window is brought forward
+  and the same in-app modal is used as a fallback.
+
+`AppWindowContent` owns the content builders shared with `ChildWindowApp`.
+Use `AppWindowPage` when the feature needs a routed modal. Keep backend and
+storage access on the existing capability API in either presentation.
+
+Create-task content reports cancellation or completion through `onClose` when
+hosted in-app. Cancellation pops only the child surface. Completion selects the
+downloading list and returns home. The route payload uses a serializable string
+so browser history can restore a modal and its initial request.
+
+Download progress uses `AppRouter.openDownloadProgress(taskId)` to launch a
+native desktop child window. Its payload contains only the task ID. If the
+window cannot open, the download continues. The task context menu reports a
+failed manual attempt, and automatic attempts leave the main window in place.
+The page reuses `TasksController` and `TaskStatisticsTab`. Closing the window
+keeps the task running. Completed tasks expose native file actions. The task
+context menu can open or reopen status windows independently of the automatic
+opening setting.
+
+The compact panel uses the same information rows as task details. It displays
+the latest task snapshot with the current speed, remaining time and progress.
+Connection statistics are fetched when the connection section is expanded.
+The child uses the existing task APIs through the main window capability host.
+
+On desktop, `DownloadProgressWindowController` observes successful task-list
+snapshots and opens one window per top-level task captured by the browser
+extension in the current app session (one per group). The session label allows
+captures in the first snapshot to open after a cold start while keeping older
+captures quiet. The `extra.showDownloadProgressWindow` preference defaults to
+true and controls future automatic openings without closing windows already in use.

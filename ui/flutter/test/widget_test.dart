@@ -1,3 +1,7 @@
+import 'package:gopeed/features/tasks/application/pending_download.dart';
+import 'package:gopeed/api/model/options.dart' as preview_options;
+import 'package:gopeed/api/model/request.dart' as preview_request;
+import 'package:gopeed/api/model/resolve_result.dart' as preview_resolve;
 import 'dart:async';
 import 'dart:io';
 
@@ -30,6 +34,7 @@ import 'package:gopeed/app/application/app_notification_controller.dart';
 import 'package:gopeed/app/application/app_platform_controller.dart';
 import 'package:gopeed/app/application/app_runtime_controller.dart';
 import 'package:gopeed/api/model/create_task.dart';
+import 'package:gopeed/api/model/create_task_batch.dart';
 import 'package:gopeed/api/model/install_extension.dart';
 import 'package:gopeed/features/extensions/application/pending_extension_install.dart';
 import 'package:gopeed/api/model/downloader_config.dart';
@@ -128,9 +133,9 @@ void main() {
               ),
             ),
           )
-          ..bind(GopeedMethods.createTask, (_) {
+          ..bind(GopeedMethods.createTaskBatch, (_) {
             created++;
-            return 'new-task';
+            return CreateTaskBatchResult(taskIds: ['new-task']);
           });
         final container = ProviderContainer(
           overrides: [
@@ -265,10 +270,11 @@ void main() {
   testWidgets('desktop frame overlays global caption controls without insetting content', (WidgetTester tester) async {
     const windowChannel = MethodChannel('window_manager');
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      windowChannel,
-      (call) async => call.method == 'isMaximized' ? false : null,
-    );
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(windowChannel, (call) async {
+      calls.add(call.method);
+      return call.method == 'isMaximized' || call.method == 'isFullScreen' ? false : null;
+    });
     addTearDown(() {
       debugDefaultTargetPlatformOverride = null;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(windowChannel, null);
@@ -278,17 +284,34 @@ void main() {
       shad.ShadcnApp(
         theme: AppTheme.light(),
         materialTheme: AppTheme.materialLight(),
-        home: const AppWindowFrame(child: SizedBox.expand(key: ValueKey('window-content'))),
+        home: const AppWindowFrame(
+          title: 'archive.zip',
+          resizable: false,
+          child: SizedBox.expand(key: ValueKey('window-content')),
+        ),
       ),
     );
     await tester.pump();
 
-    expect(find.byType(DesktopWindowHeader), findsOneWidget);
-    expect(find.byType(DragToResizeArea), findsOneWidget);
-    expect(
-      find.descendant(of: find.byType(DesktopWindowHeader), matching: find.byType(WindowCaptionControls)),
-      findsOneWidget,
-    );
+    final header = find.byType(DesktopWindowHeader);
+    expect(find.descendant(of: header, matching: find.text('archive.zip')), findsOneWidget);
+    expect(find.descendant(of: header, matching: find.byType(Image)), findsOneWidget);
+    expect(find.byType(DragToResizeArea), findsNothing);
+    final controls = find.descendant(of: header, matching: find.byType(WindowCaptionControls));
+    final buttons = find.descendant(of: controls, matching: find.byType(GestureDetector));
+    expect(buttons, findsNWidgets(3));
+    expect(tester.widget<GestureDetector>(buttons.at(1)).onTap, isNull);
+    await tester.tap(buttons.at(1));
+    final title = find.text('archive.zip');
+    await tester.tap(title);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(title);
+    await tester.drag(title, const Offset(50, 10));
+    expect(calls, contains('startDragging'));
+    expect(calls, isNot(contains('maximize')));
+    await tester.tap(buttons.first);
+    await tester.tap(buttons.last);
+    expect(calls, containsAllInOrder(['minimize', 'close']));
     expect(tester.getSize(find.byType(DesktopWindowHeader)).height, AppDesignTokens.windowHeaderHeight);
     expect(tester.getTopLeft(find.byKey(const ValueKey('window-content'))), Offset.zero);
 
@@ -1426,6 +1449,34 @@ void main() {
     expect(tester.getSize(mobileHeader).height, 56);
   });
 
+  testWidgets(
+    'download progress window setting defaults on and can be toggled',
+    (tester) async {
+      await _setTestSize(tester, const Size(1024, 768));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+            appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+            settingsControllerProvider.overrideWith(FakeSettingsController.new),
+          ],
+          child: const _SettingsTestApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('download-progress-window-switch'));
+      expect(tester.widget<shad.Switch>(toggle).value, isTrue);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<shad.Switch>(toggle).value, isFalse);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<shad.Switch>(toggle).value, isTrue);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.windows}),
+  );
+
   testWidgets('settings use three top-level entries and ordered groups', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 768));
     await tester.pumpWidget(
@@ -1628,6 +1679,145 @@ void main() {
     await tester.tap(seedRatioStepperButtons.first);
     await tester.pump();
     expect(tester.widget<shad.TextField>(seedRatio).controller!.text, '1.2');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('BT settings show a restart message only after an affected auto-save', (tester) async {
+    await _setTestSize(tester, const Size(1024, 900));
+    final controller = FakeSettingsController()..btRestartRequired = true;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => controller),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+    const message = 'This setting takes effect after restarting the app';
+    expect(find.text(message), findsNothing);
+    final port = find.byKey(const ValueKey('bt-listen-port-input'));
+    await tester.ensureVisible(port);
+    await tester.pumpAndSettle();
+    await tester.enterText(port, '6881');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(message), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(message), findsOneWidget);
+    expect(tester.widget<AppToastContent>(find.byType(AppToastContent)).type, AppToastType.info);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    controller.btRestartRequired = false;
+    final seedRatio = find.byKey(const ValueKey('bt-seed-ratio-input'));
+    await tester.ensureVisible(seedRatio);
+    await tester.enterText(seedRatio, '2');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    expect(find.text(message), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings FTP connections save into the FTP protocol config', (WidgetTester tester) async {
+    await _setTestSize(tester, const Size(1024, 900));
+    final settingsController = FakeSettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+
+    final ftpBlock = find.byKey(const ValueKey('settings-ftp-block'));
+    expect(ftpBlock, findsOneWidget);
+    expect(find.descendant(of: ftpBlock, matching: find.text('FTP')), findsOneWidget);
+    final connections = find.byKey(const ValueKey('ftp-connections-input'));
+    await tester.ensureVisible(connections);
+    await tester.pumpAndSettle();
+
+    await tester.enterText(connections, '6');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(settingsController.state.requireValue.config.protocolConfig.ftp.connections, 6);
+    expect(settingsController.state.requireValue.config.protocolConfig.http.connections, isNot(6));
+
+    // FTP servers usually allow only a few logins, so the field stops at 32.
+    await tester.enterText(connections, '64');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tester.widget<shad.TextField>(connections).controller!.text, '32');
+    expect(settingsController.state.requireValue.config.protocolConfig.ftp.connections, 32);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings HTTP retries save into the HTTP protocol config', (WidgetTester tester) async {
+    await _setTestSize(tester, const Size(1024, 900));
+    final settingsController = FakeSettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+
+    http() => settingsController.state.requireValue.config.protocolConfig.http;
+    final httpBlock = find.byKey(const ValueKey('settings-http-block'));
+    final maxRetries = find.byKey(const ValueKey('http-max-retries-input'));
+    final unlimited = find.byKey(const ValueKey('http-unlimited-retries-switch'));
+    expect(find.descendant(of: httpBlock, matching: maxRetries), findsOneWidget);
+    expect(find.descendant(of: httpBlock, matching: find.text('Max retries per connection')), findsOneWidget);
+    expect(
+      find.descendant(of: httpBlock, matching: find.textContaining('Each connection retries on its own.')),
+      findsOneWidget,
+    );
+    expect(tester.widget<AppTextField>(maxRetries).controller!.text, '5');
+
+    await tester.ensureVisible(maxRetries);
+    await tester.pumpAndSettle();
+    await tester.enterText(maxRetries, '3');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(http().maxRetries, 3);
+    expect(settingsController.state.requireValue.config.protocolConfig.hls.maxRetries, isNot(3));
+
+    await tester.ensureVisible(unlimited);
+    await tester.pumpAndSettle();
+    await tester.tap(unlimited);
+    await tester.pumpAndSettle();
+    expect(http().toJson()['maxRetries'], -1);
+    expect(http().toJson(), isNot(contains('unlimitedRetries')));
+    expect(http().toJson(), isNot(contains('maxRetryDelaySeconds')));
+    expect(maxRetries, findsNothing);
+
+    final connections = find.byKey(const ValueKey('http-connections-input'));
+    await tester.ensureVisible(connections);
+    await tester.pumpAndSettle();
+    await tester.enterText(connections, '8');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(http().connections, 8);
+    expect(http().maxRetries, -1);
+
+    await tester.ensureVisible(unlimited);
+    await tester.pumpAndSettle();
+    await tester.tap(unlimited);
+    await tester.pumpAndSettle();
+    expect(http().maxRetries, 3);
+    expect(tester.widget<AppTextField>(maxRetries).controller!.text, '3');
     expect(tester.takeException(), isNull);
   });
 
@@ -2039,6 +2229,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  final mcpStartVariant = ValueVariant({false, true});
+  testWidgets('starting the API server validates and saves the current API settings', (tester) async {
+    final enableMcp = mcpStartVariant.currentValue!;
+    await _setTestSize(tester, const Size(1024, 900));
+    final startGate = Completer<void>();
+    final runtimeController = RecordingStartConfigRuntimeController(
+      initiallyRunning: false,
+      startGate: startGate.future,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(() => runtimeController),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(FakeSettingsController.new),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+
+    final mcpSwitch = find.byKey(const ValueKey('mcp-endpoint-switch'));
+    final host = find.byKey(const ValueKey('api-host-input'));
+    final port = find.byKey(const ValueKey('api-port-input'));
+    final startButton = find.byKey(const ValueKey('toggle-api-server-button'));
+    final saveButton = find.byKey(const ValueKey('save-api-config-button'));
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, isFalse);
+    if (enableMcp) {
+      await tester.ensureVisible(mcpSwitch);
+      await tester.tap(mcpSwitch);
+    }
+    await tester.enterText(host, '');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pumpAndSettle();
+
+    expect(runtimeController.savedStartConfig, isNull);
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, enableMcp);
+    expect(find.text('Server is required'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(host, '127.0.0.1');
+    await tester.enterText(port, '0');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pump();
+    expect(tester.widget<AppLoadingButton>(startButton).loading, isTrue);
+    expect(tester.widget<AppLoadingButton>(saveButton).loading, isFalse);
+    expect(tester.widget<AppLoadingButton>(saveButton).onPressed, isNull);
+
+    startGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(runtimeController.savedStartConfig?.apiEnable, isTrue);
+    expect(runtimeController.savedStartConfig?.mcpEnable, enableMcp);
+    expect(runtimeController.savedStartConfig?.address, '127.0.0.1:0');
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, enableMcp);
+    expect(tester.widget<AppLoadingButton>(saveButton).onPressed, isNull);
+    expect(find.text('http://127.0.0.1:54321'), findsOneWidget);
+    expect(find.text('API settings saved'), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(mcpSwitch), listen: false);
+    expect(container.read(appRuntimeControllerProvider).requireValue.apiServerState.mcpEnabled, enableMcp);
+  }, variant: mcpStartVariant);
 
   testWidgets('read-only MCP settings keep the Agent setup link available', (WidgetTester tester) async {
     var changeCount = 0;
@@ -2589,9 +2846,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('dat is already used by 资料'), findsOneWidget);
-    AppPrimaryButton saveButton() => tester.widget<AppPrimaryButton>(
-      find.ancestor(of: find.text('Save'), matching: find.byType(AppPrimaryButton)),
-    );
+    AppPrimaryButton saveButton() =>
+        tester.widget<AppPrimaryButton>(find.ancestor(of: find.text('Save'), matching: find.byType(AppPrimaryButton)));
     expect(saveButton().onPressed, isNull);
 
     await tester.enterText(find.byKey(const ValueKey('download-category-extensions-input')), 'mkv');
@@ -2755,7 +3011,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-language-select')));
     await tester.pumpAndSettle();
     expect(find.text('English'), findsOneWidget);
-    expect(SettingsLanguageSelect.supportedValues, hasLength(22));
+    expect(SettingsLanguageSelect.supportedValues, hasLength(AppLocalizations.supportedLocales.length));
     expect(SettingsLanguageSelect.supportedValues, containsAll(<String>['zh', 'zh_TW', 'pt']));
     expect(SettingsLanguageSelect.supportedValues, isNot(contains('zh_CN')));
     expect(SettingsLanguageSelect.supportedValues, isNot(contains('pt_BR')));
@@ -3293,7 +3549,7 @@ void main() {
       shad.ShadcnApp(
         theme: AppTheme.light(),
         materialTheme: AppTheme.materialLight(),
-        home: ResolveFileTree(
+        home: _singleResolveTree(
           files: [
             FileInfo(path: '', name: 'root.txt', size: 1),
             FileInfo(path: 'folder', name: 'first.txt', size: 2),
@@ -3313,7 +3569,7 @@ void main() {
     expect(find.text('third.txt'), findsNothing);
     expect(selected, [0, 1, 2, 3]);
 
-    await tester.tap(find.byKey(const ValueKey('resolve-tree-node-expand-folder:folder/nested')));
+    await tester.tap(find.byKey(const ValueKey('resolve-tree-node-expand-folder:source/folder/nested')));
     await tester.pumpAndSettle();
     expect(find.text('second.txt'), findsOneWidget);
     expect(find.text('deeper'), findsOneWidget);
@@ -3326,7 +3582,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('resolve-tree-expand-toggle')));
     await tester.pumpAndSettle();
     expect(find.text('first.txt'), findsNothing);
-    expect(find.text('root.txt'), findsOneWidget);
+    expect(find.text('root.txt'), findsNothing);
     expect(selected, [0, 1, 2, 3]);
     expect(tester.takeException(), isNull);
   });
@@ -3340,7 +3596,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: Padding(
           padding: const EdgeInsets.all(24),
-          child: ResolveFileTree(
+          child: _singleResolveTree(
             files: [
               FileInfo(path: 'videos', name: 'clip.mp4', size: 0),
               FileInfo(path: 'docs', name: 'notes.txt', size: 0),
@@ -3410,30 +3666,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('clip.mp4'), findsOneWidget);
 
-    final videosExpand = find.byKey(const ValueKey('resolve-tree-node-expand-folder:videos'));
+    final videosExpand = find.byKey(const ValueKey('resolve-tree-node-expand-folder:source/videos'));
     expect(videosExpand, findsOneWidget);
-    expect(find.byKey(const ValueKey('resolve-tree-node-expand-file:0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('resolve-tree-node-expand-file:source:0')), findsOneWidget);
 
     await tester.tap(videosExpand);
     await tester.pumpAndSettle();
-    expect(tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first.expanded, isFalse);
+    expect((tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first as shad.TreeItemNode<dynamic>).children.first.expanded, isFalse);
     expect(find.text('clip.mp4').hitTestable(), findsNothing);
     expect(find.text('videos').hitTestable(), findsOneWidget);
     expect(selected, [0, 1, 2]);
 
     await tester.tap(find.text('videos'));
     await tester.pump();
-    expect(tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first.expanded, isFalse);
+    expect((tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first as shad.TreeItemNode<dynamic>).children.first.expanded, isFalse);
     expect(selected, [1, 2]);
 
     await tester.tap(find.text('videos'));
     await tester.pump();
-    expect(tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first.expanded, isFalse);
+    expect((tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first as shad.TreeItemNode<dynamic>).children.first.expanded, isFalse);
     expect(selected, [0, 1, 2]);
 
     await tester.tap(videosExpand);
     await tester.pumpAndSettle();
-    expect(tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first.expanded, isTrue);
+    expect((tester.widget<VirtualTreeView<dynamic>>(treeFinder).nodes.first as shad.TreeItemNode<dynamic>).children.first.expanded, isTrue);
     expect(find.text('clip.mp4'), findsOneWidget);
 
     BoxDecoration sortDecoration(String key) {
@@ -3484,7 +3740,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: Padding(
           padding: const EdgeInsets.all(24),
-          child: ResolveFileTree(
+          child: _singleResolveTree(
             files: [
               FileInfo(path: '', name: 'clip.mp4', size: 100),
               FileInfo(path: '', name: 'song.mp3', size: 200),
@@ -3533,7 +3789,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: Padding(
           padding: const EdgeInsets.all(24),
-          child: ResolveFileTree(
+          child: _singleResolveTree(
             files: [FileInfo(name: longName, size: 1024)],
             initialSelection: const [0],
             onSelectionChanged: (_) {},
@@ -3544,7 +3800,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final horizontalScroll = find.byKey(const ValueKey('resolve-tree-horizontal-scroll'));
-    final trailing = find.byKey(const ValueKey('resolve-tree-trailing-file:0'));
+    final trailing = find.byKey(const ValueKey('resolve-tree-trailing-file:source:0'));
     expect(find.byKey(const ValueKey('resolve-tree-horizontal-scrollbar')), findsOneWidget);
     expect(horizontalScroll, findsOneWidget);
     expect(trailing, findsOneWidget);
@@ -3564,7 +3820,7 @@ void main() {
 
     position.jumpTo(0);
     await tester.pumpAndSettle();
-    final nameArea = find.byKey(const ValueKey('resolve-tree-name-scroll-file:0'));
+    final nameArea = find.byKey(const ValueKey('resolve-tree-name-scroll-file:source:0'));
     await tester.drag(nameArea, const Offset(-100, 0));
     await tester.pumpAndSettle();
     expect(position.pixels, greaterThan(0));
@@ -3586,7 +3842,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: Padding(
           padding: const EdgeInsets.all(24),
-          child: ResolveFileTree(
+          child: _singleResolveTree(
             files: [FileInfo(name: shortName, size: 1024)],
             initialSelection: const [0],
             onSelectionChanged: (_) {},
@@ -3614,7 +3870,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: Padding(
           padding: const EdgeInsets.all(24),
-          child: ResolveFileTree(files: files, initialSelection: const [], onSelectionChanged: (_) {}),
+          child: _singleResolveTree(files: files, initialSelection: const [], onSelectionChanged: (_) {}),
         ),
       ),
     );
@@ -5320,7 +5576,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('delete dialog returns keep-files switch value', (WidgetTester tester) async {
+  testWidgets('delete dialog only removes downloaded files when requested', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(520, 620));
     bool? keepFiles;
     await tester.pumpWidget(
@@ -5343,11 +5599,14 @@ void main() {
     expect(find.text('Delete 2 tasks?'), findsOneWidget);
     expect(find.text('Only remove the task record from Gopeed'), findsNothing);
     expect(find.byKey(const ValueKey('task-delete-dialog-icon')), findsOneWidget);
-    expect(find.byKey(const ValueKey('task-delete-keep-files-option')), findsOneWidget);
-    final keepFilesSwitch = find.byKey(const ValueKey('task-delete-keep-files-switch'));
-    expect(tester.widget<shad.Switch>(keepFilesSwitch).value, isTrue);
+    expect(find.byKey(const ValueKey('task-delete-files-option')), findsOneWidget);
+    final deleteFilesSwitch = find.byKey(const ValueKey('task-delete-files-switch'));
+    expect(find.text('Delete downloaded files'), findsOneWidget);
+    expect(tester.widget<shad.Switch>(deleteFilesSwitch).value, isFalse);
 
-    await tester.tap(keepFilesSwitch);
+    await tester.tap(deleteFilesSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<shad.Switch>(deleteFilesSwitch).value, isTrue);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
@@ -6058,6 +6317,10 @@ class FailingTrackerRuntimeController extends FakeRuntimeController {
 }
 
 class RecordingStartConfigRuntimeController extends AppRuntimeController {
+  RecordingStartConfigRuntimeController({this.initiallyRunning = true, this.startGate});
+
+  final bool initiallyRunning;
+  final Future<void>? startGate;
   StartConfig? savedStartConfig;
 
   @override
@@ -6065,14 +6328,18 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
     final config = StartConfig()
       ..network = 'tcp'
       ..address = '192.168.1.20:4321'
-      ..apiEnable = true
+      ..apiEnable = initiallyRunning
       ..apiToken = 'token'
       ..storage = 'bolt'
       ..storageDir = ''
       ..refreshInterval = 0;
     return AppRuntimeState(
       startConfig: config,
-      apiServerState: _testApiServerState(running: true, port: 4321, address: config.address),
+      apiServerState: _testApiServerState(
+        running: initiallyRunning,
+        port: initiallyRunning ? 4321 : 0,
+        address: config.address,
+      ),
       downloaderConfig: DownloaderConfig(),
     );
   }
@@ -6082,7 +6349,10 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
       _record(config, running: state.requireValue.apiServerState.running);
 
   @override
-  Future<void> startApiServer() async => _record(state.requireValue.startConfig..apiEnable = true, running: true);
+  Future<void> startApiServer(StartConfig config) async {
+    await startGate;
+    _record(config..apiEnable = true, running: true);
+  }
 
   @override
   Future<void> stopApiServer() async => _record(state.requireValue.startConfig..apiEnable = false, running: false);
@@ -6109,6 +6379,7 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
           port: running ? 54321 : 0,
           address: config.address,
           enabled: config.apiEnable,
+          mcpEnabled: running && config.mcpEnable,
         ),
         downloaderConfig: current.downloaderConfig,
         localBackendStarted: current.localBackendStarted,
@@ -6123,10 +6394,11 @@ ApiServerState _testApiServerState({
   required int port,
   String address = '127.0.0.1:9999',
   bool? enabled,
+  bool mcpEnabled = false,
 }) {
   return ApiServerState(
     enabled: enabled ?? running,
-    mcpEnabled: false,
+    mcpEnabled: mcpEnabled,
     running: running,
     network: running ? 'tcp' : '',
     address: running ? address : '',
@@ -6137,12 +6409,15 @@ ApiServerState _testApiServerState({
 }
 
 class FakeSettingsController extends SettingsController {
+  bool btRestartRequired = false;
+
   @override
   Future<SettingsState> build() async => SettingsState(config: DownloaderConfig());
 
   @override
-  Future<void> save(DownloaderConfig config) async {
+  Future<SettingsSaveResult> save(DownloaderConfig config) async {
     state = AsyncValue.data(SettingsState(config: config));
+    return SettingsSaveResult(btRestartRequired: btRestartRequired);
   }
 }
 
@@ -6364,5 +6639,27 @@ api_task.Task _apiTransferTask({
     progress: api_task.Progress(used: 0, speed: speed, downloaded: 0, uploadSpeed: uploadSpeed, uploaded: 0),
     createdAt: DateTime.fromMillisecondsSinceEpoch(0),
     updatedAt: DateTime.fromMillisecondsSinceEpoch(0),
+  );
+}
+
+Widget _singleResolveTree({
+  required List<FileInfo> files,
+  required List<int> initialSelection,
+  required ValueChanged<List<int>> onSelectionChanged,
+}) {
+  final source =
+      PendingDownload(
+          id: 'source',
+          request: preview_request.Request(url: 'https://example.com'),
+          options: preview_options.Options(),
+        )
+        ..result = preview_resolve.ResolveResult(
+          res: Resource(name: 'source', files: files),
+        )
+        ..selected.addAll(initialSelection);
+  WidgetsBinding.instance.addPostFrameCallback((_) => onSelectionChanged(initialSelection));
+  return ResolveFileTree(
+    sources: [source],
+    onSelectionChanged: (keys) => onSelectionChanged(keys.map((key) => key.$2).toList()..sort()),
   );
 }

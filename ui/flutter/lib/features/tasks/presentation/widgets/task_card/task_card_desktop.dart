@@ -7,13 +7,13 @@ import '../../../../../core/window/app_window_chrome.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../domain/task_record.dart';
-import '../task_progress_bar.dart';
 import 'task_card_parts.dart';
 
 class TaskCardDesktop extends StatefulWidget {
   const TaskCardDesktop({
     super.key,
     required this.task,
+    this.expanded = false,
     required this.selected,
     required this.batchMode,
     required this.selectedInBatch,
@@ -28,6 +28,7 @@ class TaskCardDesktop extends StatefulWidget {
   });
 
   final TaskRecord task;
+  final bool expanded;
   final bool selected;
   final bool batchMode;
   final bool selectedInBatch;
@@ -64,7 +65,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
     _lastTapTime = isDoubleTap ? null : now;
     _lastTapPosition = isDoubleTap ? null : details.globalPosition;
     widget.onPressed();
-    if (isDoubleTap) {
+    if (isDoubleTap && !widget.task.isGroup) {
       widget.onOpen?.call();
     }
   }
@@ -134,7 +135,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                               )
                             : const SizedBox.shrink(),
                       ),
-                      TaskCardIcon(task: task),
+                      TaskCardIcon(task: task, expanded: widget.expanded),
                       const SizedBox(width: 16),
                       Expanded(
                         child: SizedBox(
@@ -192,7 +193,6 @@ class _ProgressContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    final fillColor = taskCardFillColor(palette, task.status, isDark);
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -218,15 +218,7 @@ class _ProgressContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        TaskProgressBar(
-          value: task.progress,
-          indeterminate: task.isIndeterminate,
-          trackColor: palette.brandTrack,
-          fillColor: fillColor,
-          highlightStartColor: fillColor,
-          highlightEndColor: fillColor,
-          shimmer: task.status == TaskStatus.downloading && !task.waiting,
-        ),
+        TaskCardProgressBar(task: task),
         const SizedBox(height: 6),
         TaskCardFooter(task: task, isError: isError),
       ],
@@ -234,15 +226,21 @@ class _ProgressContent extends StatelessWidget {
   }
 
   List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
-    final actions = switch (task.status) {
-      TaskStatus.downloading => [(Icons.pause, onPause), (Icons.close, onDelete)],
-      TaskStatus.paused => [(Icons.play_arrow, onResume), (Icons.close, onDelete)],
-      TaskStatus.failed => [(Icons.refresh, onResume), (Icons.delete_outline, onDelete)],
-      TaskStatus.completed => [
-        if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, null),
-        (Icons.delete_outline, onDelete),
-      ],
-    };
+    final actions = task.isGroup && task.status != TaskStatus.completed
+        ? [
+            if (task.canPause) (Icons.pause, onPause),
+            if (task.canResume) (Icons.play_arrow, onResume),
+            (Icons.close, onDelete),
+          ]
+        : switch (task.status) {
+            TaskStatus.downloading => [(Icons.pause, onPause), (Icons.close, onDelete)],
+            TaskStatus.paused => [(Icons.play_arrow, onResume), (Icons.close, onDelete)],
+            TaskStatus.failed => [(Icons.refresh, onResume), (Icons.delete_outline, onDelete)],
+            TaskStatus.completed => [
+              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, null),
+              (Icons.delete_outline, onDelete),
+            ],
+          };
 
     return actions
         .map(

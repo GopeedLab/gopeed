@@ -6,6 +6,14 @@ import 'package:gopeed/api/model/downloader_config.dart';
 import 'package:path/path.dart' as path;
 
 void main() {
+  test('download progress windows default on and respect an explicit off setting', () {
+    expect(DownloaderConfig().extra.showDownloadProgressWindow, isTrue);
+    expect(ExtraConfig.fromJson(null).showDownloadProgressWindow, isTrue);
+    expect(ExtraConfig.fromJson({}).showDownloadProgressWindow, isTrue);
+    final config = DownloaderConfig()..extra.showDownloadProgressWindow = false;
+    expect(DownloaderConfig.fromJson(config.toJson()).extra.showDownloadProgressWindow, isFalse);
+  });
+
   test('auto-start tasks uses the backend-owned top-level config field', () {
     final config = DownloaderConfig(autoStartTasks: true);
     final json = config.toJson();
@@ -67,6 +75,25 @@ void main() {
     expect(decoded.disablePex, isTrue);
   });
 
+  test('FTP settings round-trip with the Go json keys', () {
+    final config = DownloaderConfig();
+    config.protocolConfig.ftp.connections = 6;
+
+    final json = config.toJson();
+    final ftp = (json['protocolConfig'] as Map<String, dynamic>)['ftp'] as Map<String, dynamic>;
+    expect(ftp, {'connections': 6});
+    expect(DownloaderConfig.fromJson(json).protocolConfig.ftp.connections, 6);
+  });
+
+  test('a stored config without FTP settings still parses', () {
+    final json = DownloaderConfig().toJson();
+    (json['protocolConfig'] as Map<String, dynamic>).remove('ftp');
+
+    final decoded = DownloaderConfig.fromJson(json);
+    expect(decoded.protocolConfig.ftp.connections, 0);
+    expect(decoded.protocolConfig.http.connections, DownloaderConfig().protocolConfig.http.connections);
+  });
+
   test('BitTorrent peer discovery stays on when a stored config lacks the keys', () {
     final bt = BtConfig.fromJson({'listenPort': 6881, 'seedRatio': 1.0});
     expect(bt.disableDht, isFalse);
@@ -81,7 +108,7 @@ void main() {
       ..createHistory = ['https://example.com/file.zip']
       ..runAsMenubarApp = true
       ..analyticsEnabled = false
-      ..analyticsClientId = 'client-id';
+      ..deviceId = 'client-id';
 
     final decoded = DownloaderConfig.fromJson(config.toJson()).extra;
     expect(decoded.windowState.isMaximized, isTrue);
@@ -91,7 +118,22 @@ void main() {
     expect(decoded.createHistory, ['https://example.com/file.zip']);
     expect(decoded.runAsMenubarApp, isTrue);
     expect(decoded.analyticsEnabled, isFalse);
-    expect(decoded.analyticsClientId, 'client-id');
+    expect(decoded.deviceId, 'client-id');
+  });
+
+  test('legacy analytics client IDs are ignored without migration', () {
+    final config = ExtraConfig.fromJson({'analyticsClientId': 'AP3A.241105.008'});
+
+    expect(config.deviceId, isEmpty);
+    expect(config.toJson(), isNot(contains('analyticsClientId')));
+  });
+
+  test('analytics fallback ID uses only its dedicated config field', () {
+    final config = ExtraConfig.fromJson({'analyticsClientId': 'AP3A.241105.008', 'deviceId': 'stored-fallback'});
+
+    expect(config.deviceId, 'stored-fallback');
+    expect(config.toJson()['deviceId'], 'stored-fallback');
+    expect(config.toJson(), isNot(contains('analyticsClientId')));
   });
 
   test('categories and the auto-categorize switch round-trip through the config', () {

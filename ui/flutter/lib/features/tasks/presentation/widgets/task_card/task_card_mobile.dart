@@ -6,13 +6,13 @@ import '../../../../../core/window/app_window_chrome.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../domain/task_record.dart';
-import '../task_progress_bar.dart';
 import 'task_card_parts.dart';
 
 class TaskCardMobile extends StatefulWidget {
   const TaskCardMobile({
     super.key,
     required this.task,
+    this.expanded = false,
     required this.selected,
     required this.batchMode,
     required this.selectedInBatch,
@@ -27,6 +27,7 @@ class TaskCardMobile extends StatefulWidget {
   });
 
   final TaskRecord task;
+  final bool expanded;
   final bool selected;
   final bool batchMode;
   final bool selectedInBatch;
@@ -55,14 +56,13 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
     final hoverColor = palette.taskCardHoverBg;
     final radius = BorderRadius.circular(AppDesignTokens.controlRadius);
     final task = widget.task;
-    final fillColor = taskCardFillColor(palette, task.status, isDark);
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         onTap: widget.onPressed,
-        onDoubleTap: !widget.batchMode && task.status == TaskStatus.completed ? widget.onOpen : null,
+        onDoubleTap: !widget.batchMode && !task.isGroup && task.status == TaskStatus.completed ? widget.onOpen : null,
         child: Container(
           key: const ValueKey('task-card-mobile-surface'),
           decoration: BoxDecoration(
@@ -117,7 +117,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                                   )
                                 : const SizedBox.shrink(),
                           ),
-                          TaskCardIcon(task: task),
+                          TaskCardIcon(task: task, expanded: widget.expanded),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -142,15 +142,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                       ),
                       const SizedBox(height: 8),
                       if (task.status != TaskStatus.completed) ...[
-                        TaskProgressBar(
-                          value: task.progress,
-                          indeterminate: task.isIndeterminate,
-                          trackColor: palette.brandTrack,
-                          fillColor: fillColor,
-                          highlightStartColor: fillColor,
-                          highlightEndColor: fillColor,
-                          shimmer: task.status == TaskStatus.downloading && !task.waiting,
-                        ),
+                        TaskCardProgressBar(task: task),
                         const SizedBox(height: 6),
                         TaskCardFooter(task: task, isError: task.status == TaskStatus.failed),
                       ] else ...[
@@ -168,15 +160,21 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
   }
 
   List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
-    final actions = switch (task.status) {
-      TaskStatus.downloading => [(Icons.pause, widget.onPause), (Icons.close, widget.onDelete)],
-      TaskStatus.paused => [(Icons.play_arrow, widget.onResume), (Icons.close, widget.onDelete)],
-      TaskStatus.failed => [(Icons.refresh, widget.onResume), (Icons.delete_outline, widget.onDelete)],
-      TaskStatus.completed => [
-        if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, widget.onReveal),
-        (Icons.delete_outline, widget.onDelete),
-      ],
-    };
+    final actions = task.isGroup && task.status != TaskStatus.completed
+        ? [
+            if (task.canPause) (Icons.pause, widget.onPause),
+            if (task.canResume) (Icons.play_arrow, widget.onResume),
+            (Icons.close, widget.onDelete),
+          ]
+        : switch (task.status) {
+            TaskStatus.downloading => [(Icons.pause, widget.onPause), (Icons.close, widget.onDelete)],
+            TaskStatus.paused => [(Icons.play_arrow, widget.onResume), (Icons.close, widget.onDelete)],
+            TaskStatus.failed => [(Icons.refresh, widget.onResume), (Icons.delete_outline, widget.onDelete)],
+            TaskStatus.completed => [
+              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, widget.onReveal),
+              (Icons.delete_outline, widget.onDelete),
+            ],
+          };
 
     return actions
         .map(

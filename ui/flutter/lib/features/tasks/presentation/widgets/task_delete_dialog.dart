@@ -1,15 +1,43 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row;
 
+import '../../../../core/capabilities/storage_capability.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
-Future<bool?> showTaskDeleteDialog(BuildContext context, {required int taskCount, required bool keepFiles}) async {
-  var currentKeepFiles = keepFiles;
-  final dialog = const DialogOverlayHandler().show<bool>(
+Future<bool?> showRememberedTaskDeleteDialog(
+  BuildContext context, {
+  required AppStorageService storage,
+  required int taskCount,
+  int? memberCount,
+  int? fileCount,
+}) async {
+  final saved = await storage.getLastDeleteTaskKeep();
+  if (!context.mounted) return null;
+  final keepFiles = await showTaskDeleteDialog(
+    context,
+    taskCount: taskCount,
+    keepFiles: saved,
+    memberCount: memberCount,
+    fileCount: fileCount,
+  );
+  if (keepFiles == null || !context.mounted) return null;
+  await storage.saveLastDeleteTaskKeep(keepFiles);
+  return keepFiles;
+}
+
+Future<bool?> showTaskDeleteDialog(
+  BuildContext context, {
+  required int taskCount,
+  required bool keepFiles,
+  int? memberCount,
+  int? fileCount,
+}) async {
+  var deleteFiles = !keepFiles;
+  final dialog = showAppDialog<bool?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       return StatefulBuilder(
@@ -17,6 +45,7 @@ Future<bool?> showTaskDeleteDialog(BuildContext context, {required int taskCount
           final palette = AppPalette.of(dialogContext);
           final contentWidth = (MediaQuery.sizeOf(dialogContext).width - 128).clamp(180.0, 380.0);
           return AlertDialog(
+            barrierColor: Colors.transparent,
             leading: Container(
               key: const ValueKey('task-delete-dialog-icon'),
               width: 40,
@@ -32,40 +61,50 @@ Future<bool?> showTaskDeleteDialog(BuildContext context, {required int taskCount
             title: Text(dialogContext.l10n.deleteTasksTitle(taskCount)),
             content: SizedBox(
               width: contentWidth,
-              child: AnimatedContainer(
-                key: const ValueKey('task-delete-keep-files-option'),
-                duration: const Duration(milliseconds: 160),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDesignTokens.space16,
-                  vertical: AppDesignTokens.space12,
-                ),
-                decoration: BoxDecoration(
-                  color: currentKeepFiles ? palette.brandSoft : palette.surfaceSoft,
-                  border: Border.all(color: currentKeepFiles ? palette.brand.withValues(alpha: 0.45) : palette.border),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        dialogContext.l10n.deleteTaskTip,
-                        style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
-                      ),
-                    ),
-                    const SizedBox(width: AppDesignTokens.space16),
-                    Switch(
-                      key: const ValueKey('task-delete-keep-files-switch'),
-                      value: currentKeepFiles,
-                      onChanged: (value) => setDialogState(() => currentKeepFiles = value),
-                    ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (memberCount != null) ...[
+                    Text(dialogContext.l10n.taskGroupDeleteImpact(memberCount, fileCount ?? 0)),
+                    const SizedBox(height: AppDesignTokens.space16),
                   ],
-                ),
+                  AnimatedContainer(
+                    key: const ValueKey('task-delete-files-option'),
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppDesignTokens.space16,
+                      vertical: AppDesignTokens.space12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: deleteFiles ? palette.error.withValues(alpha: 0.08) : palette.surfaceSoft,
+                      border: Border.all(color: deleteFiles ? palette.error.withValues(alpha: 0.35) : palette.border),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            dialogContext.l10n.deleteTaskTip,
+                            style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                        const SizedBox(width: AppDesignTokens.space16),
+                        Switch(
+                          key: const ValueKey('task-delete-files-switch'),
+                          value: deleteFiles,
+                          onChanged: (value) => setDialogState(() => deleteFiles = value),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             actions: [
               SecondaryButton(onPressed: () => closeOverlay(dialogContext), child: Text(dialogContext.l10n.cancel)),
               DestructiveButton(
-                onPressed: () => closeOverlay(dialogContext, currentKeepFiles),
+                onPressed: () => closeOverlay(dialogContext, !deleteFiles),
                 child: Text(dialogContext.l10n.delete),
               ),
             ],

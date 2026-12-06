@@ -4,6 +4,8 @@ part 'request.g.dart';
 
 @JsonSerializable(explicitToJson: true)
 class Request {
+  static const browserCaptureLabel = 'gopeed.browserCapture';
+
   String? rawUrl;
   String url;
   Object? extra;
@@ -40,6 +42,20 @@ class ReqExtraBt {
   factory ReqExtraBt.fromJson(Map<String, dynamic> json) => _$ReqExtraBtFromJson(json);
 
   Map<String, dynamic> toJson() => _$ReqExtraBtToJson(this);
+}
+
+/// The request extra of an FTP task. It mirrors `pkg/protocol/ftp.ReqExtra`;
+/// [tls] only applies to `ftp://` URLs, because `ftps://` always uses
+/// implicit TLS and `ftpes://` always uses explicit TLS.
+@JsonSerializable()
+class ReqExtraFtp {
+  String tls;
+
+  ReqExtraFtp({this.tls = 'none'});
+
+  factory ReqExtraFtp.fromJson(Map<String, dynamic> json) => _$ReqExtraFtpFromJson(json);
+
+  Map<String, dynamic> toJson() => _$ReqExtraFtpToJson(this);
 }
 
 enum RequestProxyMode { follow, none, custom }

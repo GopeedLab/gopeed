@@ -10,23 +10,21 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
+[官方网站](https://gopeed.com) · [扩展商店](https://gopeed.com/store) · [下载地址](https://gopeed.com/#downloads)
+
 [English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
 
 ## 🚀 介绍
 
-Gopeed（全称 **Go Speed**，也叫“够快下载器”）是一款使用 Go 和 Flutter 开发的高速、现代、免费开源下载器，支持 HTTP、HTTPS、BitTorrent、磁力链接和 ed2k，并覆盖桌面端、移动端与 Web。
+**Gopeed（够快下载器）是一款免费开源的现代化高速下载器**，适用于桌面端、移动端和 Web。支持 **HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k**。
 
-除了日常下载任务管理，Gopeed 还提供浏览器接管、JavaScript 扩展、REST API、命令行工具和可自托管 Web UI，方便高级用户扩展和自动化自己的下载流程。
-
-访问 ✈ [官方网站](https://gopeed.com)
-
-![应用截图](_docs/img/ui-concept-zh-CN.png)
+![应用截图](_docs/img/ui-concept-zh-CN.webp)
 
 ## ✨ 主要特性
 
 - ⚡ **高速下载** — 多任务并发、HTTP 多连接分段传输和 BitTorrent P2P 下载，充分利用可用带宽。
-- 🧲 **多协议支持** — 在同一个界面管理 HTTP、HTTPS、BitTorrent、磁力链接和 ed2k。
-- 🌱 **完整 BT 能力** — 支持 DHT 节点发现、uTP 传输、Web Seed、按文件选择下载、Tracker 管理、Peer/分片统计，以及按分享率或时间控制做种。
+- 🧲 **多协议支持** — 支持 HTTP/HTTPS、FTP/FTPS/FTPES、HLS、BitTorrent 种子、磁力链接和 ed2k 链接。FTP 支持下载文件和目录，HLS 支持将点播 `.m3u8` 的分片合并为一个可播放文件。
+- 🌱 **完整 BT 能力** — 支持 DHT 节点发现、uTP 传输、Web Seed、按文件选择下载、Tracker 管理（含 WebTorrent Tracker）、Peer/分片统计，以及按分享率或时间控制做种。
 - 📋 **实用任务管理** — 暂停、续传、重试、批量操作、搜索、状态筛选、下载分类和启动恢复。
 - 🪶 **轻量原生体验** — 主界面使用 Flutter 原生渲染，非 Electron，非 WebView 的套壳，安装包更轻量、运行开销更低、响应更流畅。
 - 💻 **全平台覆盖** — 支持 Windows、macOS、Linux、Android、iOS 和 Web，并提供 Docker、QNAP 部署方式。
@@ -35,6 +33,7 @@ Gopeed（全称 **Go Speed**，也叫“够快下载器”）是一款使用 Go 
 - 🗣️ **20+ 种界面语言** — 支持简体中文、繁体中文、英语、日语、韩语等多种语言。
 - 🌐 **浏览器接管** — 支持 Chrome、Edge、Firefox 等兼容浏览器，将下载任务直接发送到 Gopeed。
 - 🧩 **JavaScript 扩展** — 扩展视频网站、AI 模型站、网盘等更多下载源。
+- 🎬 **内置 FFmpeg** — JavaScript 扩展可直接调用随 Gopeed 分发的 WebAssembly 运行时，将独立视频轨与音频轨免转码合并。
 - 🤖 **AI 接入** — 开放 MCP 接口，可接入 AI Agent，通过自然语言创建、查询和管理下载任务。
 - 🔌 **开放接口** — 通过 REST API、CLI、带身份认证的 Web UI、Webhook 和下载后脚本进行自动化。
 - 🛠️ **常用内置能力** — 自定义 Header 与 User-Agent、代理、GitHub 镜像、通知和自动解压。
@@ -56,29 +55,39 @@ Gopeed（全称 **Go Speed**，也叫“够快下载器”）是一款使用 Go 
 | `pause_task` | 暂停任务。 |
 | `continue_task` | 继续已暂停或失败的任务。 |
 | `delete_task` | 删除任务，并可选择同时删除已下载文件。 |
+| `list_extensions`, `get_extension` | 查看已装扩展的版本、启用状态和设置项。 |
+| `install_extension` | 从 Git 仓库地址（可带 `#子目录`）或 Gopeed 主机上的开发目录绝对路径安装扩展。 |
+| `set_extension_enabled`, `update_extension_settings` | 启用、停用扩展，或修改指定的设置项。 |
+| `check_extension_update`, `update_extension` | 根据扩展清单里的仓库检查并安装更新。 |
+| `uninstall_extension` | 卸载扩展并删除其存储数据，保留开发目录中的源码。 |
+
+开发时先按模板要求构建扩展，再调用 `install_extension`，传入 Gopeed 所在主机可访问的项目绝对路径，例如 `{"path":"/work/gopeed-extension-album"}`。从 Git 仓库安装可传 `{"url":"https://github.com/owner/repository#extensions/album"}`。
+
+安装后用返回的标识调用 `get_extension`。对于解析类扩展，再用样例链接调用 `resolve_task`，核对解析出的文件。
 
 ## ⬇️ 下载
-
-### 🧪 Gopeed 2.0.0 Beta
-
-Gopeed 2.0.0 目前处于公开 Beta 测试阶段，引入了全新界面、通过 FFI 直连 Go 核心的原生通信架构、更一致的跨平台体验、更完善的任务管理、更灵活的 API，以及用于 AI Agent 接入的 MCP 能力。部分功能仍可能不够完善或稳定，欢迎提前体验并向我们反馈问题。
-
-- [下载 Gopeed 2.0.0 Beta 3](https://github.com/GopeedLab/gopeed/releases/tag/v2.0.0-beta.3)
-
-当功能完整度和稳定性达到正式发布标准后，我们会发布 Gopeed 2.0.0 正式版。已安装 Beta 版本的用户可以直接升级到最终正式版，现有稳定版用户则不会被自动切换到 Beta 渠道。
-
-### 正式稳定版
 
 - [官方网站下载](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
 ### 🛠️ 命令行工具
 
-使用`go install`安装：
+从 GitHub Releases 下载对应平台的 `gopeed-cli-v<版本>-<平台>-<架构>.zip`，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+扩展需要 WebView 时，可以用 `--webview-provider rpc` 连接外部服务。
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+默认下载时在标准输出原地刷新进度条，成功后显示保存目录，失败时显示原因。`resolve` 预览文件名和大小。`--extension` 在本次调用中加载含有 manifest 的本地目录，下载时在同一进程内保存扩展解析出的全部文件。
+
+三个命令都支持 `--format json`。成功下载后，标准输出写入一个对象，例如 `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`。用绝对路径 `path` 读取文件，用 `size` 断言字节数。输出目录内的文件还包含 `relativePath`，保留实际落盘的子目录和文件名，各平台统一用 `/` 分隔。`resolve` 返回解析结果，`ext eval` 返回脚本值。执行失败时返回 `{"status":"failed","error":"…"}`，进程以非零状态退出。JSON 模式下，日志写入标准错误。加上 `--verbose` 可以在标准错误查看实时进度条。
+
+指定 `--proxy http://127.0.0.1:7890` 可以让资源解析、扩展的 fetch 请求和下载使用同一代理。运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。
 
 ## 🔌 浏览器扩展
 
@@ -96,14 +105,12 @@ Gopeed 还提供了浏览器扩展用于接管浏览器下载，支持 Chrome、
 
 ## 👨‍💻 开发
 
-本项目分为前端和后端两个部分，前端使用`flutter`，后端使用`Golang`，两边通过`http`协议进行通讯，在 unix 系统下，使用的是`unix socket`，在 windows 系统下，使用的是`tcp`协议。
-
-> 前端代码位于`ui/flutter`目录下。
+Flutter 应用位于 `ui/flutter`。Windows、macOS 和 Linux 通过 Dart FFI 调用 Go 核心，Android 和 iOS 通过平台通道与 gomobile 调用。Flutter Web 使用 Go REST API，原生客户端也可以开启该 API 供外部集成使用。
 
 ### 🌍 环境要求
 
-1. Golang 1.25+
-2. Flutter 3.41+
+1. Go 1.27.4
+2. Flutter 3.41.6
 
 ### 📋 克隆项目
 
@@ -185,7 +192,7 @@ flutter build web
 cd ../../
 rm -rf cmd/web/dist
 cp -r ui/flutter/build/web cmd/web/dist
-go build -tags nosqlite,web -ldflags="-s -w" -o bin/ github.com/GopeedLab/gopeed/cmd/web
+CGO_ENABLED=0 go build -tags nosqlite,web -ldflags="-s -w" -o bin/ github.com/GopeedLab/gopeed/cmd/web
 ```
 
 ## ❤️ 感谢

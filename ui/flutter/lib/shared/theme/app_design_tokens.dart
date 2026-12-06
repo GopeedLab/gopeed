@@ -3,6 +3,10 @@ import 'package:flutter/widgets.dart';
 class AppDesignTokens {
   const AppDesignTokens._();
 
+  static const Size childWindowSize = Size(820, 620);
+  static const Size downloadProgressWindowSize = Size(500, 224);
+  static const double downloadProgressDefaultDetailsHeight = 340;
+  static const double downloadProgressMinimumDetailsHeight = 160;
   static const double windowHeaderHeight = 30;
   static const double windowRadius = 12;
   // Leave room for native macOS traffic lights while keeping rail widths consistent across platforms.
@@ -12,6 +16,7 @@ class AppDesignTokens {
   static const double taskRowHeight = 72;
   static const double controlRadius = 4;
   static const double dialogActionMinWidth = 100;
+  static const double dialogBackdropBlur = 5;
   static const double checkboxSize = 18;
   static const double checkboxLabelGap = 10;
   static const double taskDetailsDrawerMinWidth = 440;
@@ -19,6 +24,7 @@ class AppDesignTokens {
   static const double taskDetailsDrawerViewportRatio = 0.42;
   static const double taskDetailsDesktopPadding = 24;
   static const double taskDetailsMobilePadding = 16;
+  static const double desktopMenuFontSize = 14;
   static const double settingsContentMaxWidth = 920;
   static const double settingsFormControlWidth = 420;
   static const double settingsNumberControlWidth = 168;

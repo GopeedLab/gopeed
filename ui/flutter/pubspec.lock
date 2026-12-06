@@ -25,6 +25,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.1.0"
+  android_id:
+    dependency: "direct main"
+    description:
+      name: android_id
+      sha256: "543bbfcf316de69d3ac36601d74eeaacd0248178a2671b00ad30d09f35bd3581"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.5.2+1"
   animation_kit:
     dependency: transitive
     description:
@@ -458,8 +466,8 @@ packages:
     dependency: "direct main"
     description:
       path: flutter_inappwebview
-      ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
-      resolved-ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
       url: "https://github.com/GopeedLab/flutter_inappwebview.git"
     source: git
     version: "6.1.5"
@@ -467,8 +475,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_android
-      ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
-      resolved-ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
       url: "https://github.com/GopeedLab/flutter_inappwebview.git"
     source: git
     version: "1.1.3"
@@ -484,8 +492,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_ios
-      ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
-      resolved-ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
       url: "https://github.com/GopeedLab/flutter_inappwebview.git"
     source: git
     version: "1.1.2"
@@ -493,8 +501,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_macos
-      ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
-      resolved-ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
       url: "https://github.com/GopeedLab/flutter_inappwebview.git"
     source: git
     version: "1.1.2"
@@ -502,8 +510,8 @@ packages:
     dependency: "direct overridden"
     description:
       path: flutter_inappwebview_platform_interface
-      ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
-      resolved-ref: d579215760e1c1e58a4ff7601a6055b5e6adf8e8
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
       url: "https://github.com/GopeedLab/flutter_inappwebview.git"
     source: git
     version: "1.3.0+1"
@@ -516,12 +524,13 @@ packages:
     source: hosted
     version: "1.1.2"
   flutter_inappwebview_windows:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: flutter_inappwebview_windows
-      sha256: "8b4d3a46078a2cdc636c4a3d10d10f2a16882f6be607962dbfff8874d1642055"
-      url: "https://pub.dev"
-    source: hosted
+      path: flutter_inappwebview_windows
+      ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      resolved-ref: "0b96308862b7068ea49d871cff82723500f5762c"
+      url: "https://github.com/GopeedLab/flutter_inappwebview.git"
+    source: git
     version: "0.6.0"
   flutter_launcher_icons:
     dependency: "direct dev"
@@ -606,10 +615,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_svg
-      sha256: "35882981abcbfb8c15b286f0cd690ff25bac12d95eff3e25ee207f37d4c42e7f"
+      sha256: bce4a000275c0d0ac42f3fdcf0a6162fb95ac30983ba7ee6cffcf60f6ad33611
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.0"
+    version: "2.3.4"
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -959,12 +968,13 @@ packages:
     source: hosted
     version: "0.0.2"
   open_dir_windows:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: open_dir_windows
-      sha256: ec48df32ce61adb6f6cede0330d13b0d89714d2ee2df198f32ecd520e3a5d250
-      url: "https://pub.dev"
-    source: hosted
+      path: open_dir_windows
+      ref: "4d6263da123772e19ae11dba50e0ca2858c86c55"
+      resolved-ref: "4d6263da123772e19ae11dba50e0ca2858c86c55"
+      url: "https://github.com/GopeedLab/open_dir.git"
+    source: git
     version: "0.0.2+1"
   open_filex:
     dependency: "direct main"
@@ -1208,7 +1218,7 @@ packages:
     source: hosted
     version: "0.28.0"
   screen_retriever:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: screen_retriever
       sha256: ace919117a7520c13a50a6259e60c4a0d4cbe98809468792a91b5c5adada2aa6
@@ -1621,7 +1631,7 @@ packages:
     source: hosted
     version: "3.1.5"
   uuid:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: uuid
       sha256: "9b129329f58692f6e6578329498a8fe9fbe98f090beb764ffbb8ee2eadd01dcd"
@@ -1632,10 +1642,10 @@ packages:
     dependency: transitive
     description:
       name: vector_graphics
-      sha256: "9d0e3b9cb16542ad660daee871e726a10d13a93b7b5391677c3160e8f5e83935"
+      sha256: fb6241e12737b9ac96fb799abc9af8fb7b76c66bb5e751cd99c1f94cbcd26b4a
       url: "https://pub.dev"
     source: hosted
-    version: "1.2.3"
+    version: "1.2.7"
   vector_graphics_codec:
     dependency: transitive
     description:
@@ -1648,10 +1658,10 @@ packages:
     dependency: transitive
     description:
       name: vector_graphics_compiler
-      sha256: "4dca4feb77dc3ec7f6e27e49c53241eb8217f55e4f9b12599a27f8903bca5682"
+      sha256: "4c9d2e7121eea8b4f160e6e435900a0ae7214cfc97c2d6cf84c25532b789b50d"
       url: "https://pub.dev"
     source: hosted
-    version: "1.3.0"
+    version: "1.3.4"
   vector_math:
     dependency: transitive
     description:
@@ -1774,4 +1784,4 @@ packages:
     version: "2.2.4"
 sdks:
   dart: ">=3.11.4 <4.0.0"
-  flutter: ">=3.38.4"
+  flutter: ">=3.41.6"

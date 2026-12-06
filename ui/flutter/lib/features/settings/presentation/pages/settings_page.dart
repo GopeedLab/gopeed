@@ -45,6 +45,7 @@ import '../widgets/settings_item.dart';
 import '../widgets/settings_list_editor.dart';
 import '../widgets/theme_settings_control.dart';
 import '../widgets/tracker_subscriptions_control.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 enum _SettingsSection { basic, downloads, advanced }
 
@@ -67,6 +68,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _maxRunningController = TextEditingController();
   final _httpUserAgentController = TextEditingController();
   final _httpConnectionsController = TextEditingController();
+  final _httpMaxRetriesController = TextEditingController();
+  final _ftpConnectionsController = TextEditingController();
   final _hlsConnectionsController = TextEditingController();
   final _hlsMaxRetriesController = TextEditingController();
   final _btListenPortController = TextEditingController();
@@ -94,13 +97,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Timer? _textSaveTimer;
   bool _syncingControllers = false;
   bool _syncingStartControllers = false;
-  bool _savingStartConfig = false;
+  _ApiServerAction? _apiServerAction;
 
   List<TextEditingController> get _textControllers => [
     _downloadDirController,
     _maxRunningController,
     _httpUserAgentController,
     _httpConnectionsController,
+    _httpMaxRetriesController,
+    _ftpConnectionsController,
     _hlsConnectionsController,
     _hlsMaxRetriesController,
     _btListenPortController,
@@ -293,6 +298,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     AppRuntimeState? runtimeState,
   ) {
     final apiConfigDirty = _startConfig != null && _startDraftSignature() != _loadedStartSignature;
+    final canEditApiConfig = !kIsWeb && _apiServerAction == null;
     final apiServerVisualState = _apiServerVisualState(runtimeState);
     final palette = AppPalette.of(context);
     switch (section) {
@@ -365,6 +371,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onChanged: (value) => _runAction(
                           () => ref.read(appPlatformControllerProvider.notifier).setRunAsMenubarApp(value),
                         ),
+                      ),
+                    ),
+                  if (Util.isDesktop())
+                    SettingsItem(
+                      title: context.l10n.downloadProgressWindow,
+                      subtitle: context.l10n.downloadProgressWindowDescription,
+                      child: shad.Switch(
+                        key: const ValueKey('download-progress-window-switch'),
+                        value: config.extra.showDownloadProgressWindow,
+                        onChanged: (value) => _mutateConfig((next) => next.extra.showDownloadProgressWindow = value),
                       ),
                     ),
                   if (Util.isDesktop())
@@ -454,6 +470,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ],
         );
       case _SettingsSection.downloads:
+        final unlimitedHttpRetries = config.protocolConfig.http.maxRetries == HttpConfig.unlimitedMaxRetries;
         return _SettingsSectionStack(
           children: [
             _SettingsBlock(
@@ -580,6 +597,46 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onChanged: (value) => _mutateConfig((next) => next.archive.deleteAfterExtract = value),
                       ),
                     ),
+                  SettingsItem(
+                    title: context.l10n.unlimitedRetries,
+                    subtitle: context.l10n.httpRetriesDescription,
+                    child: shad.Switch(
+                      key: const ValueKey('http-unlimited-retries-switch'),
+                      value: unlimitedHttpRetries,
+                      onChanged: (value) => _mutateConfig((next) {
+                        next.protocolConfig.http.maxRetries = value
+                            ? HttpConfig.unlimitedMaxRetries
+                            : HttpConfig.defaultMaxRetries;
+                      }),
+                    ),
+                  ),
+                  if (!unlimitedHttpRetries)
+                    SettingsItem(
+                      title: context.l10n.maxRetriesPerConnection,
+                      child: _NumberSettingControl(
+                        fieldKey: const ValueKey('http-max-retries-input'),
+                        controller: _httpMaxRetriesController,
+                        min: 0,
+                        max: 100,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            _SettingsBlock(
+              key: const ValueKey('settings-ftp-block'),
+              title: 'FTP',
+              child: _SettingsGroup(
+                children: [
+                  SettingsItem(
+                    title: context.l10n.connections,
+                    child: _NumberSettingControl(
+                      fieldKey: const ValueKey('ftp-connections-input'),
+                      controller: _ftpConnectionsController,
+                      min: 1,
+                      max: _ftpMaxConnections,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -606,7 +663,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                   SettingsItem(
                     title: context.l10n.enableDht,
-                    subtitle: context.l10n.restartRequired,
                     child: shad.Switch(
                       value: !config.protocolConfig.bt.disableDht,
                       onChanged: (value) => _mutateConfig((next) => next.protocolConfig.bt.disableDht = !value),
@@ -614,7 +670,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                   SettingsItem(
                     title: context.l10n.enablePex,
-                    subtitle: context.l10n.restartRequired,
                     child: shad.Switch(
                       value: !config.protocolConfig.bt.disablePex,
                       onChanged: (value) => _mutateConfig((next) => next.protocolConfig.bt.disablePex = !value),
@@ -781,17 +836,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       portController: _apiPortController,
                       hostKey: const ValueKey('api-host-input'),
                       portKey: const ValueKey('api-port-input'),
-                      enabled: !kIsWeb,
+                      enabled: canEditApiConfig,
                     ),
                   ),
                   if (!kIsWeb)
                     SettingsItem(
                       title: context.l10n.apiToken,
-                      child: _TextSettingControl(controller: _apiTokenController, obscureText: true),
+                      child: _TextSettingControl(
+                        controller: _apiTokenController,
+                        obscureText: true,
+                        enabled: canEditApiConfig,
+                      ),
                     ),
                   McpSettingsItem(
                     enabled: _startConfig?.mcpEnable ?? false,
-                    readOnly: kIsWeb,
+                    readOnly: !canEditApiConfig,
                     onChanged: (value) => setState(() => _startConfig?.mcpEnable = value),
                     onOpenAgentSetup: () => unawaited(_openMcpAgentSetup(runtimeState)),
                   ),
@@ -813,8 +872,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           ),
                         AppLoadingButton(
                           key: const ValueKey('toggle-api-server-button'),
-                          onPressed: kIsWeb || runtimeState == null ? null : _toggleApiServer,
-                          loading: _savingStartConfig,
+                          onPressed: canEditApiConfig && runtimeState != null ? _toggleApiServer : null,
+                          loading: _apiServerAction == _ApiServerAction.toggle,
                           icon: Icon(
                             kIsWeb || (runtimeState?.apiServerState.running ?? false)
                                 ? Icons.stop_circle_outlined
@@ -828,8 +887,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         AppLoadingButton(
                           key: const ValueKey('save-api-config-button'),
-                          onPressed: kIsWeb || runtimeState == null || !apiConfigDirty ? null : _saveApiServerConfig,
-                          loading: _savingStartConfig,
+                          onPressed: canEditApiConfig && runtimeState != null && apiConfigDirty
+                              ? _saveApiServerConfig
+                              : null,
+                          loading: _apiServerAction == _ApiServerAction.save,
                           icon: const Icon(Icons.save_outlined),
                           variant: AppLoadingButtonVariant.primary,
                           child: Text(context.l10n.save),
@@ -1010,6 +1071,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _maxRunningController.text = _config!.maxRunning.clamp(1, 256).toString();
     _httpUserAgentController.text = _config!.protocolConfig.http.userAgent;
     _httpConnectionsController.text = _config!.protocolConfig.http.connections.clamp(1, 256).toString();
+    final httpMaxRetries = _config!.protocolConfig.http.maxRetries;
+    // Keep a finite value ready for when the user turns off unlimited retries.
+    _httpMaxRetriesController.text = (httpMaxRetries < 0 ? HttpConfig.defaultMaxRetries : httpMaxRetries.clamp(0, 100))
+        .toString();
+    _ftpConnectionsController.text = _config!.protocolConfig.ftp.connections.clamp(1, _ftpMaxConnections).toString();
     _hlsConnectionsController.text = _config!.protocolConfig.hls.segmentConnections.clamp(1, 256).toString();
     _hlsMaxRetriesController.text = _config!.protocolConfig.hls.maxRetries.clamp(0, 30).toString();
     _btListenPortController.text = _config!.protocolConfig.bt.listenPort.clamp(0, 65535).toString();
@@ -1113,6 +1179,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       min: 1,
       max: 256,
     );
+    if (config.protocolConfig.http.maxRetries != HttpConfig.unlimitedMaxRetries) {
+      config.protocolConfig.http.maxRetries = _boundedInt(
+        _httpMaxRetriesController,
+        fallback: config.protocolConfig.http.maxRetries,
+        min: 0,
+        max: 100,
+      );
+    }
+    config.protocolConfig.ftp.connections = _boundedInt(
+      _ftpConnectionsController,
+      fallback: config.protocolConfig.ftp.connections,
+      min: 1,
+      max: _ftpMaxConnections,
+    );
     config.protocolConfig.hls.segmentConnections = _boundedInt(
       _hlsConnectionsController,
       fallback: config.protocolConfig.hls.segmentConnections,
@@ -1163,12 +1243,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     config.protocolConfig.bt.customTrackers = _lines(_customTrackersController.text);
   }
 
-  void _applyStartControllers(StartConfig config) {
-    config.network = 'tcp';
-    config.address = _joinHostPort(_apiHostController.text, _apiPortController.text);
-    config.apiToken = _apiTokenController.text.trim();
-  }
-
   Future<bool> _saveConfig() async {
     final config = _config;
     if (config == null) {
@@ -1178,7 +1252,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final snapshot = DownloaderConfig.fromJson(config.toJson());
     _loadedSignature = _signature(snapshot);
     try {
-      await ref.read(settingsControllerProvider.notifier).save(snapshot);
+      final result = await ref.read(settingsControllerProvider.notifier).save(snapshot);
+      if (mounted && result.btRestartRequired) {
+        _toast(context.l10n.restartRequired, type: AppToastType.info);
+      }
       return true;
     } catch (error) {
       if (mounted) _toast(error.toString());
@@ -1187,22 +1264,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _saveApiServerConfig() async {
-    final config = _startConfig;
     final runtimeState = ref.read(appRuntimeControllerProvider).value;
-    if (config == null || runtimeState == null || _savingStartConfig) {
+    if (runtimeState == null || _apiServerAction != null) return;
+    final snapshot = _validatedApiServerDraft();
+    if (snapshot == null) return;
+    if (runtimeState.apiServerState.running && (!await _confirmRestartApiServer() || !mounted)) {
       return;
     }
-    final snapshot = _copyStartConfig(config);
-    _applyStartControllers(snapshot);
-    final validationMessage = await _validateStartConfig(snapshot);
-    if (validationMessage != null) {
-      if (mounted) _toast(validationMessage);
-      return;
-    }
-    if (runtimeState.apiServerState.running && !await _confirmRestartApiServer()) {
-      return;
-    }
-    setState(() => _savingStartConfig = true);
+    setState(() => _apiServerAction = _ApiServerAction.save);
     try {
       final controller = ref.read(appRuntimeControllerProvider.notifier);
       if (runtimeState.apiServerState.running) {
@@ -1210,41 +1279,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       } else {
         await controller.saveApiServerConfig(snapshot);
       }
-      _syncStartConfig(ref.read(appRuntimeControllerProvider).requireValue.startConfig, force: true);
-      if (mounted) _toast(context.l10n.apiConfigSaved, type: AppToastType.success);
+      if (mounted) {
+        _syncStartConfig(ref.read(appRuntimeControllerProvider).requireValue.startConfig, force: true);
+        _toast(context.l10n.apiConfigSaved, type: AppToastType.success);
+      }
     } catch (error) {
       if (mounted) _toast(error.toString());
     } finally {
-      if (mounted) setState(() => _savingStartConfig = false);
+      if (mounted) setState(() => _apiServerAction = null);
     }
   }
 
   Future<void> _toggleApiServer() async {
     final runtimeState = ref.read(appRuntimeControllerProvider).value;
-    if (runtimeState == null || _savingStartConfig) return;
-    if (runtimeState.apiServerState.running && !await _confirmDisableApiServer()) return;
+    if (runtimeState == null || _apiServerAction != null) return;
+    final running = runtimeState.apiServerState.running;
+    final snapshot = running ? null : _validatedApiServerDraft();
+    if (running) {
+      if (!await _confirmDisableApiServer() || !mounted) return;
+    } else if (snapshot == null) {
+      return;
+    }
 
-    setState(() => _savingStartConfig = true);
+    setState(() => _apiServerAction = _ApiServerAction.toggle);
     try {
       final controller = ref.read(appRuntimeControllerProvider.notifier);
-      if (runtimeState.apiServerState.running) {
+      if (snapshot == null) {
         await controller.stopApiServer();
       } else {
-        await controller.startApiServer();
+        await controller.startApiServer(snapshot);
       }
     } catch (error) {
       if (mounted) _toast(error.toString());
     } finally {
-      if (mounted) setState(() => _savingStartConfig = false);
+      if (mounted) setState(() => _apiServerAction = null);
     }
   }
 
   Future<bool> _confirmDisableApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('disable-api-server-dialog'),
         title: Text(dialogContext.l10n.stopListening),
         content: Text(dialogContext.l10n.disableApiServerConfirm),
@@ -1266,11 +1343,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<bool> _confirmRestartApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('restart-api-server-dialog'),
         title: Text(dialogContext.l10n.saveAndRestartApiServer),
         content: Text(dialogContext.l10n.restartApiServerConfirm),
@@ -1291,14 +1368,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return await overlay.future ?? false;
   }
 
-  Future<String?> _validateStartConfig(StartConfig candidate) async {
-    final l10n = context.l10n;
-    final address = _splitHostPort(candidate.address);
-    if (address.host.isEmpty) return l10n.serverRequired;
-    final port = int.tryParse(address.port);
-    if (port == null || port < 0 || port > 65535) return l10n.portRangeError;
+  StartConfig? _validatedApiServerDraft() {
+    final config = _startConfig;
+    if (config == null) return null;
+    final host = _apiHostController.text.trim();
+    if (host.isEmpty) {
+      _toast(context.l10n.serverRequired);
+      return null;
+    }
+    final port = int.tryParse(_apiPortController.text.trim());
+    if (port == null || port < 0 || port > 65535) {
+      _toast(context.l10n.portRangeError);
+      return null;
+    }
 
-    return null;
+    return _copyStartConfig(config)
+      ..network = 'tcp'
+      ..address = _joinHostPort(host, _apiPortController.text)
+      ..apiToken = _apiTokenController.text.trim();
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -1725,6 +1812,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 }
 
+enum _ApiServerAction { save, toggle }
+
 enum _ApiServerVisualState { loading, running, stopped, failed }
 
 class _ApiServerStatusLight extends StatefulWidget {
@@ -1947,6 +2036,7 @@ class _TextSettingControl extends StatelessWidget {
     this.hintText,
     this.minLines = 1,
     this.obscureText = false,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -1954,6 +2044,7 @@ class _TextSettingControl extends StatelessWidget {
   final String? hintText;
   final int minLines;
   final bool obscureText;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -1966,6 +2057,7 @@ class _TextSettingControl extends StatelessWidget {
         hintText: hintText,
         keyboardType: minLines > 1 ? TextInputType.multiline : null,
         obscureText: obscureText,
+        enabled: enabled,
         minLines: minLines,
         maxLines: minLines == 1 ? 1 : minLines,
       ),
@@ -2245,3 +2337,7 @@ class _ErrorState extends StatelessWidget {
     );
   }
 }
+
+/// The highest number of parallel FTP logins offered, the same limit as on the create task page. FTP servers
+/// usually allow only a few logins per user.
+const _ftpMaxConnections = 32;

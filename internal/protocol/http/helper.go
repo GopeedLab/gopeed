@@ -15,6 +15,7 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/GopeedLab/gopeed/internal/httpclient"
@@ -73,28 +74,6 @@ func NewRequestError(code int) *RequestError {
 
 func (re *RequestError) Error() string {
 	return fmt.Sprintf("http request fail, code:%d", re.Code)
-}
-
-func isFailureExemptHTTPCode(code int) bool {
-	if code >= 500 && code <= 599 {
-		return true
-	}
-
-	switch code {
-	case 429, 408, 440, 499:
-		return true
-	default:
-		return false
-	}
-}
-
-func shouldCountHTTPFailure(err error) bool {
-	var re *RequestError
-	if !errors.As(err, &re) {
-		return false
-	}
-
-	return !isFailureExemptHTTPCode(re.Code)
 }
 
 func extractRequestError(err error) *RequestError {
@@ -206,7 +185,7 @@ func isRedirectExpiredError(err error) bool {
 
 // tryFallbackToOriginalURL attempts to make a request using the original URL
 // when the redirect URL has expired. Returns the response if successful.
-func (f *Fetcher) tryFallbackToOriginalURL(ctx context.Context, client *http.Client, rangeStart int64, rangeEnd *int64, rangeRequested bool, ifRange string) (*http.Response, error) {
+func (f *Fetcher) tryFallbackToOriginalURL(ctx context.Context, cancel context.CancelFunc, client *http.Client, rangeStart int64, rangeEnd *int64, rangeRequested bool, ifRange string) (*http.Response, error) {
 	httpReq, err := f.buildRequestWithOriginalURL(ctx, f.meta.Req)
 	if err != nil {
 		return nil, err
@@ -219,7 +198,7 @@ func (f *Fetcher) tryFallbackToOriginalURL(ctx context.Context, client *http.Cli
 		}
 	}
 
-	resp, err := client.Do(httpReq)
+	resp, err := f.doRequest(client, httpReq, cancel)
 	if err != nil {
 		return nil, err
 	}
@@ -230,6 +209,30 @@ func (f *Fetcher) tryFallbackToOriginalURL(ctx context.Context, client *http.Cli
 	}
 
 	return resp, nil
+}
+
+// doRequest sends req and waits for its response headers at most the
+// response header timeout. cancel must cancel req's context; it is called only
+// if the headers do not arrive in time, so the body is not affected and stays
+// under the read timeout. The timeout covers the whole exchange, including
+// redirects and the browser impersonation retry of internal/httpclient, which
+// reuses the request context. A timed-out request fails like any other and is
+// left to the retry policy.
+func (f *Fetcher) doRequest(client *http.Client, req *http.Request, cancel context.CancelFunc) (*http.Response, error) {
+	timeout := f.headerTimeout
+	if timeout <= 0 {
+		timeout = responseHeaderTimeout
+	}
+	timer := time.AfterFunc(timeout, cancel)
+	resp, err := client.Do(req)
+	if timer.Stop() {
+		return resp, err
+	}
+	// The timer fired: the request was cancelled while waiting for headers.
+	if resp != nil {
+		resp.Body.Close()
+	}
+	return nil, fmt.Errorf("%w after %v", errResponseHeaderTimeout, timeout)
 }
 
 func formatRangeHeader(start int64, end *int64) string {
@@ -324,6 +327,11 @@ func appendFilenameExtension(filename, contentType string) string {
 	if err != nil {
 		return filename
 	}
+	// Says nothing about the file type: an extensionless binary (kubectl)
+	// would become .bin.
+	if mediaType == "application/octet-stream" {
+		return filename
+	}
 
 	extensions, err := mime.ExtensionsByType(mediaType)
 	if err != nil || len(extensions) == 0 {
@@ -333,6 +341,10 @@ func appendFilenameExtension(filename, contentType string) string {
 	ext := path.Ext(filename)
 	if len(ext) > 1 && len(ext) <= 20 {
 		return filename
+	}
+	// The first registered extension for text/plain is .asc.
+	if mediaType == "text/plain" {
+		return filename + ".txt"
 	}
 	return filename + extensions[0]
 }
@@ -408,24 +420,21 @@ func decodeFilenameParam(filename string) string {
 	return decoded
 }
 
+// htmlEntityReplacer replaces every entity in a single left-to-right pass, so an
+// escaped ampersand such as "&amp;lt;" becomes "&lt;" and is not decoded twice.
+var htmlEntityReplacer = strings.NewReplacer(
+	"&amp;", "&",
+	"&lt;", "<",
+	"&gt;", ">",
+	"&quot;", "\"",
+	"&#39;", "'",
+	"&apos;", "'",
+)
+
 // unescapeHTMLEntities unescapes common HTML entities in filenames
 // This handles cases where servers HTML-encode special characters like & to &amp;
 func unescapeHTMLEntities(s string) string {
-	// Common HTML entities that might appear in filenames
-	replacements := map[string]string{
-		"&amp;":  "&",
-		"&lt;":   "<",
-		"&gt;":   ">",
-		"&quot;": "\"",
-		"&#39;":  "'",
-		"&apos;": "'",
-	}
-
-	result := s
-	for entity, char := range replacements {
-		result = strings.ReplaceAll(result, entity, char)
-	}
-	return result
+	return htmlEntityReplacer.Replace(s)
 }
 
 // tryDecodeGBK attempts to decode string as GBK encoding
@@ -478,7 +487,19 @@ func parseFilenameFallback(cd string) string {
 // It correctly handles quoted values where semicolons inside quotes should not be treated as delimiters.
 // It also handles HTML entities in unquoted values (e.g., &amp; should not be split at the semicolon).
 // Returns the end index (exclusive) of the value, or -1 if it extends to the end of the string.
+// The index is relative to the given string, including any leading whitespace.
 func findParamValueEnd(value string) int {
+	// Callers slice the untrimmed value with the returned index, so account
+	// for the whitespace skipped here (e.g. "filename*= UTF-8''a.zip; ...").
+	offset := len(value) - len(strings.TrimLeftFunc(value, unicode.IsSpace))
+	if end := paramValueEnd(value[offset:]); end != -1 {
+		return offset + end
+	}
+	return -1
+}
+
+// paramValueEnd implements findParamValueEnd for a value without leading whitespace.
+func paramValueEnd(value string) int {
 	value = strings.TrimSpace(value)
 	if len(value) == 0 {
 		return 0

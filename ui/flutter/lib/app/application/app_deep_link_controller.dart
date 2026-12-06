@@ -13,9 +13,7 @@ import '../../api/model/install_extension.dart';
 import '../../api/model/request.dart';
 import '../../core/entry/app_startup_options.dart';
 import '../../core/utils/content_uri_resolver.dart';
-import '../../core/window/app_window_launcher.dart';
 import '../../features/extensions/application/pending_extension_install.dart';
-import '../../features/tasks/application/pending_create_task.dart';
 import '../../util/util.dart';
 import '../router/app_router.dart';
 import 'app_runtime_controller.dart';
@@ -48,6 +46,10 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
     await ref.read(appRuntimeControllerProvider.future);
     _started = true;
     final appLinks = AppLinks();
+    // The stream delivers the cold-start link to its first listener as well
+    // as later links, so the initial link must not be read again through
+    // getInitialLink(), that would handle it twice (for example two create
+    // task windows and duplicate tasks for one magnet link).
     _subscription = appLinks.uriLinkStream.listen((uri) {
       unawaited(_handleUri(uri));
     });
@@ -67,12 +69,6 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
       _subscription?.cancel();
       _sharedMediaSubscription?.cancel();
     });
-    try {
-      final initial = await appLinks.getInitialLink();
-      if (initial != null) {
-        await _handleUri(initial);
-      }
-    } catch (_) {}
     return const AppDeepLinkState(started: true);
   }
 
@@ -118,18 +114,7 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
     await _go('/');
   }
 
-  Future<void> _openCreate(CreateTask? createTask) async {
-    if (Util.isDesktop()) {
-      final opened = await AppWindowLauncher.openCreateTaskWindow(createTask: createTask);
-      if (!opened) {
-        ref.read(pendingCreateTaskProvider.notifier).set(createTask);
-        await _go('/create');
-      }
-      return;
-    }
-    ref.read(pendingCreateTaskProvider.notifier).set(createTask);
-    await _go('/create');
-  }
+  Future<void> _openCreate(CreateTask? createTask) => AppRouter.openCreateTask(createTask: createTask);
 
   Future<void> _go(String route) async {
     if (Util.isDesktop()) {

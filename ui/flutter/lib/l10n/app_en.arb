@@ -1,4 +1,9 @@
 {
+  "unableOpenDownloadProgressWindow": "Could not open the download progress window",
+  "cancelDownload": "Cancel Download",
+  "downloadProgressWindow": "Download progress window",
+  "downloadProgressTitle": "Download progress",
+  "downloadProgressWindowDescription": "Automatically open a progress window only for downloads captured from the browser. Closing it keeps the download running.",
   "@@locale": "en",
   "label": "English",
   "error": "Error",
@@ -38,8 +43,15 @@
   "rememberLastDownloadDir": "Save as default download directory",
   "downloadDirValid": "Please select the download directory",
   "connections": "Connections",
+  "ftpTls": "FTP encryption",
+  "ftpTlsNone": "None",
+  "ftpTlsExplicit": "Explicit TLS (FTPES)",
+  "ftpTlsImplicit": "Implicit TLS (FTPS)",
   "maxRetries": "Max retries",
   "useServerCtime": "Use server time for file creation",
+  "unlimitedRetries": "Unlimited retries",
+  "maxRetriesPerConnection": "Max retries per connection",
+  "httpRetriesDescription": "Each connection retries on its own. Retries while another connection is downloading are not counted, and any successful response restores the retries of every connection.",
   "maxRunning": "Concurrent Downloads",
   "defaultDirectDownload": "Direct Download by Default",
   "autoStartTasks": "Auto-start incomplete tasks on startup",
@@ -101,7 +113,7 @@
   "startAll": "Start All",
   "pauseAll": "Pause All",
   "deleteTask": "Delete @count tasks",
-  "deleteTaskTip": "Keep downloaded files",
+  "deleteTaskTip": "Delete downloaded files",
   "delete": "Delete",
   "add": "Add",
   "edit": "Edit",
@@ -218,7 +230,7 @@
   "categoryName": "Category Name",
   "categoryPath": "Category Path",
   "autoCategorizeByExtension": "Auto-categorize by file type",
-  "autoCategorizeByExtensionDescription": "Automatically route downloads into a category folder based on the file name when saving to the default download folder.",
+  "autoCategorizeByExtensionDescription": "Automatically route downloads into a category folder based on the file name when saving to the default download folder",
   "categoryExtensions": "Associated Extensions",
   "categoryExtensionsUsageHint": "Separate suffixes with commas or spaces, then press Enter.",
   "categoryExtensionsEmptyHint": "Without extensions, files won't be saved into this category automatically.",
@@ -402,7 +414,9 @@
   "torrentDataEmpty": "Torrent file data is empty",
   "torrentPathUnavailable": "Unable to access the torrent file path",
   "selectAtLeastOneFile": "Select at least one file",
-  "resolvedFiles": "Resolved Files",
+  "resolvedFiles": "File List",
+  "waitingToResolve": "Waiting to resolve",
+  "resolvingResource": "Resolving resource",
   "resolvedFileCount": "{count, plural, =1{1 file resolved} other{{count} files resolved}}",
   "resolvedCategoryDirectory": "Will be saved to {path}",
   "@resolvedCategoryDirectory": {
@@ -700,5 +714,18 @@
   "trackerSubscriptionUpdateStatus": "Update status",
   "trackerSubscriptionTrackerCount": "Tracker count",
   "trackerSubscriptionNotUpdated": "Not updated",
-  "actions": "Actions"
+  "actions": "Actions",
+  "taskGroupDeleteImpact": "Affects {taskCount} downloads and {fileCount} files.",
+  "@taskGroupDeleteImpact": {
+    "placeholders": {
+      "taskCount": {
+        "type": "int"
+      },
+      "fileCount": {
+        "type": "int"
+      }
+    }
+  },
+  "runInBackground": "Background",
+  "downloadBackgroundHint": "Closing this window keeps the download running."
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
@@ -7,7 +8,9 @@ import '../../../../l10n/l10n.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../util/util.dart';
 import '../../domain/task_record.dart';
+import '../../application/tasks_controller.dart';
 import 'task_file_manager.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 Future<void> browseTaskFiles(BuildContext context, TaskRecord task, {required bool mobile}) async {
   if (mobile && !Util.isWeb()) {
@@ -18,9 +21,8 @@ Future<void> browseTaskFiles(BuildContext context, TaskRecord task, {required bo
 }
 
 Future<void> showTaskFileBrowserDialog(BuildContext context, TaskRecord task) async {
-  final overlay = const shad.DialogOverlayHandler().show<void>(
+  final overlay = showAppDialog<void>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       final viewport = MediaQuery.sizeOf(dialogContext);
@@ -28,6 +30,7 @@ Future<void> showTaskFileBrowserDialog(BuildContext context, TaskRecord task) as
       final dialogHeight = (viewport.height - 160).clamp(180.0, 620.0);
 
       return shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('task-file-browser-dialog'),
         padding: const EdgeInsets.all(20),
         title: SizedBox(
@@ -49,7 +52,16 @@ Future<void> showTaskFileBrowserDialog(BuildContext context, TaskRecord task) as
         content: SizedBox(
           width: dialogWidth,
           height: dialogHeight,
-          child: TaskFileManagerView(task: task),
+          child: Consumer(
+            builder: (context, ref, _) {
+              final state = ref.watch(tasksControllerProvider).value;
+              final current = state?.findTask(task.id);
+              if (state != null && current == null) {
+                return Center(child: Text(context.l10n.taskNotFound));
+              }
+              return TaskFileManagerView(task: current ?? task);
+            },
+          ),
         ),
       );
     },

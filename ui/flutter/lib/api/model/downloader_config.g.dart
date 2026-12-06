@@ -67,13 +67,15 @@ ProtocolConfig _$ProtocolConfigFromJson(Map<String, dynamic> json) => ProtocolCo
   ..http = HttpConfig.fromJson(json['http'] as Map<String, dynamic>)
   ..bt = BtConfig.fromJson(json['bt'] as Map<String, dynamic>)
   ..ed2k = Ed2kConfig.fromJson(json['ed2k'] as Map<String, dynamic>)
-  ..hls = HlsConfig.fromJson(json['hls'] as Map<String, dynamic>);
+  ..hls = HlsConfig.fromJson(json['hls'] as Map<String, dynamic>)
+  ..ftp = _ftpConfigFromJson(json['ftp'] as Map<String, dynamic>?);
 
 Map<String, dynamic> _$ProtocolConfigToJson(ProtocolConfig instance) => <String, dynamic>{
   'http': instance.http.toJson(),
   'bt': instance.bt.toJson(),
   'ed2k': instance.ed2k.toJson(),
   'hls': instance.hls.toJson(),
+  'ftp': instance.ftp.toJson(),
 };
 
 HlsConfig _$HlsConfigFromJson(Map<String, dynamic> json) => HlsConfig(
@@ -90,16 +92,23 @@ Map<String, dynamic> _$HlsConfigToJson(HlsConfig instance) => <String, dynamic>{
   'prefetchContentLength': instance.prefetchContentLength,
 };
 
+FtpConfig _$FtpConfigFromJson(Map<String, dynamic> json) =>
+    FtpConfig(connections: (json['connections'] as num?)?.toInt() ?? 0);
+
+Map<String, dynamic> _$FtpConfigToJson(FtpConfig instance) => <String, dynamic>{'connections': instance.connections};
+
 HttpConfig _$HttpConfigFromJson(Map<String, dynamic> json) => HttpConfig(
   userAgent: json['userAgent'] as String? ?? '',
   connections: (json['connections'] as num?)?.toInt() ?? 0,
   useServerCtime: json['useServerCtime'] as bool? ?? false,
+  maxRetries: (json['maxRetries'] as num?)?.toInt() ?? HttpConfig.defaultMaxRetries,
 );
 
 Map<String, dynamic> _$HttpConfigToJson(HttpConfig instance) => <String, dynamic>{
   'userAgent': instance.userAgent,
   'connections': instance.connections,
   'useServerCtime': instance.useServerCtime,
+  'maxRetries': instance.maxRetries,
 };
 
 TrackerSubscriptionStatus _$TrackerSubscriptionStatusFromJson(Map<String, dynamic> json) => TrackerSubscriptionStatus(
@@ -179,11 +188,12 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   themeMode: json['themeMode'] as String? ?? '',
   themeColor: json['themeColor'] as String? ?? 'green',
   locale: json['locale'] as String? ?? '',
-  lastDeleteTaskKeep: json['lastDeleteTaskKeep'] as bool? ?? false,
+  lastDeleteTaskKeep: json['lastDeleteTaskKeep'] as bool? ?? true,
   defaultDirectDownload: json['defaultDirectDownload'] as bool? ?? false,
   defaultBtClient: json['defaultBtClient'] as bool? ?? true,
   notifyWhenNewVersion: json['notifyWhenNewVersion'] as bool? ?? true,
   desktopNotification: json['desktopNotification'] as bool? ?? true,
+  showDownloadProgressWindow: json['showDownloadProgressWindow'] as bool? ?? true,
   backgroundLocationKeepAlive: json['backgroundLocationKeepAlive'] as bool? ?? false,
   backgroundContinuedProcessing: json['backgroundContinuedProcessing'] as bool? ?? false,
   windowState: json['windowState'] == null
@@ -193,7 +203,7 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   createHistory: (json['createHistory'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   runAsMenubarApp: json['runAsMenubarApp'] as bool? ?? false,
   analyticsEnabled: json['analyticsEnabled'] as bool? ?? true,
-  analyticsClientId: json['analyticsClientId'] as String? ?? '',
+  deviceId: json['deviceId'] as String? ?? '',
 );
 
 Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynamic>{
@@ -205,6 +215,7 @@ Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynam
   'defaultBtClient': instance.defaultBtClient,
   'notifyWhenNewVersion': instance.notifyWhenNewVersion,
   'desktopNotification': instance.desktopNotification,
+  'showDownloadProgressWindow': instance.showDownloadProgressWindow,
   'backgroundLocationKeepAlive': instance.backgroundLocationKeepAlive,
   'backgroundContinuedProcessing': instance.backgroundContinuedProcessing,
   'windowState': instance.windowState.toJson(),
@@ -212,7 +223,7 @@ Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynam
   'createHistory': instance.createHistory,
   'runAsMenubarApp': instance.runAsMenubarApp,
   'analyticsEnabled': instance.analyticsEnabled,
-  'analyticsClientId': instance.analyticsClientId,
+  'deviceId': instance.deviceId,
 };
 
 WindowStateConfig _$WindowStateConfigFromJson(Map<String, dynamic> json) => WindowStateConfig(

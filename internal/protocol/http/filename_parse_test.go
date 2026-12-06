@@ -54,6 +54,36 @@ func TestParseFilenameWithAmpersand(t *testing.T) {
 	}
 }
 
+// TestParseFilenameLeadingWhitespace checks that whitespace after "=" does not
+// cut the last characters off a value that is followed by more parameters.
+func TestParseFilenameLeadingWhitespace(t *testing.T) {
+	tests := []struct {
+		name        string
+		disposition string
+		want        string
+	}{
+		{
+			name:        "extended filename with space after equals and more params",
+			disposition: "attachment; filename*= UTF-8''report.zip; filename=report.zip",
+			want:        "report.zip",
+		},
+		{
+			name:        "unquoted filename with space after equals and more params",
+			disposition: `attachment; filename= my report.zip; size=3`,
+			want:        "my report.zip",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := parseFilename(tt.disposition)
+			if got != tt.want {
+				t.Errorf("parseFilename() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestFindParamValueEnd tests the helper function for finding parameter value boundaries
 func TestFindParamValueEnd(t *testing.T) {
 	tests := []struct {
@@ -80,6 +110,16 @@ func TestFindParamValueEnd(t *testing.T) {
 			name:  "unquoted value without semicolon",
 			value: `test.txt`,
 			want:  -1,
+		},
+		{
+			name:  "leading whitespace before unquoted value",
+			value: `  test.txt; charset=utf-8`,
+			want:  10, // index into the untrimmed input
+		},
+		{
+			name:  "leading whitespace before quoted value",
+			value: ` "a;b.txt"; charset=utf-8`,
+			want:  10, // index into the untrimmed input
 		},
 	}
 
@@ -125,13 +165,26 @@ func TestUnescapeHTMLEntities(t *testing.T) {
 			in:   "normal.txt",
 			want: "normal.txt",
 		},
+		{
+			name: "escaped ampersand before entity name is decoded once",
+			in:   "a&amp;lt;b.txt",
+			want: "a&lt;b.txt",
+		},
+		{
+			name: "escaped ampersand before quote entity is decoded once",
+			in:   "a&amp;quot;b.txt",
+			want: "a&quot;b.txt",
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := unescapeHTMLEntities(tt.in)
-			if got != tt.want {
-				t.Errorf("unescapeHTMLEntities() = %q, want %q", got, tt.want)
+			// Run repeatedly so that an order-dependent implementation fails reliably.
+			for i := 0; i < 200; i++ {
+				got := unescapeHTMLEntities(tt.in)
+				if got != tt.want {
+					t.Fatalf("unescapeHTMLEntities() = %q, want %q (run %d)", got, tt.want, i)
+				}
 			}
 		})
 	}
@@ -167,6 +220,18 @@ func TestAppendFilenameExtension(t *testing.T) {
 			filename:    "download",
 			contentType: "not a content type",
 			want:        "download",
+		},
+		{
+			name:        "keeps name for generic binary type",
+			filename:    "kubectl",
+			contentType: "application/octet-stream",
+			want:        "kubectl",
+		},
+		{
+			name:        "uses .txt for plain text",
+			filename:    "README",
+			contentType: "text/plain; charset=utf-8",
+			want:        "README.txt",
 		},
 		{
 			name:        "ignores unknown content type",
