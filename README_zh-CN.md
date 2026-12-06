@@ -40,14 +40,33 @@
 
 ## 🤖 AI 接入
 
-将 Gopeed 接入 AI Agent 后，即可通过自然语言管理下载。例如，直接对 AI Agent 说：
+将 Gopeed 接入 AI Agent 后，可以通过自然语言管理下载。**收到任何受支持的下载 URL/URI，都应先调用 `resolve_task`**；该步骤会自动匹配已启用扩展的 `onResolve`。随后必须根据返回的数据形态创建任务：
 
-> 帮我下载最新的 Gopeed Windows 客户端
+- **返回了资源 `id`：** 将其作为 `rid` 传给 `create_task`。BT 多文件资源通过 `opts.selectFiles` 传入用户选择的原始文件索引。
+- **没有 `id`，而是返回独立的 `res.files`：** 先让用户选择文件，再对每个选中的文件调用 `create_task`，传入完整的 `file.req`，并设置 `opts: { name: file.name }`。必须原样保留 `file.req`，包括 `labels`、请求头和其他字段。不同扩展文件可能具有相同 URL，依靠 labels 区分处理方式；不要根据 URL 重新拼装请求。
+
+REST 客户端可以通过 `POST /api/v1/tasks/batch` 一次提交多个独立文件。每个成员都应使用扩展返回的完整请求：
+
+```js
+const reqs = selectedFiles.map((file) => ({
+  req: file.req, // 原样保留 labels 和其他全部字段
+  opts: { name: file.name },
+}));
+await fetch(`${baseUrl}/api/v1/tasks/batch`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ reqs }),
+});
+```
+
+资源 ID 方式则使用 `{ "rid": result.id, "opts": { "selectFiles": [...] } }`。不要在解析前将新拼装的原始 URL 直接传给 `create_task`，否则会绕过 URL 匹配扩展。
+
+例如 YouTube 扩展可能返回独立的视频和字幕资源，即使它们的请求 URL 相同，也必须原样传回各自的 `file.req`，由其中的 labels 决定扩展如何处理。
 
 | Tool | 功能说明 |
 | --- | --- |
-| `resolve_task` | 解析下载 URL 或 URI，在创建任务前返回资源信息及文件列表。 |
-| `create_task` | 使用已解析的资源 ID 或直接下载请求创建并启动任务。 |
+| `resolve_task` | 对受支持的 URL/URI 先行解析，自动运行匹配的扩展，并返回资源 ID 或独立文件列表。 |
+| `create_task` | 使用解析后的 `rid`，或完整保留 labels 的扩展 `file.req` 创建任务。 |
 | `list_tasks` | 查询任务列表，并可按任务 ID 或状态筛选。 |
 | `get_task` | 获取单个任务的请求、资源、选项及当前进度等完整信息。 |
 | `get_task_status` | 获取单个任务的轻量运行状态和各文件下载进度。 |

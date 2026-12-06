@@ -431,3 +431,183 @@ func TestFFmpegUnavailableTempDirReportsBlobError(t *testing.T) {
 		t.Fatal(downloaded, received)
 	}
 }
+
+func TestFFmpegMediaOperations(t *testing.T) {
+	video, err := os.ReadFile("testdata/ffmpeg/video.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	audio, err := os.ReadFile("testdata/ffmpeg/audio.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	subtitle := []byte("1\n00:00:00,000 --> 00:00:00,200\nhello\n\n")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/video":
+			w.Header().Set("Content-Type", "video/mp4")
+			_, _ = w.Write(video)
+		case "/audio":
+			w.Header().Set("Content-Type", "audio/mp4")
+			_, _ = w.Write(audio)
+		case "/audio-with-header":
+			if r.Header.Get("X-Convert-Test") != "yes" {
+				http.Error(w, "missing conversion header", http.StatusForbidden)
+				return
+			}
+			w.Header().Set("Content-Type", "audio/mp4")
+			_, _ = w.Write(audio)
+		case "/subtitle":
+			w.Header().Set("Content-Type", "application/x-subrip")
+			_, _ = w.Write(subtitle)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	e := NewEngine(nil)
+	defer e.Close()
+	e.Runtime.Set("videoBytes", e.Runtime.NewArrayBuffer(video))
+	e.Runtime.Set("audioBytes", e.Runtime.NewArrayBuffer(audio))
+	e.Runtime.Set("videoURL", srv.URL+"/video")
+	e.Runtime.Set("audioURL", srv.URL+"/audio")
+	e.Runtime.Set("audioWithHeaderURL", srv.URL+"/audio-with-header")
+	e.Runtime.Set("subtitleURL", srv.URL+"/subtitle")
+	result, err := e.RunString(`(async()=>{
+	  const source=b=>new ReadableStream({start(c){c.enqueue(new Uint8Array(b));c.close();}});
+	  const mp3=await new Response(__gopeed_ffmpeg.convert({
+	    input:async ({signal})=>{if(!signal||typeof signal.addEventListener!=='function')throw new Error('missing AbortSignal');return source(audioBytes);},
+	    output:{format:'mp3',audio:{codec:'mp3'}}
+	  })).arrayBuffer();
+	  const m4a=await new Response(__gopeed_ffmpeg.convert({
+	    input:{url:audioWithHeaderURL,headers:{'X-Convert-Test':'yes'}},
+	    output:{format:'m4a',audio:{codec:'copy'}}
+	  })).arrayBuffer();
+	  const legacyMerge=await new Response(__gopeed_ffmpeg.merge({
+	    video:{url:videoURL},audio:{url:audioURL},format:'mp4'
+	  })).arrayBuffer();
+	  const directSubtitleMerge=await new Response(__gopeed_ffmpeg.merge({
+	    video:{url:videoURL},audio:{url:audioURL},subtitle:{url:subtitleURL},format:'mp4'
+	  })).arrayBuffer();
+	  const combined=await new Response(__gopeed_ffmpeg.merge({
+	    inputs:()=>({video:source(videoBytes),audio:source(audioBytes)})
+	  })).arrayBuffer();
+	  const converted=await new Response(__gopeed_ffmpeg.convert({
+	    input:async ({signal})=>source(combined),
+	    output:{format:'mp4',video:{codec:'h264'},audio:{codec:'aac'}}
+	  })).arrayBuffer();
+	  const caption=new TextEncoder().encode('1\\n00:00:00,000 --> 00:00:00,200\\nhello\\n\\n');
+	  const merged=await new Response(__gopeed_ffmpeg.merge({
+	    withSubtitle:true,format:'mp4',chapters:[{startMs:0,endMs:200,title:'Opening'}],
+	    inputs:()=>({video:source(videoBytes),audio:source(audioBytes),subtitle:source(caption)})
+	  })).arrayBuffer();
+	  return mp3.byteLength>0 && m4a.byteLength>0 && legacyMerge.byteLength>0 &&
+	    directSubtitleMerge.byteLength>legacyMerge.byteLength && converted.byteLength>combined.byteLength &&
+	    merged.byteLength>combined.byteLength && __gopeed_ffmpeg.supportsChapters===true &&
+	    typeof __gopeed_ffmpeg.convert==='function' && typeof __gopeed_ffmpeg.merge==='function';
+	})()`)
+	if err != nil || fmt.Sprint(result) != "true" {
+		t.Fatalf("media operations: %v %v", result, err)
+	}
+}
+
+// Exercise the public conversion contract independently of merge and verify
+// cancellation before opening an input, while its factory is pending, and
+// after a stream has been handed to the runtime.
+func TestFFmpegConvertCancellationAndValidation(t *testing.T) {
+	for _, scenario := range []string{"pre-aborted", "factory-pending", "stream-abort", "reader-cancel", "stream-error", "invalid-output", "invalid-option"} {
+		t.Run(scenario, func(t *testing.T) {
+			e := NewEngine(nil)
+			defer e.Close()
+			e.Runtime.Set("scenario", scenario)
+			result, err := e.RunString(`(async()=>{
+			  let calls=0, cancelled=0, signalled=false;
+			  const control=new AbortController();
+			  if(scenario==='pre-aborted')control.abort();
+			  const output={format:'mp3',audio:{codec:'mp3'}};
+			  if(scenario==='invalid-output')output.audio.codec='unknown';
+			  const options={output,signal:control.signal,input:async ({signal})=>{
+			    calls++;
+			    signal.addEventListener('abort',()=>{signalled=true;},{once:true});
+			    if(scenario==='factory-pending')await new Promise(r=>setTimeout(r,40));
+			    return new ReadableStream({
+			      pull(c){if(scenario==='stream-error')c.error(new Error('convert input failed'));else return new Promise(()=>{});},
+			      cancel(){cancelled++;}
+			    });
+			  }};
+			  if(scenario==='invalid-option')options.args=['-i','/outside'];
+			  let message='';
+			  try {
+			    const reader=__gopeed_ffmpeg.convert(options).getReader();
+			    const pending=reader.read().then(()=>'',e=>e.message);
+			    if(scenario==='factory-pending'||scenario==='stream-abort')setTimeout(()=>control.abort(),10);
+			    if(scenario==='reader-cancel')setTimeout(()=>reader.cancel(),10);
+			    message=await pending;
+			  } catch(e){message=e.message;}
+			  await new Promise(r=>setTimeout(r,80));
+			  return {calls,cancelled,signalled,message};
+			})()`)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := result.(map[string]any)
+			switch scenario {
+			case "invalid-output", "invalid-option", "pre-aborted":
+				if fmt.Sprint(m["calls"]) != "0" || m["message"] == "" {
+					t.Fatalf("unexpected early validation: %v", m)
+				}
+			case "factory-pending", "stream-abort", "reader-cancel":
+				if fmt.Sprint(m["calls"]) != "1" || fmt.Sprint(m["cancelled"]) != "1" || m["signalled"] != true {
+					t.Fatalf("cancellation leaked producer: %v", m)
+				}
+			case "stream-error":
+				if !strings.Contains(fmt.Sprint(m["message"]), "convert input failed") {
+					t.Fatalf("upstream error not propagated: %v", m)
+				}
+			}
+		})
+	}
+}
+
+func TestFFmpegCancelBeforeInputFactoryStarts(t *testing.T) {
+	e := NewEngine(nil)
+	defer e.Close()
+	result, err := e.RunString(`(async()=>{
+	  let called = false;
+	  const stream = __gopeed_ffmpeg.convert({
+	    input: async () => { called = true; return { url: 'https://example.test/audio.mp4' }; },
+	    output: { format: 'mp3', audio: { codec: 'mp3' } },
+	  });
+	  await stream.cancel();
+	  await new Promise(resolve => setTimeout(resolve, 20));
+	  return called;
+	})()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(result) != "false" {
+		t.Fatalf("input factory ran after cancellation: %v", result)
+	}
+}
+
+func TestFFmpegStartRejectsInvalidConvertOptions(t *testing.T) {
+	e := NewEngine(nil)
+	defer e.Close()
+	result, err := e.RunString(`(()=>{
+	  const id = __gopeed_ffmpeg_create({ convert: { format: 'mp3', audio: { codec: 'mp3' } } });
+	  try {
+	    __gopeed_ffmpeg_start(id, { convert: { format: 'avi', audio: { codec: 'copy' } } });
+	    return false;
+	  } catch (error) {
+	    return /unsupported conversion output format/.test(error.message);
+	  } finally {
+	    __gopeed_ffmpeg_cancel(id);
+	  }
+	})()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fmt.Sprint(result) != "true" {
+		t.Fatalf("invalid conversion options were not rejected at start: %v", result)
+	}
+}
