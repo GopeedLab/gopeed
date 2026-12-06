@@ -10,12 +10,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../api/api.dart' as api;
+import '../../api/model/downloader_config.dart';
 import '../../api/model/request.dart';
 import '../../core/libgopeed_boot.dart';
 import '../../core/capabilities/app_capabilities.dart';
 import '../../core/entry/app_startup_options.dart';
 import '../../core/utils/file_explorer.dart';
 import '../../core/window/app_window_bootstrap.dart';
+import '../../core/window/startup_window_preference.dart';
 import '../../core/window/window_capability_transport.dart';
 import '../../features/tasks/application/download_progress_window_controller.dart';
 import '../../features/tasks/application/pending_update_task.dart';
@@ -61,6 +63,8 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   bool _started = false;
   String? _trayLocaleConfig;
+  StartupWindowMode? _startupWindowMode;
+  WindowStateConfig? _windowStateAwaitingRestore;
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
   bool _runAsMenubarApp = false;
@@ -122,6 +126,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       _emit();
       return;
     }
+    await _syncStartupWindowPreference(runtime.downloaderConfig.extra.startupWindowMode);
     if (_trayLocaleConfig != runtime.downloaderConfig.extra.locale) {
       await _initTray();
     }
@@ -137,10 +142,15 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     _started = true;
     final extra = ref.read(appRuntimeControllerProvider).value!.downloaderConfig.extra;
     await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
-    await AppWindowBootstrap.restoreMainWindowState(
-      extra.windowState,
-      hidden: ref.read(appStartupOptionsProvider).hidden,
-    );
+    final startupOptions = ref.read(appStartupOptionsProvider);
+    // A minimized window ignores size changes and maximizing would restore it,
+    // so its saved state waits for the first restore.
+    if (startupOptions.minimized) {
+      _windowStateAwaitingRestore = extra.windowState;
+    } else {
+      await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: startupOptions.hidden);
+    }
+    await _syncStartupWindowPreference(extra.startupWindowMode);
     windowManager.addListener(this);
     await windowManager.setPreventClose(true);
     if (Util.isMacos()) {
@@ -151,6 +161,16 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     await _initHostRpc();
     unawaited(_initDesktopIntegrations());
     await _initLaunchAtStartup();
+  }
+
+  Future<void> _syncStartupWindowPreference(StartupWindowMode mode) async {
+    if (_startupWindowMode == mode) return;
+    try {
+      await StartupWindowPreference(Util.getStorageDir()).write(mode);
+      _startupWindowMode = mode;
+    } on FileSystemException catch (error, stackTrace) {
+      logger.w('save startup window preference failed', error, stackTrace);
+    }
   }
 
   Future<void> _initTray() async {
@@ -421,6 +441,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     // Windows requires a foreground menu owner to dismiss on outside clicks.
     // ignore: deprecated_member_use
     trayManager.popUpContextMenu(bringAppToFront: true);
+  }
+
+  @override
+  void onWindowRestore() {
+    final windowState = _windowStateAwaitingRestore;
+    if (windowState == null) return;
+    _windowStateAwaitingRestore = null;
+    unawaited(AppWindowBootstrap.restoreMainWindowState(windowState, hidden: false));
   }
 
   @override
