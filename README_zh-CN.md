@@ -61,6 +61,8 @@
 | `check_extension_update`, `update_extension` | 根据扩展清单里的仓库检查并安装更新。 |
 | `uninstall_extension` | 卸载扩展并删除其存储数据，保留开发目录中的源码。 |
 
+开发时先按模板要求构建扩展，再调用 `install_extension`，传入 Gopeed 所在主机可访问的项目绝对路径，例如 `{"path":"/work/gopeed-extension-album"}`。从 Git 仓库安装可传 `{"url":"https://github.com/owner/repository#extensions/album"}`。
+
 安装后用返回的标识调用 `get_extension`。对于解析类扩展，再用样例链接调用 `resolve_task`，核对解析出的文件。
 
 ## ⬇️ 下载

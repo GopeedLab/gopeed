@@ -61,6 +61,8 @@ Gopeed を AI Agent と連携すると、自然言語でダウンロードを管
 | `check_extension_update`, `update_extension` | マニフェストに記載されたリポジトリで更新を確認し、適用します。 |
 | `uninstall_extension` | 拡張機能と保存データを削除します。開発フォルダのソースは保持されます。 |
 
+開発時は必要に応じて拡張機能をビルドし、Gopeed ホスト上のプロジェクトの絶対パスを `install_extension` に渡します。例は `{"path":"/work/gopeed-extension-album"}` です。Git リポジトリからインストールする場合は `{"url":"https://github.com/owner/repository#extensions/album"}` を渡します。
+
 インストール後、返された識別子で `get_extension` を呼び出します。リンクを解析する拡張機能は、サンプル URL で `resolve_task` を実行し、期待したファイルが返ることを確認できます。
 
 ## ⬇️ インストール

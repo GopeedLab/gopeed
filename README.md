@@ -61,6 +61,8 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 | `check_extension_update`, `update_extension` | Check the manifest repository for an update and install it. |
 | `uninstall_extension` | Remove the extension and its stored data. Development source folders are kept. |
 
+For a local development install, build the extension if needed, then call `install_extension` with the absolute project directory as seen by Gopeed. For example, pass `{"path":"/work/gopeed-extension-album"}`. Pass `{"url":"https://github.com/owner/repository#extensions/album"}` for an extension in a Git repository.
+
 After installation, use the returned identity with `get_extension`. For a resolver extension, call `resolve_task` on a sample URL and check the expected files.
 
 ## ⬇️ Download

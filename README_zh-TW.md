@@ -61,6 +61,8 @@
 | `check_extension_update`, `update_extension` | 依據擴充功能資訊清單中的儲存庫檢查並安裝更新。 |
 | `uninstall_extension` | 解除安裝擴充功能並刪除其儲存資料，保留開發目錄中的原始碼。 |
 
+開發時，依範本需要建置擴充功能，再呼叫 `install_extension`，傳入 Gopeed 主機可存取的專案絕對路徑，例如 `{"path":"/work/gopeed-extension-album"}`。從 Git 儲存庫安裝可傳入 `{"url":"https://github.com/owner/repository#extensions/album"}`。
+
 安裝後，以傳回的識別碼呼叫 `get_extension`。對於解析連結的擴充功能，可再以範例網址呼叫 `resolve_task`，核對解析出的檔案。
 
 ## ⬇️ 下載
