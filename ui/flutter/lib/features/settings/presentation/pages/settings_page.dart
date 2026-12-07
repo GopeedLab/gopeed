@@ -363,23 +363,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                     ),
-                  if (Util.isMacos())
-                    SettingsItem(
-                      title: context.l10n.runAsMenubarApp,
-                      subtitle: context.l10n.runAsMenubarAppDesc,
-                      child: shad.Switch(
-                        value: platform?.runAsMenubarApp ?? false,
-                        onChanged: (value) => _runAction(
-                          () => ref.read(appPlatformControllerProvider.notifier).setRunAsMenubarApp(value),
-                        ),
-                      ),
-                    ),
-                  if (Util.isDesktop())
+                  if (Util.isWindows() || Util.isMacos())
                     SettingsItem(
                       title: context.l10n.startupWindow,
-                      subtitle: context.l10n.startupWindowDescription,
                       child: SettingsStartupWindowSelect(
-                        value: config.extra.startupWindowMode,
+                        value: config.extra.resolveStartupWindowMode(),
                         onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),

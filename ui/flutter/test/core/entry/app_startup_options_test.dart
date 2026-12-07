@@ -24,28 +24,30 @@ void main() {
     expect(options.withInitialUri(Uri.parse('gopeed:///create')).hidden, isFalse);
   });
 
-  test('applies the startup window setting', () {
-    final options = AppStartupOptions.fromArgs(const []);
+  test('maps each startup window setting to an action', () {
+    const options = AppStartupOptions(hidden: false);
 
-    final normal = options.withWindowMode(StartupWindowMode.normal);
-    expect((normal.hidden, normal.minimized), (false, false));
-    final minimized = options.withWindowMode(StartupWindowMode.minimized);
-    expect((minimized.hidden, minimized.minimized), (false, true));
-    final tray = options.withWindowMode(StartupWindowMode.tray);
-    expect((tray.hidden, tray.minimized), (true, false));
+    expect(options.windowAction(StartupWindowMode.normal), StartupWindowAction.show);
+    expect(options.windowAction(StartupWindowMode.minimized), StartupWindowAction.minimize);
+    expect(options.windowAction(StartupWindowMode.tray), StartupWindowAction.hide);
   });
 
-  test('keeps a hidden start hidden whatever the setting is', () {
-    final options = AppStartupOptions.fromArgs(const ['--hidden']).withWindowMode(StartupWindowMode.minimized);
+  test('keeps a hidden start hidden and shows the window for a link', () {
+    final hidden = AppStartupOptions.fromArgs(const ['--hidden']);
+    final link = AppStartupOptions.fromArgs(const []).withInitialUri(Uri.parse('magnet:?xt=urn:btih:0'));
 
-    expect((options.hidden, options.minimized), (true, false));
+    for (final mode in StartupWindowMode.values) {
+      expect(hidden.windowAction(mode), StartupWindowAction.hide);
+      expect(link.windowAction(mode), StartupWindowAction.show);
+    }
   });
 
-  test('persists the startup window setting in the extra config', () {
-    expect(ExtraConfig.fromJson({}).startupWindowMode, StartupWindowMode.normal);
-    expect(ExtraConfig.fromJson({'startupWindowMode': 'unknown'}).startupWindowMode, StartupWindowMode.normal);
-    final json = ExtraConfig(startupWindowMode: StartupWindowMode.tray).toJson();
-    expect(ExtraConfig.fromJson(json).startupWindowMode, StartupWindowMode.tray);
+  test('takes the former menubar switch over until a mode is picked', () {
+    expect(ExtraConfig.fromJson({}).resolveStartupWindowMode(), StartupWindowMode.normal);
+    expect(ExtraConfig.fromJson({'runAsMenubarApp': true}).resolveStartupWindowMode(), StartupWindowMode.tray);
+    final picked = ExtraConfig(runAsMenubarApp: true, startupWindowMode: StartupWindowMode.normal);
+    expect(ExtraConfig.fromJson(picked.toJson()).resolveStartupWindowMode(), StartupWindowMode.normal);
+    expect(ExtraConfig().toJson().containsKey('startupWindowMode'), isFalse);
   });
 
   test('recognizes only the root hidden wake URI', () {

@@ -3,6 +3,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../../../../api/model/downloader_config.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../util/util.dart';
 
 class SettingsStartupWindowSelect extends StatelessWidget {
   const SettingsStartupWindowSelect({super.key, required this.value, required this.onChanged});
@@ -42,6 +43,6 @@ class SettingsStartupWindowSelect extends StatelessWidget {
   String _labelFor(BuildContext context, StartupWindowMode mode) => switch (mode) {
     StartupWindowMode.normal => context.l10n.startupWindowNormal,
     StartupWindowMode.minimized => context.l10n.startupWindowMinimized,
-    StartupWindowMode.tray => context.l10n.startupWindowTray,
+    StartupWindowMode.tray => Util.isMacos() ? context.l10n.startupWindowMenuBar : context.l10n.startupWindowTray,
   };
 }

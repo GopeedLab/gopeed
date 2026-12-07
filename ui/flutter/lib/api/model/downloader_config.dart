@@ -226,8 +226,9 @@ class ExtraConfig {
   Map<String, String> bookmarks;
   List<String> createHistory;
   bool runAsMenubarApp;
-  @JsonKey(unknownEnumValue: StartupWindowMode.normal)
-  StartupWindowMode startupWindowMode;
+  /// Null until the user picks one, see [resolveStartupWindowMode].
+  @JsonKey(unknownEnumValue: StartupWindowMode.normal, includeIfNull: false)
+  StartupWindowMode? startupWindowMode;
   bool analyticsEnabled;
 
   /// Persisted UUID fallback; IDs returned by platform APIs are not stored here.
@@ -249,10 +250,15 @@ class ExtraConfig {
     this.bookmarks = const {},
     this.createHistory = const [],
     this.runAsMenubarApp = false,
-    this.startupWindowMode = StartupWindowMode.normal,
+    this.startupWindowMode,
     this.analyticsEnabled = true,
     this.deviceId = '',
   }) : windowState = windowState ?? WindowStateConfig();
+
+  /// The stored mode, or the one matching the former macOS "Run as menubar
+  /// app" switch.
+  StartupWindowMode resolveStartupWindowMode() =>
+      startupWindowMode ?? (runAsMenubarApp ? StartupWindowMode.tray : StartupWindowMode.normal);
 
   factory ExtraConfig.fromJson(Map<String, dynamic>? json) =>
       json == null ? ExtraConfig() : _$ExtraConfigFromJson(json);
