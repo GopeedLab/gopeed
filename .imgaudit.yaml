@@ -1,0 +1,3 @@
+fail-on: none
+ignore-images:
+  - liwei2633/gopeed*
