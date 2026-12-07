@@ -1,0 +1,110 @@
+package http
+
+import (
+	"context"
+	"net/http"
+	"sync"
+
+	"github.com/GopeedLab/gopeed/pkg/base"
+)
+
+// mayConfirmRange reports whether a full Resolve response leaves Range support
+// open: some servers honor Range without sending Accept-Ranges.
+func (f *Fetcher) mayConfirmRange(resp *http.Response) bool {
+	if resp.StatusCode != base.HttpCodeOK || resp.ContentLength <= 0 {
+		return false
+	}
+	// An explicit Accept-Ranges value, such as "none", is the server's answer.
+	if resp.Header.Get(base.HttpHeaderAcceptRanges) != "" {
+		return false
+	}
+	// Only a plain GET is safe to repeat.
+	sent := resp.Request
+	if sent == nil || sent.Method != http.MethodGet || (sent.Body != nil && sent.Body != http.NoBody) ||
+		sent.Header.Get(base.HttpHeaderRange) != "" {
+		return false
+	}
+	return f.ctl.ManagedProduction == nil || !f.ctl.ManagedProduction(sent.URL.String())
+}
+
+// cancelWhenResolveCompletes cancels a request once the Resolve response has
+// been read in full. The returned function ends the watch; no cancel happens
+// after it returns.
+func (f *Fetcher) cancelWhenResolveCompletes(cancel context.CancelFunc) func() {
+	exited, size := f.prefetchExitCh, f.knownSize()
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-stop:
+		case <-exited:
+			if f.prefetchSize.Load() >= size {
+				cancel()
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			close(stop)
+			<-done
+		})
+	}
+}
+
+// continueResolveResp finishes the download from the Resolve response after
+// Range support could not be confirmed. The bytes read so far move to the
+// target file and the rest of the response is written there directly.
+func (f *Fetcher) continueResolveResp(conn *connection) {
+	f.rangePending.Store(false)
+	if f.resolveFinished() {
+		if !f.completeFromResolveFallback(conn) && conn.ctx.Err() == nil {
+			f.runConnectionFallback(conn, errIncompleteResponse)
+		}
+		return
+	}
+
+	// Stop the prefetch between two reads, leaving the response open.
+	f.prefetchHandover.Store(true)
+	f.resolveRespLock.Lock()
+	select {
+	case <-f.prefetchStopCh:
+	default:
+		close(f.prefetchStopCh)
+	}
+	f.resolveRespLock.Unlock()
+	<-f.prefetchExitCh
+
+	f.resolveRespLock.Lock()
+	resp, cancel := f.resolveResp, f.resolveRespCancel
+	f.resolveResp, f.resolveRespCancel = nil, nil // Take ownership
+	f.resolveRespLock.Unlock()
+	if resp == nil || conn.ctx.Err() != nil {
+		// Paused meanwhile.
+		if resp != nil {
+			resp.Body.Close()
+			cancel()
+		}
+		return
+	}
+	if err := f.prefetchErr; err != nil {
+		resp.Body.Close()
+		cancel()
+		f.cleanupPrefetchFile()
+		f.runConnectionFallback(conn, err)
+		return
+	}
+
+	prefetched := f.stopPrefetchAndCopyData()
+	f.resolveDataPos.Store(prefetched)
+	f.connMu.Lock()
+	conn.Chunk = newChunk(0, 0)
+	conn.Chunk.Downloaded = prefetched
+	conn.Downloaded = prefetched
+	f.connMu.Unlock()
+
+	if err := f.readResolveResp(conn, resp, cancel); err != nil && conn.ctx.Err() == nil {
+		f.runConnectionFallback(conn, err)
+	}
+}

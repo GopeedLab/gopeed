@@ -1372,7 +1372,7 @@ func TestFetcher_ResolveBodyCutRetriesFromStart(t *testing.T) {
 	}{
 		{
 			name:   "known size",
-			header: fmt.Sprintf("Content-Length: %d\r\n", len(payload)),
+			header: fmt.Sprintf("Accept-Ranges: none\r\nContent-Length: %d\r\n", len(payload)),
 			first:  payload[:100*1024],
 		},
 		{
@@ -1424,7 +1424,7 @@ func TestFetcher_OneTimeURLFailsAfterRetries(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
 		if requests.Add(1) == 1 {
-			cutResponse(t, w, fmt.Sprintf("Content-Length: %d\r\n", len(payload)), payload[:64*1024])
+			cutResponse(t, w, fmt.Sprintf("Accept-Ranges: none\r\nContent-Length: %d\r\n", len(payload)), payload[:64*1024])
 			return
 		}
 		w.WriteHeader(gohttp.StatusForbidden)
