@@ -15,9 +15,9 @@ type Controller struct {
 	ManagedProduction func(string) bool
 	// LocalSource reports whether a URL is served by the downloader itself.
 	LocalSource func(string) bool
-	TempDir           string
-	GetConfig         func(v any)
-	GetProxy          func(requestProxy *base.RequestProxy) func(*http.Request) (*url.URL, error)
+	TempDir     string
+	GetConfig   func(v any)
+	GetProxy    func(requestProxy *base.RequestProxy) func(*http.Request) (*url.URL, error)
 	// Logger is the downloader's core logger. It may be nil, in which case
 	// fetchers log nothing.
 	Logger *zerolog.Logger
