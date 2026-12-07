@@ -7,6 +7,7 @@ import '../../../api/model/patch_task.dart';
 import '../../../api/model/task.dart' as api_model;
 import '../../../core/capabilities/app_capabilities.dart';
 import '../domain/task_record.dart';
+import 'task_failure_controller.dart';
 
 final tasksControllerProvider = AsyncNotifierProvider<TasksController, TasksState>(TasksController.new);
 
@@ -89,6 +90,8 @@ class TasksController extends AsyncNotifier<TasksState> {
 
   Future<void> resume(String id) async {
     await ref.read(gopeedServiceProvider).continueTask(id);
+    // The failure reason belongs to the previous attempt; a retry starts clean.
+    ref.read(taskFailureProvider.notifier).clear(id);
     await refresh(silent: true);
   }
 
@@ -105,6 +108,8 @@ class TasksController extends AsyncNotifier<TasksState> {
   Future<void> updateRequest(String id, Request request) async {
     await ref.read(gopeedServiceProvider).patchTask(id, PatchTask(req: request));
     await ref.read(gopeedServiceProvider).continueTask(id);
+    // A new URL means a new attempt, so the old failure reason is stale.
+    ref.read(taskFailureProvider.notifier).clear(id);
     await refresh(silent: true);
   }
 
@@ -115,12 +120,24 @@ class TasksController extends AsyncNotifier<TasksState> {
 
   Future<void> resumeAll(List<String>? ids) async {
     await ref.read(gopeedServiceProvider).continueAllTasks(ids);
+    _clearFailures(ids);
     await refresh(silent: true);
   }
 
   Future<void> deleteSelected(List<String>? ids, {bool force = false}) async {
     await ref.read(gopeedServiceProvider).deleteTasks(ids, force);
+    _clearFailures(ids);
     await refresh(silent: true);
+  }
+
+  /// Forgets recorded failure reasons for [ids], or for every task when null.
+  void _clearFailures(List<String>? ids) {
+    final failures = ref.read(taskFailureProvider.notifier);
+    if (ids == null) {
+      failures.clearAll();
+    } else {
+      ids.forEach(failures.clear);
+    }
   }
 
   Future<TasksState> _fetch() async {
