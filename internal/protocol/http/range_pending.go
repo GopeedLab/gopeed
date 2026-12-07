@@ -24,7 +24,9 @@ func (f *Fetcher) mayConfirmRange(resp *http.Response) bool {
 		sent.Header.Get(base.HttpHeaderRange) != "" {
 		return false
 	}
-	return f.ctl.ManagedProduction == nil || !f.ctl.ManagedProduction(sent.URL.String())
+	// The downloader's own sources can be streams that are readable only once,
+	// and they declare Range support when they have it.
+	return f.ctl.LocalSource == nil || !f.ctl.LocalSource(sent.URL.String())
 }
 
 // cancelWhenResolveCompletes cancels a request once the Resolve response has

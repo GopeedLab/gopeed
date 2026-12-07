@@ -157,9 +157,10 @@ func TestMayConfirmRange(t *testing.T) {
 		name, method, acceptRanges, requestRange string
 		status                                   int
 		length                                   int64
-		want                                     bool
+		localSource, want                        bool
 	}{
 		{name: "undeclared", want: true},
+		{name: "local_source", localSource: true},
 		{name: "declared_none", acceptRanges: "none"},
 		{name: "unknown_length", length: -1},
 		{name: "post", method: http.MethodPost},
@@ -184,6 +185,7 @@ func TestMayConfirmRange(t *testing.T) {
 			if tc.acceptRanges != "" {
 				resp.Header.Set("Accept-Ranges", tc.acceptRanges)
 			}
+			f.ctl.LocalSource = func(string) bool { return tc.localSource }
 			if got := f.mayConfirmRange(resp); got != tc.want {
 				t.Fatalf("mayConfirmRange = %v, want %v", got, tc.want)
 			}

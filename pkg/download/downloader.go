@@ -494,6 +494,7 @@ func (d *Downloader) setupFetcher(fm fetcher.FetcherManager, fetcher fetcher.Fet
 	ctl.TempDir = d.cfg.TempDir
 	ctl.TempFiles = d.tempFiles
 	ctl.ManagedProduction = func(raw string) bool { return d.blob.Production(raw) != nil }
+	ctl.LocalSource = func(raw string) bool { return d.blob.IsURL(raw) }
 	ctl.GetConfig = func(v any) {
 		d.getProtocolConfig(fm.Name(), v)
 	}

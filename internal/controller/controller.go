@@ -13,6 +13,8 @@ import (
 type Controller struct {
 	TempFiles         *tempfiles.Scope
 	ManagedProduction func(string) bool
+	// LocalSource reports whether a URL is served by the downloader itself.
+	LocalSource func(string) bool
 	TempDir           string
 	GetConfig         func(v any)
 	GetProxy          func(requestProxy *base.RequestProxy) func(*http.Request) (*url.URL, error)
