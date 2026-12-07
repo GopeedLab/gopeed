@@ -40,6 +40,7 @@ import '../widgets/app_update_dialog.dart';
 import '../widgets/download_categories_setting.dart';
 import '../widgets/mcp_agent_setup.dart';
 import '../widgets/settings_language_select.dart';
+import '../widgets/settings_startup_window_select.dart';
 import '../widgets/settings_content_frame.dart';
 import '../widgets/settings_item.dart';
 import '../widgets/settings_list_editor.dart';
@@ -362,15 +363,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                     ),
-                  if (Util.isMacos())
+                  if (Util.isWindows() || Util.isMacos())
                     SettingsItem(
-                      title: context.l10n.runAsMenubarApp,
-                      subtitle: context.l10n.runAsMenubarAppDesc,
-                      child: shad.Switch(
-                        value: platform?.runAsMenubarApp ?? false,
-                        onChanged: (value) => _runAction(
-                          () => ref.read(appPlatformControllerProvider.notifier).setRunAsMenubarApp(value),
-                        ),
+                      title: context.l10n.startupWindow,
+                      child: SettingsStartupWindowSelect(
+                        value: config.extra.resolveStartupWindowMode(),
+                        onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),
                   if (Util.isDesktop())

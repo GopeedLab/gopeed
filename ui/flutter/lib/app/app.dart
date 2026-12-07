@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import '../core/entry/app_startup_options.dart';
+import '../core/window/app_window_bootstrap.dart';
 import '../core/window/app_window_frame.dart';
 import '../core/window/app_window_appearance.dart';
 import '../core/window/window_capability_transport.dart';
@@ -48,6 +52,12 @@ class _GopeedAppState extends ConsumerState<GopeedApp> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     ref.listen(appRuntimeControllerProvider, (_, next) {
+      if (next.hasError &&
+          !next.hasValue &&
+          AppWindowBootstrap.appliesStartupWindowMode &&
+          !ref.read(appStartupOptionsProvider).hidden) {
+        unawaited(AppWindowBootstrap.showAfterStartupError());
+      }
       final runtime = next.value;
       if (runtime != null) {
         ref.read(appAppearanceControllerProvider.notifier).initialize(runtime.downloaderConfig.extra);
