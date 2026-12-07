@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../util/log_util.dart';
 import '../capabilities/app_capabilities.dart';
+import 'app_window_chrome.dart';
 import 'app_window_payload.dart';
 import 'window_capability_transport.dart';
 
@@ -14,7 +13,10 @@ class AppWindowLauncher {
     if (payload.type == AppWindowType.main) {
       throw ArgumentError.value(payload.type, 'payload.type', 'Expected a child window');
     }
-    if (kIsWeb || !(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) {
+    if (!AppWindowChrome.supportsChildWindows) {
+      if (AppWindowChrome.isDesktopWindow && payload.type == AppWindowType.createTask) {
+        await _showMainWindow();
+      }
       return false;
     }
 
@@ -40,13 +42,17 @@ class AppWindowLauncher {
         debugPrint('child window failed: $error');
       }
       if (payload.type == AppWindowType.createTask) {
-        // A tray or deep-link request may need to show the creation form in-app.
-        try {
-          await windowManager.show();
-          await windowManager.focus();
-        } catch (_) {}
+        await _showMainWindow();
       }
       return false;
     }
+  }
+
+  static Future<void> _showMainWindow() async {
+    // Browser, tray, and deep-link requests can arrive while the window is hidden.
+    try {
+      await windowManager.show();
+      await windowManager.focus();
+    } catch (_) {}
   }
 }

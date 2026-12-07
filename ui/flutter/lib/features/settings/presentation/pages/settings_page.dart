@@ -373,7 +373,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                     ),
-                  if (Util.isDesktop())
+                  if (AppWindowChrome.supportsChildWindows)
                     SettingsItem(
                       title: context.l10n.downloadProgressWindow,
                       subtitle: context.l10n.downloadProgressWindowDescription,
