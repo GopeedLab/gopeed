@@ -365,7 +365,18 @@ const kDefaultCategoryDirNames = <String, String>{
 /// Rebases built-in category paths that still live under [oldDir] onto
 /// [newDir] after the default download directory changed. Categories the
 /// user moved elsewhere, and user created categories, are left alone.
-void rebaseBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir, required String newDir}) {
+///
+/// [seedFoldersOnly] narrows that to a category that still sits at the default
+/// folder its nameKey seeds, e.g. `<oldDir>/Video`. The create panel changes the
+/// default directory as a side effect of a download instead of during an
+/// explicit settings edit, so it must not drag a built-in category the user
+/// pointed at another folder even when that folder lives under [oldDir].
+void rebaseBuiltinCategoryPaths(
+  DownloaderConfig config, {
+  required String oldDir,
+  required String newDir,
+  bool seedFoldersOnly = false,
+}) {
   if (oldDir.trim().isEmpty || newDir.trim().isEmpty) {
     return;
   }
@@ -382,7 +393,13 @@ void rebaseBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir
       continue;
     }
     final current = _forwardSlash(category.path);
-    if (path.equals(current, from)) {
+    if (seedFoldersOnly) {
+      final dirName = kDefaultCategoryDirNames[category.nameKey];
+      if (dirName == null || !path.equals(current, path.join(from, dirName))) {
+        continue;
+      }
+      category.path = path.join(to, dirName);
+    } else if (path.equals(current, from)) {
       category.path = to;
     } else if (path.isWithin(from, current)) {
       category.path = path.join(to, path.relative(current, from: from));

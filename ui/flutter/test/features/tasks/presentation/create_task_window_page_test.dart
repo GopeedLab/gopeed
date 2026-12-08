@@ -1460,7 +1460,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the default download directory toggle needs a manual directory choice', (tester) async {
+  testWidgets('the default download directory toggle needs a directory in the field', (tester) async {
     await _pumpCreateTaskWithCategories(
       tester,
       downloadDir: 'C:/Downloads',
@@ -1472,13 +1472,81 @@ void main() {
     );
 
     final checkbox = find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'));
-    // The global default directory is only saved for a directory the user
-    // named, so the toggle stays disabled until then.
+    // Android cannot type into the field, so a directory the dialog filled in
+    // itself must stay rememberable instead of gray until a manual pick.
+    expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNotNull);
+
+    await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), '');
+    await tester.pumpAndSettle();
     expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNull);
 
     await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), 'D:/Other');
     await tester.pumpAndSettle();
     expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNotNull);
+    await _settleToastTimers(tester);
+  });
+
+  testWidgets('android remembers the shown default directory without a manual pick', (tester) async {
+    DownloaderConfig? savedConfig;
+    CreateTask? submitted;
+    await _pumpCreateTaskWithCategories(
+      tester,
+      downloadDir: 'C:/Downloads',
+      url: 'https://example.com/setup.exe',
+      platform: TargetPlatform.android,
+      categories: [
+        DownloadCategory(name: 'Video', path: 'C:/Downloads/Video', nameKey: 'categoryVideo', isBuiltIn: true),
+      ],
+      onCreate: (task) => submitted = task,
+      onSaveConfig: (config) => savedConfig = config,
+    );
+
+    final checkbox = find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'));
+    expect(tester.widget<shad.Checkbox>(checkbox).onChanged, isNotNull);
+    expect(tester.widget<shad.TextField>(find.byKey(const ValueKey('create-task-directory-input'))).readOnly, isTrue);
+
+    await tester.tap(checkbox);
+    await tester.pumpAndSettle();
+    expect(tester.widget<shad.Checkbox>(checkbox).state, shad.CheckboxState.checked);
+
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(submitted, isNotNull);
+    expect(savedConfig?.downloadDir, 'C:/Downloads');
+    await _settleToastTimers(tester);
+  });
+
+  testWidgets('saving a new default directory moves only the seeded category folders', (tester) async {
+    DownloaderConfig? savedConfig;
+    await _pumpCreateTaskWithCategories(
+      tester,
+      downloadDir: 'C:/Downloads',
+      url: 'https://example.com/setup.exe',
+      categories: [
+        DownloadCategory(name: 'Video', path: 'C:/Downloads/Video', nameKey: 'categoryVideo', isBuiltIn: true),
+        DownloadCategory(name: 'Music', path: 'C:/Downloads/MyMusic', nameKey: 'categoryMusic', isBuiltIn: true),
+        DownloadCategory(name: 'Mine', path: 'C:/Downloads/Mine'),
+      ],
+      onCreate: (task) {},
+      onSaveConfig: (config) => savedConfig = config,
+    );
+
+    await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), 'G:/New');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(savedConfig?.downloadDir, 'G:/New');
+    // The seeded folder follows the default directory, the categories the user
+    // pointed elsewhere keep their path even though they live under the old default.
+    expect(savedConfig?.categories[0].path, 'G:/New/Video');
+    expect(savedConfig?.categories[1].path, 'C:/Downloads/MyMusic');
+    expect(savedConfig?.categories[2].path, 'C:/Downloads/Mine');
     await _settleToastTimers(tester);
   });
 
@@ -1978,12 +2046,14 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
   String? url,
   String? rename,
   void Function(CreateTask task)? onCreate,
+  void Function(DownloaderConfig config)? onSaveConfig,
+  TargetPlatform platform = TargetPlatform.windows,
 }) async {
   tester.view.physicalSize = const Size(1024, 720);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.windows;
+  DownloadDirectoryPicker.debugPlatformOverride = platform;
   addTearDown(() => DownloadDirectoryPicker.debugPlatformOverride = null);
 
   final config = DownloaderConfig(downloadDir: downloadDir)
@@ -1997,6 +2067,12 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
       final task = CreateTask(rid: batch.reqs!.single.rid, req: batch.reqs!.single.req, opts: batch.reqs!.single.opts);
       onCreate(task);
       return CreateTaskBatchResult(taskIds: ['created-task']);
+    });
+  }
+  if (onSaveConfig != null) {
+    registry.bind(GopeedMethods.putConfig, (next) {
+      onSaveConfig(next);
+      return const RpcUnit();
     });
   }
   final capabilities = AppCapabilities(LocalCapabilityInvoker(registry));

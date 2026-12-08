@@ -556,7 +556,11 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                             key: const ValueKey('create-task-directory-options-row'),
                             stacked: stacked,
                             asDefaultPath: _asDefaultPath,
-                            canSetAsDefaultPath: _directoryManuallySet,
+                            // Android only lets the user pick a directory, so a
+                            // disabled toggle before that pick left the checkbox
+                            // grey for the whole dialog. Any directory the field
+                            // already holds can be remembered instead.
+                            canSetAsDefaultPath: _hasDirectoryPath,
                             activeIndex: _activeCategoryIndex,
                             onAsDefaultPathChanged: (value) => setState(() => _asDefaultPath = value),
                             shortcuts: [
@@ -910,14 +914,20 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     await windowManager.close();
   }
 
+  bool get _hasDirectoryPath => _directoryController.text.trim().isNotEmpty;
+
   Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
-    if (_asDefaultPath && _directoryManuallySet && _directoryController.text.trim().isNotEmpty) {
+    if (_asDefaultPath && _hasDirectoryPath) {
       try {
         final service = ref.read(gopeedServiceProvider);
         final config = await service.getConfig();
         if (!mounted || session != _createSession) return;
-        config.downloadDir = _directoryController.text.trim();
+        final downloadDir = _directoryController.text.trim();
+        // A new default directory used to leave the built-in categories on the
+        // old one, so auto categorize kept saving into the previous folders.
+        rebaseBuiltinCategoryPaths(config, oldDir: config.downloadDir, newDir: downloadDir, seedFoldersOnly: true);
+        config.downloadDir = downloadDir;
         await service.putConfig(config);
       } catch (error) {
         if (mounted && session == _createSession) _showToast(error.toString());
@@ -1352,9 +1362,15 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     if (text == _lastDirectoryText) {
       return;
     }
+    final manualChoice = !_programmaticDirectoryWrite && !_directoryManuallySet;
+    final toggleAvailabilityChanged = _lastDirectoryText.trim().isEmpty != text.trim().isEmpty;
     _lastDirectoryText = text;
-    if (!_programmaticDirectoryWrite && !_directoryManuallySet) {
-      setState(() => _directoryManuallySet = true);
+    if (manualChoice || toggleAvailabilityChanged) {
+      setState(() {
+        if (manualChoice) {
+          _directoryManuallySet = true;
+        }
+      });
     }
     _scheduleCategoryHighlight();
   }
@@ -1719,7 +1735,7 @@ class _DirectoryOptions extends StatelessWidget {
   final bool asDefaultPath;
 
   /// The global default download directory is only saved for a directory the
-  /// user named explicitly, so the toggle stays disabled until then.
+  /// field holds, so the toggle stays disabled while the field is empty.
   final bool canSetAsDefaultPath;
   final int? activeIndex;
   final ValueChanged<bool> onAsDefaultPathChanged;
