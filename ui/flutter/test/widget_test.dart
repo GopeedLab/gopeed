@@ -1477,6 +1477,23 @@ void main() {
     variant: TargetPlatformVariant({TargetPlatform.windows}),
   );
 
+  testWidgets('download progress window setting is hidden on Linux', (tester) async {
+    await _setTestSize(tester, const Size(1024, 768));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(FakeSettingsController.new),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('theme-mode-system')), findsOneWidget);
+    expect(find.byKey(const ValueKey('download-progress-window-switch')), findsNothing);
+  }, variant: TargetPlatformVariant({TargetPlatform.linux}));
+
   testWidgets('settings use three top-level entries and ordered groups', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 768));
     await tester.pumpWidget(

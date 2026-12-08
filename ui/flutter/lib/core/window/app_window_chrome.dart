@@ -7,6 +7,9 @@ abstract final class AppWindowChrome {
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux);
 
+  // Disposing a Linux child engine can break rendering in the main window (#1751).
+  static bool get supportsChildWindows => isDesktopWindow && defaultTargetPlatform != TargetPlatform.linux;
+
   static bool get usesCustomChrome =>
       !kIsWeb && (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
 
