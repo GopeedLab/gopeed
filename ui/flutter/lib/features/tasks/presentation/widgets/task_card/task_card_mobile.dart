@@ -162,23 +162,32 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
   List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
     final actions = task.isGroup && task.status != TaskStatus.completed
         ? [
-            if (task.canPause) (Icons.pause, widget.onPause),
-            if (task.canResume) (Icons.play_arrow, widget.onResume),
-            (Icons.close, widget.onDelete),
+            if (task.canPause) (Icons.pause, widget.onPause, 'pause'),
+            if (task.canResume) (Icons.play_arrow, widget.onResume, 'resume'),
+            (Icons.close, widget.onDelete, 'delete'),
           ]
         : switch (task.status) {
-            TaskStatus.downloading => [(Icons.pause, widget.onPause), (Icons.close, widget.onDelete)],
-            TaskStatus.paused => [(Icons.play_arrow, widget.onResume), (Icons.close, widget.onDelete)],
-            TaskStatus.failed => [(Icons.refresh, widget.onResume), (Icons.delete_outline, widget.onDelete)],
+            TaskStatus.downloading => [(Icons.pause, widget.onPause, 'pause'), (Icons.close, widget.onDelete, 'delete')],
+            TaskStatus.paused => [(Icons.play_arrow, widget.onResume, 'resume'), (Icons.close, widget.onDelete, 'delete')],
+            TaskStatus.failed => [
+              (Icons.refresh, widget.onResume, 'retry'),
+              (Icons.delete_outline, widget.onDelete, 'delete'),
+            ],
             TaskStatus.completed => [
-              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, widget.onReveal),
-              (Icons.delete_outline, widget.onDelete),
+              // Mobile has no file manager to reveal into, so the button opens
+              // the finished file with its registered viewer instead.
+              if (AppWindowChrome.isDesktopWindow)
+                (Icons.folder_open_outlined, widget.onReveal, 'reveal')
+              else
+                (Icons.folder_open_outlined, widget.onOpen, 'open'),
+              (Icons.delete_outline, widget.onDelete, 'delete'),
             ],
           };
 
     return actions
         .map(
           (action) => TaskCardActionButton(
+            key: ValueKey('task-card-action-${action.$3}'),
             icon: action.$1,
             color: palette.taskCardAction,
             onPressed: action.$2 ?? () {},

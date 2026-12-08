@@ -144,6 +144,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                               ? _CompletedContent(
                                   task: task,
                                   isDark: isDark,
+                                  onOpen: widget.onOpen,
                                   onReveal: widget.onReveal,
                                   onDelete: widget.onDelete,
                                   listeningForUpdate: widget.listeningForUpdate,
@@ -260,12 +261,14 @@ class _CompletedContent extends StatelessWidget {
     required this.task,
     required this.isDark,
     required this.listeningForUpdate,
+    this.onOpen,
     this.onReveal,
     this.onDelete,
   });
 
   final TaskRecord task;
   final bool isDark;
+  final VoidCallback? onOpen;
   final VoidCallback? onReveal;
   final VoidCallback? onDelete;
   final bool listeningForUpdate;
@@ -309,7 +312,12 @@ class _CompletedContent extends StatelessWidget {
       TaskStatus.paused => [(Icons.play_arrow, null), (Icons.close, onDelete)],
       TaskStatus.failed => [(Icons.refresh, null), (Icons.delete_outline, onDelete)],
       TaskStatus.completed => [
-        if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, onReveal),
+        // A tablet shows this wide card on a touch platform, where there is no
+        // file manager to reveal into.
+        if (AppWindowChrome.isDesktopWindow)
+          (Icons.folder_open_outlined, onReveal)
+        else
+          (Icons.folder_open_outlined, onOpen),
         (Icons.delete_outline, onDelete),
       ],
     };

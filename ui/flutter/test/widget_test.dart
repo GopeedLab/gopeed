@@ -4849,7 +4849,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('mobile task details copy the storage path instead of opening it', (WidgetTester tester) async {
+  testWidgets('mobile task details open or copy the storage path', (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _setTestSize(tester, const Size(390, 700));
@@ -4882,14 +4882,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final openAction = find.byKey(const ValueKey('task-details-open-storage'));
     final copyAction = find.byKey(const ValueKey('task-details-copy-storage'));
+    expect(openAction, findsOneWidget);
     expect(copyAction, findsOneWidget);
-    expect(find.byKey(const ValueKey('task-details-open-storage')), findsNothing);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.copy_outlined)), findsOneWidget);
     expect(
       tester.widget<AppTooltip>(find.descendant(of: copyAction, matching: find.byType(AppTooltip))).message,
       'Copy',
     );
+
+    await tester.ensureVisible(openAction);
+    await tester.pumpAndSettle();
+    tester
+        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(openedStorage, isTrue);
+    expect(clipboardText, isNull);
 
     await tester.ensureVisible(copyAction);
     await tester.pumpAndSettle();
@@ -4898,7 +4908,6 @@ void main() {
         .onPressed!();
     await tester.pumpAndSettle();
 
-    expect(openedStorage, isFalse);
     expect(clipboardText, task.storagePath);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.check)), findsOneWidget);
     expect(
@@ -5920,6 +5929,7 @@ void main() {
         await _setTestSize(tester, Size(width, 220));
         var deleted = 0;
         var revealed = 0;
+        var opened = 0;
         await tester.pumpWidget(
           shad.ShadcnApp(
             theme: AppTheme.light(),
@@ -5934,6 +5944,7 @@ void main() {
                 onPressed: () {},
                 onToggleBatch: () {},
                 onDelete: () => deleted++,
+                onOpen: () => opened++,
                 onReveal: () => revealed++,
               ),
             ),
@@ -5943,13 +5954,17 @@ void main() {
         final desktop =
             !kIsWeb &&
             {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
-        expect(find.byIcon(Icons.folder_open_outlined), desktop ? findsOneWidget : findsNothing);
+        // Every card opens its finished task, revealing the folder on desktop
+        // and handing the file to its viewer everywhere else.
+        expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-        if (desktop) {
-          await tester.tap(find.byIcon(Icons.folder_open_outlined));
-          expect(revealed, 1);
-        }
+        await tester.tap(find.byIcon(Icons.folder_open_outlined));
+        // A mobile card also answers double taps, which holds the single tap back.
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(revealed, desktop ? 1 : 0);
+        expect(opened, desktop ? 0 : 1);
         await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(deleted, 1);
         expect(tester.takeException(), isNull);
       },

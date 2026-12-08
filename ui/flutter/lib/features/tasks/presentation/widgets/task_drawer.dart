@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Colors, Icons, SelectionArea;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -212,13 +212,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
     return SelectionArea(key: const ValueKey('task-details-selection-area'), child: content);
   }
 
-  bool get _canOpenStoragePath {
-    if (kIsWeb) return false;
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
-      _ => false,
-    };
-  }
+  bool get _canOpenStoragePath => !kIsWeb;
 
   void _browseFiles() {
     unawaited(browseTaskFiles(context, widget.task, mobile: widget.mobile));
@@ -338,14 +332,21 @@ class _TaskInfoTab extends StatelessWidget {
           label: context.l10n.storagePath,
           value: task.storagePath,
           valueKey: const ValueKey('task-details-storage-value'),
-          action: canOpenStorage
-              ? _TaskDetailIconButton(
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canOpenStorage) ...[
+                _TaskDetailIconButton(
                   key: const ValueKey('task-details-open-storage'),
                   label: context.l10n.open,
                   icon: const Icon(Icons.folder_open_outlined, size: 16),
                   onPressed: onOpenStorage,
-                )
-              : AppCopyIconButton(key: const ValueKey('task-details-copy-storage'), text: task.storagePath),
+                ),
+                const SizedBox(width: 4),
+              ],
+              AppCopyIconButton(key: const ValueKey('task-details-copy-storage'), text: task.storagePath),
+            ],
+          ),
         ),
       ],
     );
