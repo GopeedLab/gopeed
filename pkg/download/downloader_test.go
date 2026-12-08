@@ -4531,6 +4531,77 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	}
 }
 
+func TestDownloader_TaskGroupDeletePreservesSharedFiles(t *testing.T) {
+	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
+		_, _ = io.WriteString(w, r.URL.Path)
+	}))
+	t.Cleanup(server.Close)
+
+	d := NewDownloader(&DownloaderConfig{
+		Storage: NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir(),
+	})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	root := t.TempDir()
+	sharedFile := filepath.Join(root, "folder", "file.txt")
+
+	create := func(item *base.CreateTaskBatchItem) *CreateTaskBatchResult {
+		t.Helper()
+		result, err := d.CreateDirectBatchWithResult(&base.CreateTaskBatch{
+			Group: true, GroupName: "folder", Opts: &base.Options{Path: root},
+			Reqs: []*base.CreateTaskBatchItem{item},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	deleteGroup := func(result *CreateTaskBatchResult, force bool) {
+		t.Helper()
+		if err := d.Delete(&TaskFilter{IDs: []string{result.ParentID}}, force); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkFirstFile := func() {
+		t.Helper()
+		got, err := os.ReadFile(sharedFile)
+		if err != nil || string(got) != "/first/file.txt" {
+			t.Fatalf("first group's file = %q, %v", got, err)
+		}
+	}
+	first := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/first/file.txt"}})
+	waitForTaskStatus(t, d, first.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	checkFirstFile()
+
+	d.lock.Lock()
+	d.cfg.MaxRunning = 0
+	d.lock.Unlock()
+	resolved, err := d.Resolve(&base.Request{URL: server.URL + "/second/file.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := create(&base.CreateTaskBatchItem{Rid: resolved.ID})
+	queued := d.GetTask(second.TaskIDs[0])
+	if d.taskStatus(queued) != base.DownloadStatusWait || !queued.NeedsPreparation {
+		t.Fatal("expected a queued task with an unprepared download path")
+	}
+	deleteGroup(second, true)
+	checkFirstFile()
+
+	setMaxRunning(t, d, 1)
+	third := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/third/other.txt"}})
+	waitForTaskStatus(t, d, third.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	deleteGroup(first, false)
+	deleteGroup(third, true)
+	checkFirstFile()
+	thirdFile := filepath.Join(root, "folder", "other.txt")
+	if _, err := os.Stat(thirdFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("third group's file remains after deletion: %v", err)
+	}
+}
+
 func TestDownloader_TaskGroupPlaceholderPath(t *testing.T) {
 	d := newTaskGroupDownloader(t, nil, 0)
 	result, err := d.CreateDirectBatchWithResult(taskGroupBatch(filepath.Join(t.TempDir(), "%year%"), 1))
