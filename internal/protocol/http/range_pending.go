@@ -55,10 +55,22 @@ func (f *Fetcher) cancelWhenResolveCompletes(cancel context.CancelFunc) func() {
 	}
 }
 
+// downloadedLocked is the progress of conn. Until the Range question is settled
+// and the Resolve response is handed over, that response keeps delivering the
+// first connection's bytes. The caller holds connMu.
+func (f *Fetcher) downloadedLocked(conn *connection) int64 {
+	if conn.ID == 0 && f.resolveFallback.Load() && (f.rangePending.Load() || f.prefetchHandover.Load()) {
+		return max(conn.Downloaded, f.prefetchSize.Load())
+	}
+	return conn.Downloaded
+}
+
 // continueResolveResp finishes the download from the Resolve response after
 // Range support could not be confirmed. The bytes read so far move to the
 // target file and the rest of the response is written there directly.
 func (f *Fetcher) continueResolveResp(conn *connection) {
+	// Set before rangePending is cleared, so the progress never steps back.
+	f.prefetchHandover.Store(true)
 	f.rangePending.Store(false)
 	if f.resolveFinished() {
 		if !f.completeFromResolveFallback(conn) && conn.ctx.Err() == nil {
@@ -68,7 +80,6 @@ func (f *Fetcher) continueResolveResp(conn *connection) {
 	}
 
 	// Stop the prefetch between two reads, leaving the response open.
-	f.prefetchHandover.Store(true)
 	f.resolveRespLock.Lock()
 	select {
 	case <-f.prefetchStopCh:
@@ -82,22 +93,39 @@ func (f *Fetcher) continueResolveResp(conn *connection) {
 	resp, cancel := f.resolveResp, f.resolveRespCancel
 	f.resolveResp, f.resolveRespCancel = nil, nil // Take ownership
 	f.resolveRespLock.Unlock()
-	if resp == nil || conn.ctx.Err() != nil {
-		// Paused meanwhile.
+	discard := func() {
 		if resp != nil {
 			resp.Body.Close()
 			cancel()
 		}
+	}
+	if conn.ctx.Err() != nil {
+		discard()
 		return
 	}
+	// The prefetch may have ended on its own before it saw the handover, and
+	// then it has already closed the response.
 	if err := f.prefetchErr; err != nil {
-		resp.Body.Close()
-		cancel()
+		discard()
 		f.cleanupPrefetchFile()
 		f.runConnectionFallback(conn, err)
 		return
 	}
+	if f.prefetchSize.Load() >= f.knownSize() {
+		discard()
+		if !f.completeFromResolveFallback(conn) && conn.ctx.Err() == nil {
+			f.runConnectionFallback(conn, errIncompleteResponse)
+		}
+		return
+	}
+	if resp == nil {
+		return // Paused meanwhile.
+	}
 
+	// Keep the progress while the bytes move to the target file.
+	f.connMu.Lock()
+	conn.Downloaded = f.prefetchSize.Load()
+	f.connMu.Unlock()
 	prefetched := f.stopPrefetchAndCopyData()
 	f.resolveDataPos.Store(prefetched)
 	f.connMu.Lock()

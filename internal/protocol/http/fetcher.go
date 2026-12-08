@@ -2723,7 +2723,7 @@ func (f *Fetcher) Stats() *fetcher.Stats {
 			completed = true
 		}
 		statsConnections = append(statsConnections, &fhttp.StatsConnection{
-			Downloaded: connection.Downloaded,
+			Downloaded: f.downloadedLocked(connection),
 			Total:      connectionTotal,
 			Completed:  completed,
 			Failed:     connection.failed,
@@ -2770,7 +2770,7 @@ func (f *Fetcher) Progress() fetcher.Progress {
 
 	f.connMu.Lock()
 	for _, conn := range f.connections {
-		total += conn.Downloaded
+		total += f.downloadedLocked(conn)
 	}
 	f.connMu.Unlock()
 

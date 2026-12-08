@@ -263,3 +263,111 @@ func TestPendingRangeBodyCut(t *testing.T) {
 	}
 	waitDownload(t, f, filepath.Join(dir, "cut.data"), payload)
 }
+
+// startPendingRange starts a download whose full body and Range answer are both
+// released by the test.
+func startPendingRange(t *testing.T, payload []byte) (f *Fetcher, first, rest, refuse chan struct{}) {
+	t.Helper()
+	first, rest, refuse = make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var ranges atomic.Int32
+	wait := func(r *http.Request, ch chan struct{}) bool {
+		select {
+		case <-ch:
+			return true
+		case <-r.Context().Done():
+			return false
+		}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Range") != "" {
+			ranges.Add(1)
+			if wait(r, refuse) {
+				w.WriteHeader(http.StatusNotFound)
+			}
+			return
+		}
+		w.Header().Set("Content-Length", fmt.Sprint(len(payload)))
+		w.(http.Flusher).Flush()
+		if !wait(r, first) {
+			return
+		}
+		w.Write(payload[:len(payload)/2])
+		w.(http.Flusher).Flush()
+		if wait(r, rest) {
+			w.Write(payload[len(payload)/2:])
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	f = buildFetcher()
+	t.Cleanup(func() { f.Close() })
+	f.Meta().Opts = &base.Options{Path: t.TempDir(), Name: "file.bin"}
+	if err := f.Resolve(&base.Request{URL: server.URL + "/file"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitForCondition(t, "the range request", func() bool { return ranges.Load() == 1 })
+	return f, first, rest, refuse
+}
+
+func assertDownloaded(t *testing.T, f *Fetcher, payload []byte) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- f.Wait() }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the download did not finish")
+	}
+	got, err := os.ReadFile(filepath.Join(f.Meta().Opts.Path, "file.bin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatalf("downloaded %d bytes that differ from the payload", len(got))
+	}
+}
+
+func TestPendingRangeProgress(t *testing.T) {
+	payload := bytes.Repeat([]byte("gopeed"), 32*1024)
+	half := int64(len(payload) / 2)
+	for _, refused := range []bool{false, true} {
+		t.Run(fmt.Sprintf("refused=%t", refused), func(t *testing.T) {
+			f, first, rest, refuse := startPendingRange(t, payload)
+			if refused {
+				// The handover now waits for the next bytes of the full body.
+				close(refuse)
+				waitForCondition(t, "the handover", f.prefetchHandover.Load)
+			}
+			close(first)
+			waitForCondition(t, "progress on the full body", func() bool { return f.Progress()[0] == half })
+			close(rest)
+			assertDownloaded(t, f, payload)
+		})
+	}
+}
+
+// The full body ends just as the refused Range request hands it over.
+func TestPendingRangeHandoverAtEOF(t *testing.T) {
+	payload := bytes.Repeat([]byte("gopeed"), 32*1024)
+	f, first, rest, refuse := startPendingRange(t, payload)
+
+	// Holding the lock keeps the prefetch between its EOF and its exit.
+	f.resolveRespLock.Lock()
+	unlock := sync.OnceFunc(f.resolveRespLock.Unlock)
+	defer unlock()
+	close(first)
+	close(rest)
+	waitForCondition(t, "the whole body", func() bool { return f.prefetchSize.Load() == int64(len(payload)) })
+	// Let the prefetch read the EOF and block on the lock.
+	time.Sleep(100 * time.Millisecond)
+	close(refuse)
+	waitForCondition(t, "the handover", f.prefetchHandover.Load)
+	unlock()
+	assertDownloaded(t, f, payload)
+}
