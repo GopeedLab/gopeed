@@ -426,7 +426,18 @@ jobs:
                         GA4_MEASUREMENT_ID: ${{ env.GA4_MEASUREMENT_ID }}
                         GA4_API_SECRET: ${{ env.GA4_API_SECRET }}
           EOF
-          dart pub global activate -sgit https://github.com/GopeedLab/flutter_distributor.git --git-path packages/flutter_distributor
+          distributor_dir="$RUNNER_TEMP/flutter-distributor"
+          git init -q "$distributor_dir"
+          git -C "$distributor_dir" fetch --depth=1 https://github.com/GopeedLab/flutter_distributor.git 459bfd09af141395fce1b32b6408b3812b9ed714
+          git -C "$distributor_dir" checkout --detach FETCH_HEAD
+          distributor_package="$distributor_dir/packages/flutter_distributor"
+          # Resolve the packager from the same commit as the CLI.
+          cat > "$distributor_package/pubspec_overrides.yaml" <<'EOF'
+          dependency_overrides:
+            flutter_app_packager:
+              path: ../flutter_app_packager
+          EOF
+          dart pub global activate --source path "$distributor_package"
           flutter_distributor release --name linux
           cd dist/*
 
