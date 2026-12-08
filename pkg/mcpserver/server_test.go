@@ -61,16 +61,24 @@ func TestStreamableHTTPTools(t *testing.T) {
 		}
 	}
 	want := []string{
+		"check_extension_update",
 		"continue_task",
 		"create_task",
 		"delete_task",
 		"get_download_speed",
+		"get_extension",
 		"get_task",
 		"get_task_stats",
 		"get_task_status",
+		"install_extension",
+		"list_extensions",
 		"list_tasks",
 		"pause_task",
 		"resolve_task",
+		"set_extension_enabled",
+		"uninstall_extension",
+		"update_extension",
+		"update_extension_settings",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("tool names = %v, want %v", got, want)

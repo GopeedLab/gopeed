@@ -55,19 +55,35 @@ Sau khi kết nối Gopeed với AI Agent, bạn có thể quản lý tải xu�
 | `pause_task` | Tạm dừng tác vụ. |
 | `continue_task` | Tiếp tục tác vụ đã tạm dừng hoặc bị lỗi. |
 | `delete_task` | Xóa tác vụ và có thể xóa cả các tệp đã tải xuống. |
+| `list_extensions`, `get_extension` | Xem phiên bản, trạng thái bật và các tùy chọn của tiện ích đã cài đặt. |
+| `install_extension` | Cài đặt từ URL kho Git (có thể thêm `#thư-mục-con`) hoặc đường dẫn tuyệt đối đến thư mục phát triển trên máy chạy Gopeed. |
+| `set_extension_enabled`, `update_extension_settings` | Bật, tắt tiện ích hoặc thay đổi từng tùy chọn trong manifest. |
+| `check_extension_update`, `update_extension` | Kiểm tra và cài đặt bản cập nhật từ kho Git trong manifest. |
+| `uninstall_extension` | Gỡ tiện ích và xóa dữ liệu đã lưu. Mã nguồn trong thư mục phát triển được giữ lại. |
+
+Khi phát triển, hãy biên dịch tiện ích nếu cần rồi gọi `install_extension` với đường dẫn tuyệt đối đến thư mục dự án trên máy chạy Gopeed, ví dụ `{"path":"/work/gopeed-extension-album"}`. Để cài từ kho Git, truyền `{"url":"https://github.com/owner/repository#extensions/album"}`.
+
+Sau khi cài đặt, dùng mã định danh vừa nhận để gọi `get_extension`. Với tiện ích phân tích liên kết, gọi `resolve_task` với một URL mẫu và kiểm tra các tệp trả về.
 
 ## ⬇️ Tải về
 
 - [Tải xuống từ trang web chính thức](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
-### 🛠️ Công cụ lệnh
+### 🛠️ Công cụ dòng lệnh
 
-Sử dụng `go install`:
+Tải tệp `gopeed-cli-v<version>-<platform>-<arch>.zip` từ GitHub Releases, giải nén rồi chạy `gopeed` (trên Windows là `gopeed.exe`). Máy Mac Intel dùng `macos-amd64`, còn Apple Silicon dùng `macos-arm64`.
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+Khi tải, CLI hiển thị tiến trình. Dùng `resolve` để xem trước danh sách tệp. Truyền thư mục chứa `manifest.json` vào `--extension`. Thêm `--format json` để lấy kết quả phân tích hoặc đường dẫn và kích thước của các tệp đã tải.
+
+Dùng `--proxy http://127.0.0.1:7890` để đặt proxy cho cả quá trình phân tích và tải xuống. Tiện ích cần WebView có thể kết nối dịch vụ bên ngoài qua `--webview-provider rpc`. Chạy `gopeed --help` để xem các tùy chọn.
 
 ## 📱 WeChat Official Account
 

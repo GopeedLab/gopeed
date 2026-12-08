@@ -230,6 +230,12 @@ void main() {
       expect(config.categories.single.path, '/data');
     });
 
+    test('rebases a nested folder the user chose under the old directory', () {
+      final config = DownloaderConfig()..categories = [builtin(path.join('/dl', 'Media', 'Music'))];
+      rebaseBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/data');
+      expect(config.categories.single.path, path.join('/data', 'Media', 'Music'));
+    });
+
     test('does nothing when the directories are empty or unchanged', () {
       final config = DownloaderConfig()..categories = [builtin(path.join('/dl', 'Music'))];
       rebaseBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/dl');
@@ -255,20 +261,89 @@ void main() {
     });
   });
 
+  group('rebaseSeededBuiltinCategoryPaths', () {
+    DownloadCategory builtin(String nameKey, String categoryPath, {bool isDeleted = false}) => DownloadCategory(
+      name: '',
+      nameKey: nameKey,
+      path: categoryPath,
+      isBuiltIn: true,
+      isDeleted: isDeleted,
+      extensions: const ['mp3'],
+    );
+
+    test('moves the built-in categories that still sit at their default folder', () {
+      final config = DownloaderConfig()
+        ..categories = [
+          builtin('categoryMusic', path.join('/dl', 'Music')),
+          builtin('categoryVideo', path.join('/dl', 'Video')),
+          builtin('categoryDocument', path.join('/dl', 'Document'), isDeleted: true),
+          DownloadCategory(name: 'Mine', path: path.join('/dl', 'Mine')),
+        ];
+
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/data');
+
+      expect(config.categories[0].path, path.join('/data', 'Music'));
+      expect(config.categories[1].path, path.join('/data', 'Video'));
+      expect(config.categories[2].path, path.join('/dl', 'Document'));
+      expect(config.categories[3].path, path.join('/dl', 'Mine'));
+    });
+
+    test('keeps a built-in category the user pointed at another folder', () {
+      final config = DownloaderConfig()
+        ..categories = [
+          builtin('categoryVideo', path.join('/dl', 'Movies')),
+          builtin('categoryVideo', path.join('/other', 'Video')),
+          builtin('categoryVideo', '/dl'),
+          // Renaming a built-in category clears its nameKey, so its default
+          // folder is unknown and the path is left alone.
+          DownloadCategory(name: 'Renamed', path: path.join('/dl', 'Music'), isBuiltIn: true),
+        ];
+
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/data');
+
+      expect(config.categories[0].path, path.join('/dl', 'Movies'));
+      expect(config.categories[1].path, path.join('/other', 'Video'));
+      expect(config.categories[2].path, '/dl');
+      expect(config.categories[3].path, path.join('/dl', 'Music'));
+    });
+
+    test('keeps a default folder the user nested deeper', () {
+      final config = DownloaderConfig()..categories = [builtin('categoryMusic', path.join('/dl', 'Media', 'Music'))];
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/data');
+      expect(config.categories.single.path, path.join('/dl', 'Media', 'Music'));
+    });
+
+    test('does nothing when the directories are empty or unchanged', () {
+      final config = DownloaderConfig()..categories = [builtin('categoryMusic', path.join('/dl', 'Music'))];
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '/dl');
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '', newDir: '/data');
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: '/dl', newDir: '');
+      expect(config.categories.single.path, path.join('/dl', 'Music'));
+    });
+
+    test('rebases a windows path that the backend seeded with a backslash', () {
+      // The backend seeds the categories with the separator of its platform.
+      final config = DownloaderConfig()
+        ..categories = [
+          builtin('categoryMusic', r'C:\Users\me\Downloads\Music'),
+          DownloadCategory(name: 'Mine', path: r'C:\Users\me\Downloads\Mine'),
+        ];
+
+      rebaseSeededBuiltinCategoryPaths(config, oldDir: r'C:\Users\me\Downloads', newDir: r'C:\Users\me\New');
+
+      // The joined separator depends on the platform the test runs on, so the
+      // assertion compares the forward slash form.
+      expect(config.categories[0].path.replaceAll(r'\', '/'), 'C:/Users/me/New/Music');
+      expect(config.categories[1].path, r'C:\Users\me\Downloads\Mine');
+    });
+  });
+
   test('go builtinCategoryExtensions stays in sync with kDefaultCategoryExtensions', () {
-    File? goSource;
-    for (final candidate in ['pkg/base/model.go', '../../pkg/base/model.go']) {
-      final file = File(candidate);
-      if (file.existsSync()) {
-        goSource = file;
-        break;
-      }
-    }
-    expect(goSource, isNotNull, reason: 'pkg/base/model.go not found from ${Directory.current}');
+    final goSource = _readGoModelSource();
 
     final block = RegExp(
       r'builtinCategoryExtensions = map\[string\]\[\]string\{([\s\S]*?)\n\}',
-    ).firstMatch(goSource!.readAsStringSync());
+    ).firstMatch(goSource);
     expect(block, isNotNull, reason: 'builtinCategoryExtensions map literal not found in pkg/base/model.go');
 
     final entryPattern = RegExp(r'"(\w+)":\s*\{([^}]*)\}');
@@ -286,6 +361,18 @@ void main() {
     }
   });
 
+  test('go built-in seed folder names stay in sync with kDefaultCategoryDirNames', () {
+    // The seeded folder is what rebaseBuiltinCategoryPaths compares against, so
+    // a rename on either side has to fail here first.
+    final goSource = _readGoModelSource();
+    final seedPattern = RegExp(r'builtinSeedCategory\("(\w+)",\s*"([^"]+)"');
+    final goDefaults = <String, String>{
+      for (final match in seedPattern.allMatches(goSource)) match.group(1)!: match.group(2)!,
+    };
+    expect(goDefaults, isNotEmpty, reason: 'no builtinSeedCategory calls parsed from pkg/base/model.go');
+    expect(goDefaults, kDefaultCategoryDirNames);
+  });
+
   test('runs the extension rule table shared with the backend', () {
     // pkg/download/testdata/category_matching_cases.json is also read by the Go
     // test, so a rule that only changes on one side breaks the other side.
@@ -296,6 +383,16 @@ void main() {
       expect(normalizeCategoryExtensions(input), expected, reason: 'normalizeCategoryExtensions($input)');
     }
   });
+}
+
+String _readGoModelSource() {
+  for (final candidate in ['pkg/base/model.go', '../../pkg/base/model.go']) {
+    final file = File(candidate);
+    if (file.existsSync()) {
+      return file.readAsStringSync();
+    }
+  }
+  throw StateError('pkg/base/model.go not found from ${Directory.current}');
 }
 
 /// The rule table is shared with the backend, see

@@ -12,6 +12,7 @@ import '../../../../shared/widgets/app_primary_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../l10n/l10n.dart';
 import 'extension_tag_editor.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class DownloadCategoryDraft {
   const DownloadCategoryDraft({required this.name, required this.path, required this.extensions});
@@ -175,9 +176,8 @@ Future<DownloadCategoryDraft?> showDownloadCategoryDialog(
   ).any(takenExtensions.containsKey);
   String? validationMessage;
 
-  final overlay = const shad.DialogOverlayHandler().show<DownloadCategoryDraft?>(
+  final overlay = showAppDialog<DownloadCategoryDraft?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
@@ -203,6 +203,7 @@ Future<DownloadCategoryDraft?> showDownloadCategoryDialog(
         }
 
         return shad.AlertDialog(
+          barrierColor: shad.Colors.transparent,
           title: Text(category == null ? dialogContext.l10n.addCategory : dialogContext.l10n.editCategory),
           content: SizedBox(
             key: const ValueKey('download-category-dialog'),
@@ -274,11 +275,11 @@ Future<DownloadCategoryDraft?> showDownloadCategoryDialog(
 }
 
 Future<bool> showDeleteDownloadCategoryDialog(BuildContext context, String name) async {
-  final overlay = const shad.DialogOverlayHandler().show<bool>(
+  final overlay = showAppDialog<bool>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => shad.AlertDialog(
+      barrierColor: shad.Colors.transparent,
       title: Text(dialogContext.l10n.deleteCategoryTitle),
       content: Text(dialogContext.l10n.confirmDeleteNamed(name)),
       actions: [

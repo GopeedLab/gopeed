@@ -136,6 +136,7 @@ type Downloader struct {
 	// Key: fullBaseName (e.g., "/path/archive.7z"), Value: taskID that claimed it
 	claimedExtractions sync.Map
 
+	extensionsMu     sync.RWMutex
 	extensions       []*Extension
 	extensionGitLock sync.Mutex
 	extensionGitWG   sync.WaitGroup
@@ -280,7 +281,9 @@ func (d *Downloader) Setup() error {
 	if extensions == nil {
 		extensions = make([]*Extension, 0)
 	}
+	d.extensionsMu.Lock()
 	d.extensions = extensions
+	d.extensionsMu.Unlock()
 
 	// Auto-cleanup non-existing tasks on startup
 	d.cleanupNonExistingTasks()
@@ -491,6 +494,7 @@ func (d *Downloader) setupFetcher(fm fetcher.FetcherManager, fetcher fetcher.Fet
 	ctl.TempDir = d.cfg.TempDir
 	ctl.TempFiles = d.tempFiles
 	ctl.ManagedProduction = func(raw string) bool { return d.blob.Production(raw) != nil }
+	ctl.LocalSource = func(raw string) bool { return d.blob.IsURL(raw) }
 	ctl.GetConfig = func(v any) {
 		d.getProtocolConfig(fm.Name(), v)
 	}
@@ -1577,8 +1581,10 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 	defer task.statusLock.Unlock()
 
 	result := &TaskRuntimeStatus{
-		Status: task.Status,
-		Files:  make([]FileRuntimeStatus, 0),
+		Uploading: task.Uploading,
+		UpdatedAt: task.UpdatedAt,
+		Status:    task.Status,
+		Files:     make([]FileRuntimeStatus, 0),
 	}
 	if task.Progress != nil {
 		result.Used = task.Progress.Used
@@ -1740,7 +1746,9 @@ func (d *Downloader) Clear() error {
 		}
 	}
 	d.tasks = make([]*Task, 0)
+	d.extensionsMu.Lock()
 	d.extensions = make([]*Extension, 0)
+	d.extensionsMu.Unlock()
 	if err := d.storage.Clear(); err != nil {
 		return err
 	}

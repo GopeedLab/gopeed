@@ -362,6 +362,10 @@ type Fetcher struct {
 	prefetchStopCh   chan struct{} // Signal to stop prefetch
 	prefetchExitCh   chan struct{} // Closed when the prefetch goroutine exits
 	resolveFallback  atomic.Bool   // Resolve prefetch is still available until the first Range request takes over
+	// rangePending marks a server that did not say whether it supports Range;
+	// the first Range request of the download answers it.
+	rangePending     atomic.Bool
+	prefetchHandover atomic.Bool // The prefetch stops without closing the response
 
 	// Target file
 	file                 *os.File
@@ -608,9 +612,11 @@ func (f *Fetcher) Resolve(req *base.Request) error {
 		close(f.resolvedCh)
 	})
 
-	// Start async prefetch in background (only for range-supported resources)
-	// For non-range resources, the response will be used directly in Start
-	if res.Range && reuseResolveBody {
+	// Start async prefetch in background for resources that support Range, or may
+	// support it. For the others the response will be used directly in Start
+	rangePending := !res.Range && f.mayConfirmRange(resp)
+	f.rangePending.Store(rangePending)
+	if (res.Range || rangePending) && reuseResolveBody {
 		f.prefetchStopCh = make(chan struct{})
 		f.prefetchExitCh = make(chan struct{})
 		f.resolveFallback.Store(true)
@@ -696,6 +702,10 @@ func (f *Fetcher) asyncPrefetch() {
 	defer func() {
 		// Close the response even if temporary-file setup fails or shutdown
 		// rejects a late prefetch. Otherwise the server can remain blocked writing.
+		// A sequential download that takes the response over keeps it open.
+		if f.prefetchHandover.Load() {
+			return
+		}
 		f.resolveRespLock.Lock()
 		f.closeResolveRespLocked()
 		f.resolveRespLock.Unlock()
@@ -839,6 +849,7 @@ func (f *Fetcher) cleanupPrefetchFile() {
 	// count would make the next Start skip bytes that were never copied.
 	f.prefetchSize.Store(0)
 	f.resolveFallback.Store(false)
+	f.rangePending.Store(false)
 }
 
 // prepareFullRedownload resets all fetcher connection and prefetch state
@@ -989,7 +1000,7 @@ func (f *Fetcher) doStart() error {
 	// For range-supported resources, stop prefetch and copy data
 	// For non-range resources, the response will be used directly
 	var prefetchedBytes int64
-	if f.meta.Res.Range {
+	if f.meta.Res.Range || f.rangePending.Load() {
 		// Read the size once and judge completeness by it alone: Resolve may have
 		// written every byte before it sets prefetchDone, and a snapshot that
 		// covers the whole file would otherwise finish without copying it.
@@ -1069,7 +1080,7 @@ func (f *Fetcher) downloadLoop(done chan struct{}) {
 		// Capture the mode before launching the first connection. The server may
 		// ignore that connection's Range request and switch the fetcher to a
 		// sequential download while the request is in flight.
-		startedWithRanges := f.meta.Res.Range
+		startedWithRanges := f.meta.Res.Range || f.rangePending.Load()
 		// Fresh start: begin with resolve connection
 		f.startResolveDownload()
 		// Non-range downloads wait for their only connection in
@@ -1143,7 +1154,7 @@ func (f *Fetcher) startResolveDownload() {
 	// Without Range support, consume the reusable Resolve response sequentially.
 	// A Range-capable resource with an unknown size instead starts one open-ended
 	// worker, which discovers the total from Content-Range before slow-start expands.
-	if !f.meta.Res.Range {
+	if !f.meta.Res.Range && !f.rangePending.Load() {
 		// Create a single connection for the entire file
 		conn := &connection{
 			ID:    0,
@@ -1452,6 +1463,11 @@ func (f *Fetcher) runConnection(conn *connection) {
 			continue
 		}
 
+		// Range support was not confirmed: the Resolve response carries on.
+		if conn.ID == 0 && f.rangePending.Load() && conn.ctx.Err() == nil {
+			f.continueResolveResp(conn)
+			return
+		}
 		if conn.ctx.Err() != nil || errors.Is(err, context.Canceled) {
 			return
 		}
@@ -1476,6 +1492,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		return conn.ctx.Err()
 	}
 
+	// The first Range request can be retried long after Start while Resolve
+	// keeps downloading. Once Resolve has the whole body, use it instead of
+	// requesting it again. Without a known size a stopped prefetch looks
+	// complete, so only trust a body that reached the known size.
+	if conn.ID == 0 && f.prefetchDone.Load() && f.prefetchErr == nil &&
+		f.hasKnownSize() && f.prefetchSize.Load() == f.knownSize() &&
+		f.completeFromResolveFallback(conn) {
+		return nil
+	}
+
 	// Read chunk boundaries under lock to get a consistent snapshot. A prefix
 	// without a safe validator cannot be resumed, so restart it before building
 	// the request; the returned full response will overwrite from byte zero.
@@ -1496,12 +1522,18 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		return nil
 	}
 	rangeStart := conn.Chunk.Begin + conn.Chunk.Downloaded
+	if conn.ID == 0 && !resumeProbe && f.resolveFallback.Load() {
+		// Start where Resolve is now, not where it was at Start, so the takeover
+		// does not download the prefix again only to discard it.
+		rangeStart = max(rangeStart, f.prefetchSize.Load())
+	}
 	var rangeEnd *int64
 	if !openEndedRange {
 		end := *conn.Chunk.End
 		rangeEnd = &end
 	}
-	rangeMode := f.meta.Res.Range
+	confirmingRange := conn.ID == 0 && f.rangePending.Load()
+	rangeMode := f.meta.Res.Range || confirmingRange
 	ifRange := ""
 	if resumeProbe {
 		end := f.knownSize() - 1
@@ -1528,6 +1560,12 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		}
 	}
 	rangeRequested := httpReq.Header.Get(base.HttpHeaderRange) != ""
+	// The request is pointless once the Resolve response has delivered the file.
+	stopWatching := func() {}
+	if confirmingRange {
+		stopWatching = f.cancelWhenResolveCompletes(reqCancel)
+		defer stopWatching()
+	}
 
 	// Record connection start time for adaptive timeout tracking
 	connStartTime := time.Now()
@@ -1567,6 +1605,10 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 	expectedResponseLength := int64(-1)
 	var responseBytesToDiscard int64
 	if rangeRequested && resp.StatusCode == base.HttpCodeOK {
+		if confirmingRange {
+			resp.Body.Close()
+			return errRangeRequestIgnored
+		}
 		if conn.ID == 0 && f.resolveFallback.CompareAndSwap(true, false) {
 			// This response is itself a complete representation, so the older
 			// Resolve stream is no longer needed. Stop and copy its prefix before
@@ -1598,6 +1640,19 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 				resp.Body.Close()
 				return asTerminal(err)
 			}
+		}
+		if confirmingRange {
+			// The takeover stops the Resolve response, which must not be taken
+			// for its completion.
+			stopWatching()
+			if err := reqCtx.Err(); err != nil {
+				resp.Body.Close()
+				return err
+			}
+			f.connMu.Lock()
+			f.meta.Res.Range = true
+			f.rangePending.Store(false)
+			f.connMu.Unlock()
 		}
 		responseBytesToDiscard, err = f.commitResolveTakeover(conn, rangeStart)
 		if err != nil {
@@ -1788,7 +1843,9 @@ func (f *Fetcher) commitResolveTakeover(conn *connection, requestedStart int64) 
 	if f.ifRange != "" {
 		f.rangeValidatorPinned = true
 	}
-	conn.Chunk.Downloaded = overlap
+	// requestedStart may be past Chunk.Begin when a retry started at the
+	// prefetch position, so count the chunk progress from Begin.
+	conn.Chunk.Downloaded = prefetched - conn.Chunk.Begin
 	conn.Downloaded = prefetched
 	f.connMu.Unlock()
 	return overlap, nil
@@ -1824,7 +1881,11 @@ func (f *Fetcher) completeFromResolveFallback(conn *connection) bool {
 	if !knownSize {
 		f.setResourceSizeLocked(prefetched, true)
 	}
-	f.meta.Res.Range = false
+	// Written only on a change: a pending Range is already false, and the
+	// downloader may be reading the resource to save the task.
+	if f.meta.Res.Range {
+		f.meta.Res.Range = false
+	}
 	f.rangeReprobeEligible = false
 	f.rangeValidatorPinned = false
 	conn.Chunk = newChunk(0, prefetched-1)
@@ -2666,7 +2727,7 @@ func (f *Fetcher) Stats() *fetcher.Stats {
 			completed = true
 		}
 		statsConnections = append(statsConnections, &fhttp.StatsConnection{
-			Downloaded: connection.Downloaded,
+			Downloaded: f.downloadedLocked(connection),
 			Total:      connectionTotal,
 			Completed:  completed,
 			Failed:     connection.failed,
@@ -2713,7 +2774,7 @@ func (f *Fetcher) Progress() fetcher.Progress {
 
 	f.connMu.Lock()
 	for _, conn := range f.connections {
-		total += conn.Downloaded
+		total += f.downloadedLocked(conn)
 	}
 	f.connMu.Unlock()
 

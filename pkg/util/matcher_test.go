@@ -19,6 +19,8 @@ func TestMatch(t *testing.T) {
 		{"https://*.google.com/foo*bar", []string{"https://www.google.com/foo/baz/bar", "https://docs.google.com/foobar"}, true},
 		{"https://www.google.com/*abc*", []string{"https://www.google.com/abc", "https://www.google.com/123abc", "https://www.google.com/abc456", "https://www.google.com/123abc456"}, true},
 		{"https://example.org/foo/bar.html", []string{"https://example.org/foo/bar.html"}, true},
+		{"https://example.org/files/*.zip", []string{"https://example.org/files/manual.zip"}, true},
+		{"https://example.org/files/*.zip", []string{"https://example.org/files/manualXzip"}, false},
 		{"http://127.0.0.1/*", []string{"http://127.0.0.1/", "http://127.0.0.1/foo/bar.html"}, true},
 		{"*://mail.google.com/*", []string{"http://mail.google.com/foo/baz/bar", "https://mail.google.com/foobar"}, true},
 		{"https://www.google.com/", []string{"http://www.google.com/"}, false},

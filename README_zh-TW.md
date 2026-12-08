@@ -55,19 +55,35 @@
 | `pause_task` | 暫停任務。 |
 | `continue_task` | 繼續已暫停或失敗的任務。 |
 | `delete_task` | 刪除任務，並可選擇同時刪除已下載檔案。 |
+| `list_extensions`, `get_extension` | 查看已安裝擴充功能的版本、啟用狀態與設定項目。 |
+| `install_extension` | 從 Git 儲存庫網址（可附加 `#子目錄`）或 Gopeed 主機上的開發目錄絕對路徑安裝。 |
+| `set_extension_enabled`, `update_extension_settings` | 啟用或停用擴充功能，或修改指定的設定項目。 |
+| `check_extension_update`, `update_extension` | 依據擴充功能資訊清單中的儲存庫檢查並安裝更新。 |
+| `uninstall_extension` | 解除安裝擴充功能並刪除其儲存資料，保留開發目錄中的原始碼。 |
+
+開發時，依範本需要建置擴充功能，再呼叫 `install_extension`，傳入 Gopeed 主機可存取的專案絕對路徑，例如 `{"path":"/work/gopeed-extension-album"}`。從 Git 儲存庫安裝可傳入 `{"url":"https://github.com/owner/repository#extensions/album"}`。
+
+安裝後，以傳回的識別碼呼叫 `get_extension`。對於解析連結的擴充功能，可再以範例網址呼叫 `resolve_task`，核對解析出的檔案。
 
 ## ⬇️ 下載
 
 - [官方網站下載](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
-### 🛠️ 使用 CLI 安裝
+### 🛠️ 命令列工具
 
-使用`go install`安裝：
+從 GitHub Releases 下載對應平台的 `gopeed-cli-v<版本>-<平台>-<架構>.zip`，解壓後執行 `gopeed`（Windows 為 `gopeed.exe`）。Intel Mac 使用 `macos-amd64`，Apple Silicon 使用 `macos-arm64`。
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+下載時預設顯示進度。`resolve` 可預覽檔案，`--extension` 指向含有 `manifest.json` 的目錄。加上 `--format json` 可取得解析結果或已下載檔案的路徑與大小。
+
+用 `--proxy http://127.0.0.1:7890` 指定解析及下載使用的代理。擴充功能需要 WebView 時可用 `--webview-provider rpc` 連線至外部服務。執行 `gopeed --help` 查看完整選項。
 
 ## 📱 微信公眾號
 

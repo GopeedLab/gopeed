@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../api/api.dart' as api;
+import '../../api/model/downloader_config.dart';
 import '../../api/model/request.dart';
 import '../../core/libgopeed_boot.dart';
 import '../../core/capabilities/app_capabilities.dart';
@@ -39,7 +40,6 @@ class AppPlatformState {
   const AppPlatformState({
     this.started = false,
     this.launchAtStartup = false,
-    this.runAsMenubarApp = false,
     this.updateStatus = AppUpdateStatus.idle,
     this.latestVersion,
     this.updateError,
@@ -47,7 +47,6 @@ class AppPlatformState {
 
   final bool started;
   final bool launchAtStartup;
-  final bool runAsMenubarApp;
   final AppUpdateStatus updateStatus;
   final VersionInfo? latestVersion;
   final String? updateError;
@@ -61,9 +60,10 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   bool _started = false;
   String? _trayLocaleConfig;
+  WindowStateConfig? _windowStateAwaitingRestore;
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
-  bool _runAsMenubarApp = false;
+  bool _hideTaskbarEntry = false;
   AppUpdateStatus _updateStatus = AppUpdateStatus.idle;
   VersionInfo? _latestVersion;
   String? _updateError;
@@ -122,6 +122,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       _emit();
       return;
     }
+    await _updateTaskbarEntry(runtime.downloaderConfig.extra);
     if (_trayLocaleConfig != runtime.downloaderConfig.extra.locale) {
       await _initTray();
     }
@@ -136,21 +137,53 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   Future<void> _start() async {
     _started = true;
     final extra = ref.read(appRuntimeControllerProvider).value!.downloaderConfig.extra;
-    await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
-    await AppWindowBootstrap.restoreMainWindowState(
-      extra.windowState,
-      hidden: ref.read(appStartupOptionsProvider).hidden,
-    );
+    // The window comes first: it must not stay hidden if a later step fails.
     windowManager.addListener(this);
+    await _initMainWindow(extra);
     await windowManager.setPreventClose(true);
-    if (Util.isMacos()) {
-      _runAsMenubarApp = extra.runAsMenubarApp;
-      await windowManager.setSkipTaskbar(_runAsMenubarApp);
-    }
+    await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
     await _initTray();
     await _initHostRpc();
     unawaited(_initDesktopIntegrations());
     await _initLaunchAtStartup();
+  }
+
+  Future<void> _initMainWindow(ExtraConfig extra) async {
+    final options = ref.read(appStartupOptionsProvider);
+    if (!AppWindowBootstrap.appliesStartupWindowMode) {
+      await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: options.hidden);
+      return;
+    }
+    await AppWindowBootstrap.mainWindowReady;
+    final mode = extra.resolveStartupWindowMode();
+    _hideTaskbarEntry = mode == StartupWindowMode.tray;
+    await windowManager.setSkipTaskbar(_hideTaskbarEntry);
+    switch (options.windowAction(mode)) {
+      case StartupWindowAction.show:
+        await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: true);
+        await _showMainWindow();
+        if (extra.windowState.isMaximized) await windowManager.maximize();
+      case StartupWindowAction.minimize:
+        // A minimized window ignores size changes and maximizing would restore
+        // it, so its saved state waits for the first restore.
+        _windowStateAwaitingRestore = extra.windowState;
+        await windowManager.show(inactive: true);
+        await windowManager.minimize();
+      case StartupWindowAction.hide:
+        await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: true);
+    }
+  }
+
+  /// Applies a changed setting to the running app.
+  Future<void> _updateTaskbarEntry(ExtraConfig extra) async {
+    if (!AppWindowBootstrap.appliesStartupWindowMode) return;
+    final hide = extra.resolveStartupWindowMode() == StartupWindowMode.tray;
+    if (_hideTaskbarEntry == hide) return;
+    _hideTaskbarEntry = hide;
+    await windowManager.setSkipTaskbar(hide);
+    // macOS hides the window while it changes the activation policy.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await _showMainWindow();
   }
 
   Future<void> _initTray() async {
@@ -205,14 +238,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   Future<void> _initHostRpc() async {
     final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
     await HostRpcService.instance.start(
-      onCreate: (createTask, silent) async {
+      onCreate: (createTask, silent, panel) async {
         final pendingUpdate = ref.read(pendingUpdateTaskProvider);
         if (pendingUpdate != null && createTask.req != null) {
           ref
               .read(pendingUpdateRequestProvider.notifier)
               .set(PendingUpdateRequest(task: pendingUpdate, createTask: createTask));
           await _showMainWindow();
-          return;
+          return false;
         }
         final request = createTask.req;
         if (request != null) {
@@ -220,9 +253,10 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         }
         if (silent) {
           await ref.read(gopeedServiceProvider).createTask(createTask);
-          return;
+          return false;
         }
-        await AppRouter.openCreateTask(createTask: createTask);
+        await AppRouter.openCreateTask(createTask: createTask, panel: panel);
+        return true;
       },
       onForward: ({required path, required method, data, query}) {
         return api.forward(path, method: method, data: data, queryParameters: query);
@@ -280,20 +314,6 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     _emit();
   }
 
-  Future<void> setRunAsMenubarApp(bool enabled) async {
-    if (!Util.isMacos()) {
-      return;
-    }
-    await ref.read(appRuntimeControllerProvider.notifier).updateExtraConfig((extra) {
-      extra.runAsMenubarApp = enabled;
-    });
-    _runAsMenubarApp = enabled;
-    await windowManager.setSkipTaskbar(enabled);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    await _showMainWindow();
-    _emit();
-  }
-
   Future<void> _initCheckUpdate() async {
     final runtime = ref.read(appRuntimeControllerProvider).value;
     if (runtime?.downloaderConfig.extra.notifyWhenNewVersion == false) return;
@@ -330,7 +350,6 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   AppPlatformState _snapshot() => AppPlatformState(
     started: _started,
     launchAtStartup: _launchAtStartup,
-    runAsMenubarApp: _runAsMenubarApp,
     updateStatus: _updateStatus,
     latestVersion: _latestVersion,
     updateError: _updateError,
@@ -350,6 +369,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   Future<void> _showMainWindow() async {
     await windowManager.show();
+    // Focusing also restores a minimized window.
     await windowManager.focus();
   }
 
@@ -405,8 +425,17 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   @override
   void onWindowFocus() {
-    if (Util.isMacos() && _runAsMenubarApp) {
+    // Showing the window brings its taskbar or Dock entry back.
+    if (_hideTaskbarEntry) {
       unawaited(windowManager.setSkipTaskbar(true));
+    }
+  }
+
+  @override
+  void onWindowMinimize() {
+    // Without a taskbar entry, a minimized window would be left on the desktop.
+    if (_hideTaskbarEntry && Util.isWindows()) {
+      unawaited(windowManager.hide());
     }
   }
 
@@ -420,6 +449,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     // Windows requires a foreground menu owner to dismiss on outside clicks.
     // ignore: deprecated_member_use
     trayManager.popUpContextMenu(bringAppToFront: true);
+  }
+
+  @override
+  void onWindowRestore() {
+    final windowState = _windowStateAwaitingRestore;
+    if (windowState == null) return;
+    _windowStateAwaitingRestore = null;
+    unawaited(AppWindowBootstrap.restoreMainWindowState(windowState, hidden: false));
   }
 
   @override

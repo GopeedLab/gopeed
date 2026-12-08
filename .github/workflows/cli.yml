@@ -1,0 +1,32 @@
+name: CLI archives
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/build.yml"
+      - ".github/workflows/cli.yml"
+      - ".github/workflows/scripts/package_cli.sh"
+      - "cmd/gopeed/**"
+      - "internal/webview/rpcprovider/**"
+      - "go.mod"
+      - "go.sum"
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    name: Cross-build CLI archives
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and verify six CLI archives
+        run: bash .github/workflows/scripts/package_cli.sh 0.0.0-pr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/cli/*.zip
+          if-no-files-found: error

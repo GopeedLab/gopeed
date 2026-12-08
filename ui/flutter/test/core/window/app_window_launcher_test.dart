@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gopeed/api/model/create_task.dart';
@@ -14,6 +15,7 @@ void main() {
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   setUp(() {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     messenger.setMockMethodCallHandler(windowChannels, (call) async => null);
   });
 
@@ -21,6 +23,7 @@ void main() {
     await AppWindowCapabilityHost.instance.stop();
     messenger.setMockMethodCallHandler(multiWindowChannel, null);
     messenger.setMockMethodCallHandler(windowChannels, null);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   test('create-task window stays hidden until child bootstrap is ready', () async {
@@ -60,5 +63,17 @@ void main() {
     });
 
     expect(await AppWindowLauncher.open(AppWindowPayload.createTask()), isFalse);
+  });
+
+  test('Linux does not create a native download progress window', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(multiWindowChannel, (call) async {
+      calls.add(call);
+      return 'progress-window-id';
+    });
+
+    expect(await AppWindowLauncher.open(AppWindowPayload.downloadProgress('download')), isFalse);
+    expect(calls, isEmpty);
   });
 }

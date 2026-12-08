@@ -55,6 +55,15 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 | `pause_task` | Pause a task. |
 | `continue_task` | Continue a paused or failed task. |
 | `delete_task` | Delete a task, optionally deleting its downloaded files. |
+| `list_extensions`, `get_extension` | Inspect installed extensions, their versions, enabled state, and declared settings. |
+| `install_extension` | Install from a Git repository URL (optionally with `#subdirectory`) or an absolute development folder on the Gopeed host. |
+| `set_extension_enabled`, `update_extension_settings` | Enable or disable an extension, or change individual manifest settings. |
+| `check_extension_update`, `update_extension` | Check the manifest repository for an update and install it. |
+| `uninstall_extension` | Remove the extension and its stored data. Development source folders are kept. |
+
+For a local development install, build the extension if needed, then call `install_extension` with the absolute project directory as seen by Gopeed. For example, pass `{"path":"/work/gopeed-extension-album"}`. Pass `{"url":"https://github.com/owner/repository#extensions/album"}` for an extension in a Git repository.
+
+After installation, use the returned identity with `get_extension`. For a resolver extension, call `resolve_task` on a sample URL and check the expected files.
 
 ## ⬇️ Download
 
@@ -63,11 +72,22 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 
 ### 🛠️ Command-line tool
 
-Install the CLI with `go install`:
+Download `gopeed-cli-v<version>-<platform>-<arch>.zip` for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+Use `--webview-provider rpc` to connect an extension to an external WebView service.
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+By default, downloads refresh the progress bar in place on stdout. The final line shows the saving directory on success or the reason on failure. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
+
+All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`. Use the absolute `path` to read a saved file and `size` for its byte count. For files inside the output directory, `relativePath` gives the actual saved name and subdirectories with `/` separators on every platform. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. In JSON mode, logs go to stderr. Add `--verbose` to see the progress bar on stderr during the download.
+
+Pass `--proxy http://127.0.0.1:7890` to route resolution, extension fetches and downloads through the same proxy. Run `gopeed --help` for settings, labels and WebView RPC options.
 
 ## 🔌 Browser Extension
 

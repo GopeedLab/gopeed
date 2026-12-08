@@ -5,8 +5,21 @@ on:
     inputs:
       platform:
         description: "Build platform"
+        type: choice
         required: true
         default: "all"
+        options:
+          - all
+          - windows
+          - macos
+          - linux
+          - snap
+          - android
+          - ios
+          - cli
+          - web
+          - qnap
+          - docker
       test:
         description: "Test mode"
         required: true
@@ -374,6 +387,9 @@ jobs:
           url: https://github.com/GopeedLab/gopeed
           vendor: GopeedLab
           maintainer: GopeedLab <support@gopeed.com>
+          dependencies:
+            - webkit2gtk4.1
+            - gtk3
           build_arch: $RPM_ARCH
           EOF
 
@@ -410,7 +426,18 @@ jobs:
                         GA4_MEASUREMENT_ID: ${{ env.GA4_MEASUREMENT_ID }}
                         GA4_API_SECRET: ${{ env.GA4_API_SECRET }}
           EOF
-          dart pub global activate -sgit https://github.com/GopeedLab/flutter_distributor.git --git-path packages/flutter_distributor
+          distributor_dir="$RUNNER_TEMP/flutter-distributor"
+          git init -q "$distributor_dir"
+          git -C "$distributor_dir" fetch --depth=1 https://github.com/GopeedLab/flutter_distributor.git a2658ad1c22370f29f07023943838c0a8757b5e6
+          git -C "$distributor_dir" checkout --detach FETCH_HEAD
+          distributor_package="$distributor_dir/packages/flutter_distributor"
+          # Resolve the packager from the same commit as the CLI.
+          cat > "$distributor_package/pubspec_overrides.yaml" <<'EOF'
+          dependency_overrides:
+            flutter_app_packager:
+              path: ../flutter_app_packager
+          EOF
+          dart pub global activate --source path "$distributor_package"
           flutter_distributor release --name linux
           cd dist/*
 
@@ -599,7 +626,10 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@latest
           go get golang.org/x/mobile/bind
           gomobile init
-          gomobile bind -tags nosqlite -ldflags="-w -s -checklinkname=0 -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" -o ui/flutter/android/app/libs/libgopeed.aar -target=android -androidapi 21 -javapkg=com.gopeed github.com/GopeedLab/gopeed/bind/mobile
+          # max-page-size is explicit: the NDK gomobile picks on the runner links
+          # arm64/x86_64 at 4 KB before r28, and devices that boot with 16 KB pages
+          # then refuse to install the APK.
+          gomobile bind -tags nosqlite -ldflags="-w -s -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384 -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" -o ui/flutter/android/app/libs/libgopeed.aar -target=android -androidapi 21 -javapkg=com.gopeed github.com/GopeedLab/gopeed/bind/mobile
           cd ui/flutter
           echo $APK_KEYSTORE | base64 -di > android/app/upload-keystore.jks
           flutter build apk --dart-define="UPDATE_CHANNEL=androidApk" --dart-define="GA4_MEASUREMENT_ID=${{ env.GA4_MEASUREMENT_ID }}" --dart-define="GA4_API_SECRET=${{ env.GA4_API_SECRET }}"
@@ -647,6 +677,29 @@ jobs:
         with:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
           asset_path: ui/flutter/dist/*
+          overwrite: true
+  build-cli:
+    if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'cli' }}
+    needs: [get-release]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and verify six CLI archives
+        env:
+          VERSION: ${{ needs.get-release.outputs.version }}
+        run: bash .github/workflows/scripts/package_cli.sh "$VERSION"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/cli/*.zip
+          if-no-files-found: error
+      - uses: shogo82148/actions-upload-release-asset@v1
+        with:
+          upload_url: ${{ needs.get-release.outputs.upload_url }}
+          asset_path: dist/cli/*.zip
           overwrite: true
   build-web:
     if: ${{ github.event.inputs.platform == 'all' || github.event.inputs.platform == 'web' || github.event.inputs.platform == 'qnap' }}

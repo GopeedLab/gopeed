@@ -206,6 +206,9 @@ class Ed2kConfig {
   Map<String, dynamic> toJson() => _$Ed2kConfigToJson(this);
 }
 
+/// How the desktop main window appears when the app is opened.
+enum StartupWindowMode { normal, minimized, tray }
+
 @JsonSerializable(explicitToJson: true)
 class ExtraConfig {
   String themeMode;
@@ -223,6 +226,9 @@ class ExtraConfig {
   Map<String, String> bookmarks;
   List<String> createHistory;
   bool runAsMenubarApp;
+  /// Null until the user picks one, see [resolveStartupWindowMode].
+  @JsonKey(unknownEnumValue: StartupWindowMode.normal, includeIfNull: false)
+  StartupWindowMode? startupWindowMode;
   bool analyticsEnabled;
 
   /// Persisted UUID fallback; IDs returned by platform APIs are not stored here.
@@ -244,9 +250,15 @@ class ExtraConfig {
     this.bookmarks = const {},
     this.createHistory = const [],
     this.runAsMenubarApp = false,
+    this.startupWindowMode,
     this.analyticsEnabled = true,
     this.deviceId = '',
   }) : windowState = windowState ?? WindowStateConfig();
+
+  /// The stored mode, or the one matching the former macOS "Run as menubar
+  /// app" switch.
+  StartupWindowMode resolveStartupWindowMode() =>
+      startupWindowMode ?? (runAsMenubarApp ? StartupWindowMode.tray : StartupWindowMode.normal);
 
   factory ExtraConfig.fromJson(Map<String, dynamic>? json) =>
       json == null ? ExtraConfig() : _$ExtraConfigFromJson(json);
@@ -340,6 +352,16 @@ const kDefaultCategoryExtensions = <String, List<String>>{
   'categoryDocument': ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'md', 'csv', 'epub', 'rtf'],
 };
 
+/// Default folder names of the built-in categories, keyed by the i18n nameKey.
+/// The backend seeds every built-in category as a folder of that name under
+/// the default download directory, keep both sides in sync.
+const kDefaultCategoryDirNames = <String, String>{
+  'categoryMusic': 'Music',
+  'categoryVideo': 'Video',
+  'categoryDocument': 'Document',
+  'categoryProgram': 'Program',
+};
+
 /// Rebases built-in category paths that still live under [oldDir] onto
 /// [newDir] after the default download directory changed. Categories the
 /// user moved elsewhere, and user created categories, are left alone.
@@ -365,6 +387,36 @@ void rebaseBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir
     } else if (path.isWithin(from, current)) {
       category.path = path.join(to, path.relative(current, from: from));
     }
+  }
+}
+
+/// Moves the built-in categories that still sit at their original default
+/// folder under [oldDir] to the same folder under [newDir]. Only the Android
+/// Settings switch between App storage and `Download/Gopeed` uses this rule:
+/// it follows the folders the backend seeded, and leaves a category the user
+/// pointed somewhere else (nested ones included) and user created categories
+/// untouched.
+void rebaseSeededBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir, required String newDir}) {
+  if (oldDir.trim().isEmpty || newDir.trim().isEmpty) {
+    return;
+  }
+  final from = _forwardSlash(oldDir);
+  final to = _forwardSlash(newDir);
+  if (path.equals(from, to)) {
+    return;
+  }
+  for (final category in config.categories) {
+    if (!category.isBuiltIn || category.isDeleted) {
+      continue;
+    }
+    final dirName = kDefaultCategoryDirNames[category.nameKey];
+    if (dirName == null) {
+      continue;
+    }
+    if (!path.equals(_forwardSlash(category.path), path.join(from, dirName))) {
+      continue;
+    }
+    category.path = path.join(to, dirName);
   }
 }
 
