@@ -371,7 +371,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),
-                  if (Util.isDesktop())
+                  if (AppWindowChrome.supportsChildWindows)
                     SettingsItem(
                       title: context.l10n.downloadProgressWindow,
                       subtitle: context.l10n.downloadProgressWindowDescription,
