@@ -1881,7 +1881,11 @@ func (f *Fetcher) completeFromResolveFallback(conn *connection) bool {
 	if !knownSize {
 		f.setResourceSizeLocked(prefetched, true)
 	}
-	f.meta.Res.Range = false
+	// Written only on a change: a pending Range is already false, and the
+	// downloader may be reading the resource to save the task.
+	if f.meta.Res.Range {
+		f.meta.Res.Range = false
+	}
 	f.rangeReprobeEligible = false
 	f.rangeValidatorPinned = false
 	conn.Chunk = newChunk(0, prefetched-1)
