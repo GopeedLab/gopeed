@@ -59,23 +59,30 @@ class TaskCardIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (task.isGroup) ...[
-          Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 18, color: palette.textSecondary),
+          Icon(
+            expanded ? Icons.expand_more : Icons.chevron_right,
+            size: density.cardIconGlyphSize,
+            color: palette.textSecondary,
+          ),
           const SizedBox(width: AppDesignTokens.space4),
         ],
         SizedBox(
-          width: 32,
-          height: 32,
+          width: density.cardIconSize,
+          height: density.cardIconSize,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
             clipBehavior: Clip.hardEdge,
             child: ColoredBox(
               color: palette.taskCardIconBg,
-              child: Center(child: Icon(task.icon, size: 20, color: palette.textSecondary)),
+              child: Center(
+                child: Icon(task.icon, size: density.cardIconGlyphSize, color: palette.textSecondary),
+              ),
             ),
           ),
         ),
@@ -127,8 +134,6 @@ class _TaskCardProgressMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final metaColor = palette.taskMeta;
     final statusText = switch (task.status) {
       TaskStatus.downloading => task.localizedRemaining(context.l10n) ?? context.l10n.downloading,
       TaskStatus.paused => task.localizedRemaining(context.l10n) ?? context.l10n.pause,
@@ -136,45 +141,15 @@ class _TaskCardProgressMeta extends StatelessWidget {
       TaskStatus.failed => null,
     };
 
-    return SizedBox(
-      height: 10,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Text(
-              task.total != null
-                  ? '${task.downloaded} / ${task.total}'
-                  : task.downloadedBytes == 0
-                  ? context.l10n.unknownSize
-                  : task.downloaded,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (task.speed != null) _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
-          if (task.speed != null && (task.uploading || statusText != null)) ...[
-            const SizedBox(width: 8),
-            TickDivider(color: palette.progressTrack),
-            const SizedBox(width: 8),
-          ],
-          if (task.uploading) _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
-          if (task.uploading && statusText != null) ...[
-            const SizedBox(width: 8),
-            TickDivider(color: palette.progressTrack),
-            const SizedBox(width: 8),
-          ],
-          if (statusText != null)
-            Text(
-              statusText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
-            ),
-        ],
-      ),
+    return _TaskMetaLine(
+      size: task.total != null
+          ? '${task.downloaded} / ${task.total}'
+          : task.downloadedBytes == 0
+          ? context.l10n.unknownSize
+          : task.downloaded,
+      speed: task.speed,
+      uploadSpeed: task.uploading ? task.uploadSpeed : null,
+      status: statusText,
     );
   }
 }
@@ -186,39 +161,160 @@ class TaskCardCompletedMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final metaColor = palette.taskMeta;
-
-    return SizedBox(
-      height: 10,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Text(
-              task.total ?? task.downloaded,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (task.speed != null) ...[
-            _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
-            const SizedBox(width: 8),
-            TickDivider(color: palette.progressTrack),
-            const SizedBox(width: 8),
-          ],
-          if (task.uploading) ...[
-            _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
-            const SizedBox(width: 8),
-            TickDivider(color: palette.progressTrack),
-            const SizedBox(width: 8),
-          ],
-          Text(context.l10n.completed, style: TextStyle(color: palette.taskMetaSubtle, fontSize: 10, height: 1)),
-        ],
-      ),
+    return _TaskMetaLine(
+      size: task.total ?? task.downloaded,
+      speed: task.speed,
+      uploadSpeed: task.uploading ? task.uploadSpeed : null,
+      status: context.l10n.completed,
     );
+  }
+}
+
+/// One meta line under a task name: the transferred size on the left, then the
+/// speeds and the status.
+///
+/// A large system text size can make the trailing values wider than the space
+/// the card has, so they move to their own line, inside a [Wrap], instead of
+/// overflowing the card. The values are measured first, which keeps the single
+/// line that the desktop list was drawn with whenever it still fits.
+class _TaskMetaLine extends StatelessWidget {
+  const _TaskMetaLine({required this.size, this.speed, this.uploadSpeed, this.status});
+
+  final String size;
+  final String? speed;
+  final String? uploadSpeed;
+  final String? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
+    final metaColor = palette.taskMeta;
+    final style = TextStyle(color: metaColor, fontSize: density.metaFontSize, height: density.metaLineHeight);
+    final values = <_MetaValue>[
+      if (speed != null) _MetaValue(Icons.south, speed!),
+      if (uploadSpeed != null) _MetaValue(Icons.north, uploadSpeed!),
+      if (status != null) _MetaValue(null, status!),
+    ];
+    final sizeText = Text(size, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    if (values.isEmpty) {
+      return sizeText;
+    }
+
+    final measure = _MetaMeasure(context, style, density.metaIconSize);
+    var trailing = 0.0;
+    for (final value in values) {
+      trailing += measure.value(value);
+    }
+    trailing += (values.length - 1) * _MetaSeparator.width;
+    final separatorColor = palette.progressTrack;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fits = measure.text(size) + _MetaSeparator.gapBefore + trailing <= constraints.maxWidth;
+        if (fits) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(child: sizeText),
+              const SizedBox(width: _MetaSeparator.gapBefore),
+              for (final (index, value) in values.indexed) ...[
+                if (index > 0) _MetaSeparator(color: separatorColor),
+                _metaValueWidget(value, style),
+              ],
+            ],
+          );
+        }
+        // Not enough room on one line: the size keeps its own line and the
+        // values wrap among themselves, so nothing is ever clipped.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            sizeText,
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (final (index, value) in values.indexed) ...[
+                  if (index > 0) _MetaSeparator(color: separatorColor, padded: false),
+                  _metaValueWidget(value, style),
+                ],
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+Widget _metaValueWidget(_MetaValue value, TextStyle style) {
+  final icon = value.icon;
+  if (icon == null) {
+    return Text(value.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+  }
+  return _TaskTransferSpeed(icon: icon, value: value.text, color: style.color!);
+}
+
+class _MetaValue {
+  const _MetaValue(this.icon, this.text);
+
+  /// Null for a plain text value, e.g. the status.
+  final IconData? icon;
+  final String text;
+}
+
+/// Width of the values on a meta line, measured the way the [Text] widgets
+/// will lay them out: with the system text scale applied.
+class _MetaMeasure {
+  _MetaMeasure(BuildContext context, this.style, this.iconSize)
+    : _textScaler = MediaQuery.textScalerOf(context),
+      _textDirection = Directionality.of(context);
+
+  final TextStyle style;
+  final double iconSize;
+  final TextScaler _textScaler;
+  final TextDirection _textDirection;
+
+  double text(String value) {
+    final painter = TextPainter(
+      text: TextSpan(text: value, style: style),
+      maxLines: 1,
+      textDirection: _textDirection,
+      textScaler: _textScaler,
+    )..layout();
+    return painter.width;
+  }
+
+  double value(_MetaValue value) {
+    if (value.icon == null) return text(value.text);
+    return iconSize + 2 + text(value.text);
+  }
+}
+
+class _MetaSeparator extends StatelessWidget {
+  const _MetaSeparator({required this.color, this.padded = true});
+
+  final Color color;
+
+  /// Whether to reserve the gaps as part of the widget, which a [Row] needs;
+  /// a [Wrap] spaces its children itself.
+  final bool padded;
+
+  /// 8 px, the dot, and 8 px again.
+  static const double width = 20;
+
+  /// Space between the size and the first value.
+  static const double gapBefore = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final dot = TickDivider(color: color);
+    if (!padded) return dot;
+    return SizedBox(width: width, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [dot]));
   }
 }
 
@@ -231,13 +327,17 @@ class _TaskTransferSpeed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final density = AppDensity.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Icon(icon, size: 10, color: color),
+        Icon(icon, size: density.metaIconSize, color: color),
         const SizedBox(width: 2),
-        Text(value, style: TextStyle(color: color, fontSize: 10, height: 1)),
+        Text(
+          value,
+          style: TextStyle(color: color, fontSize: density.metaFontSize, height: density.metaLineHeight),
+        ),
       ],
     );
   }
@@ -265,29 +365,43 @@ class TaskCardActionButton extends StatelessWidget {
     required this.color,
     required this.onPressed,
     required this.hoverBackground,
-    this.buttonSize = 21,
-    this.iconSize = 14,
+    this.buttonSize,
+    this.iconSize,
+    this.tapTarget,
   });
 
   final IconData icon;
   final Color color;
   final VoidCallback onPressed;
   final Color hoverBackground;
-  final double buttonSize;
-  final double iconSize;
+
+  /// Visual box of the icon; defaults to the current [AppDensity].
+  final double? buttonSize;
+
+  /// Defaults to the current [AppDensity].
+  final double? iconSize;
+
+  /// Touch area around the visual box, which is larger on a touch screen.
+  final double? tapTarget;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: HoverActionButton(
-        hoverBackground: hoverBackground,
-        onPressed: onPressed,
-        child: SizedBox(
-          width: buttonSize,
-          height: buttonSize,
-          child: Center(
-            child: Icon(icon, size: iconSize, color: color),
+    final density = AppDensity.of(context);
+    final visualSize = buttonSize ?? density.actionButtonSize;
+    final hitSize = tapTarget ?? density.actionTapTarget;
+    return HoverActionButton(
+      hoverBackground: hoverBackground,
+      onPressed: onPressed,
+      child: SizedBox(
+        width: hitSize,
+        height: hitSize,
+        child: Center(
+          child: SizedBox(
+            width: visualSize,
+            height: visualSize,
+            child: Center(
+              child: Icon(icon, size: iconSize ?? density.actionIconSize, color: color),
+            ),
           ),
         ),
       ),

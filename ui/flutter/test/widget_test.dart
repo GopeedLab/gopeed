@@ -563,7 +563,8 @@ void main() {
     expect(find.text('Failed 0'), findsOneWidget);
     expect(find.text('Create Task'), findsOneWidget);
     final headerCreate = find.byKey(const ValueKey('tasks-mobile-create-button'));
-    expect(tester.getSize(headerCreate).height, 34);
+    // Mobile header actions carry the density's touch target.
+    expect(tester.getSize(headerCreate).height, AppDensity.mobile.headerButtonSize);
     final batchButton = find.byKey(const ValueKey('tasks-mobile-batch-button'));
     expect(tester.getRect(headerCreate).height, tester.getRect(batchButton).height);
     expect(tester.getRect(headerCreate).top, tester.getRect(batchButton).top);
@@ -5219,7 +5220,9 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(96));
+    // A taller row is the point of the mobile density: the actions carry a
+    // 48 dp touch target instead of a 20 px button.
+    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(120));
   });
 
   testWidgets('piece map stays within narrow layouts and exposes a tapped range', (WidgetTester tester) async {

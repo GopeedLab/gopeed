@@ -872,7 +872,7 @@ class _MobileTasksHeader extends StatelessWidget {
                 child: TaskCreateButton(
                   key: const ValueKey('tasks-mobile-create-button'),
                   onPressed: onAddTask,
-                  minHeight: 34,
+                  minHeight: AppDensity.of(context).headerButtonSize,
                   compact: true,
                 ),
               ),
@@ -985,8 +985,8 @@ class _MobileHeaderIconButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onPressed,
       child: Container(
-        width: 34,
-        height: 34,
+        width: AppDensity.of(context).headerButtonSize,
+        height: AppDensity.of(context).headerButtonSize,
         decoration: BoxDecoration(
           color: active ? palette.itemActiveBg : palette.cardBg,
           borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
@@ -995,7 +995,13 @@ class _MobileHeaderIconButton extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Center(child: Icon(icon, size: 18, color: active ? palette.textPrimary : palette.textSecondary)),
+            Center(
+              child: Icon(
+                icon,
+                size: AppDensity.of(context).headerIconSize,
+                color: active ? palette.textPrimary : palette.textSecondary,
+              ),
+            ),
             if (badge != null)
               Positioned(
                 right: -5,
@@ -1030,18 +1036,19 @@ class _MobileIconAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onPressed : null,
       child: Container(
-        width: 32,
-        height: 32,
+        width: density.headerButtonSize,
+        height: density.headerButtonSize,
         decoration: BoxDecoration(
           color: enabled ? palette.cardBg : Colors.transparent,
           borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
           border: Border.all(color: enabled ? palette.border : Colors.transparent),
         ),
-        child: Icon(icon, size: 18, color: enabled ? palette.textSecondary : palette.textMuted),
+        child: Icon(icon, size: density.headerIconSize, color: enabled ? palette.textSecondary : palette.textMuted),
       ),
     );
   }
