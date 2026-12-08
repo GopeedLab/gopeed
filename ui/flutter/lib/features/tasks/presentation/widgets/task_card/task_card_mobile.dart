@@ -50,6 +50,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
     final isDark = shad.Theme.of(context).brightness == Brightness.dark;
     final borderColor = isDark ? palette.border : palette.border.withValues(alpha: 0.6);
     final baseColor = isDark ? palette.cardBg : palette.cardBg.withValues(alpha: 0.92);
@@ -94,7 +95,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                  padding: density.cardPadding,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -122,13 +123,13 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                           Expanded(
                             child: Text(
                               task.name,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: palette.textPrimary,
-                                fontSize: 14,
+                                fontSize: density.bodyFontSize,
                                 fontWeight: FontWeight.w500,
-                                height: 1.1,
+                                height: 1.2,
                               ),
                             ),
                           ),
@@ -192,8 +193,6 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
             color: palette.taskCardAction,
             onPressed: action.$2 ?? () {},
             hoverBackground: isDark ? palette.border : Colors.transparent,
-            buttonSize: 20,
-            iconSize: 13,
           ),
         )
         .toList(growable: false);

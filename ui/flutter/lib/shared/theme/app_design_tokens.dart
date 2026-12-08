@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../../core/utils/breakpoints.dart';
+
 class AppDesignTokens {
   const AppDesignTokens._();
 
@@ -48,4 +50,127 @@ class AppDesignTokens {
         .clamp(taskDetailsDrawerMinWidth, taskDetailsDrawerMaxWidth)
         .toDouble();
   }
+}
+
+/// Sizes that are not part of a single component theme.
+///
+/// The 2.0 UI was drawn with one set of values for desktop, and narrow windows
+/// reuse it, so controls meant for a mouse end up on a touch screen: a 20 px
+/// action button is 42% of the 48 dp Android asks for, and a 10 px meta line is
+/// far below the 12 sp floor. Mobile therefore gets its own type scale and
+/// touch targets, while desktop keeps the values it was designed with.
+///
+/// Resolve the set from the layout width, the same way the task cards pick
+/// their variant, so a narrow desktop window keeps its compact layout.
+class AppDensity {
+  const AppDensity({
+    required this.bodyFontSize,
+    required this.metaFontSize,
+    required this.metaLineHeight,
+    required this.metaIconSize,
+    required this.labelFontSize,
+    required this.labelSecondaryFontSize,
+    required this.titleFontSize,
+    required this.actionIconSize,
+    required this.actionButtonSize,
+    required this.actionTapTarget,
+    required this.cardPadding,
+    required this.cardIconSize,
+    required this.cardIconGlyphSize,
+    required this.rowHeight,
+    required this.headerButtonSize,
+    required this.headerIconSize,
+    required this.navTabFontSize,
+    required this.navTabMinHeight,
+    required this.navTabPadding,
+  });
+
+  /// Name of a task and other primary body text.
+  final double bodyFontSize;
+
+  /// Secondary line under a task name: transferred bytes, speed, status.
+  final double metaFontSize;
+
+  /// Line height of that meta line, as a multiple of [metaFontSize].
+  final double metaLineHeight;
+  final double metaIconSize;
+
+  /// Settings titles and form labels.
+  final double labelFontSize;
+
+  /// Settings subtitles and help text.
+  final double labelSecondaryFontSize;
+
+  /// Page and section headings.
+  final double titleFontSize;
+
+  final double actionIconSize;
+
+  /// Visual box of an icon action, e.g. pause or delete on a task card.
+  final double actionButtonSize;
+
+  /// Touch area of that action, which may be larger than the visual box.
+  final double actionTapTarget;
+
+  final EdgeInsets cardPadding;
+  final double cardIconSize;
+  final double cardIconGlyphSize;
+
+  /// Height of a row in a file or settings list.
+  final double rowHeight;
+
+  final double headerButtonSize;
+  final double headerIconSize;
+
+  final double navTabFontSize;
+  final double navTabMinHeight;
+  final EdgeInsets navTabPadding;
+
+  static const AppDensity desktop = AppDensity(
+    bodyFontSize: 14,
+    metaFontSize: 10,
+    metaLineHeight: 1,
+    metaIconSize: 10,
+    labelFontSize: 13,
+    labelSecondaryFontSize: 12,
+    titleFontSize: 15,
+    actionIconSize: 13,
+    actionButtonSize: 21,
+    actionTapTarget: 21,
+    cardPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    cardIconSize: 32,
+    cardIconGlyphSize: 20,
+    rowHeight: 36,
+    headerButtonSize: 34,
+    headerIconSize: 18,
+    navTabFontSize: 12,
+    navTabMinHeight: 32,
+    navTabPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+  );
+
+  /// Android asks for 48 dp touch targets and 14-16 sp body text; iOS for 44 pt.
+  static const AppDensity mobile = AppDensity(
+    bodyFontSize: 15,
+    metaFontSize: 12,
+    metaLineHeight: 1.25,
+    metaIconSize: 12,
+    labelFontSize: 15,
+    labelSecondaryFontSize: 13.5,
+    titleFontSize: 17,
+    actionIconSize: 18,
+    actionButtonSize: 32,
+    actionTapTarget: 48,
+    cardPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    cardIconSize: 36,
+    cardIconGlyphSize: 22,
+    rowHeight: 44,
+    headerButtonSize: 44,
+    headerIconSize: 20,
+    navTabFontSize: 14,
+    navTabMinHeight: 44,
+    navTabPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+  );
+
+  static AppDensity of(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < Breakpoints.mobile ? mobile : desktop;
 }

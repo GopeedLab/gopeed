@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../core/utils/breakpoints.dart';
+import '../theme/app_design_tokens.dart';
 import '../theme/app_palette.dart';
 import 'secondary_navigation_pane.dart';
 import 'app_swipe_tabs.dart';
@@ -149,6 +150,7 @@ class _MobileNavigationTab<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
     final label = item.count == null ? item.label : '${item.label} ${item.count}';
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -156,7 +158,9 @@ class _MobileNavigationTab<T> extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        constraints: BoxConstraints(minHeight: density.navTabMinHeight),
+        padding: density.navTabPadding,
+        alignment: Alignment.center,
         decoration: BoxDecoration(color: active ? palette.cardBg : null, borderRadius: BorderRadius.circular(4)),
         child: Text(
           label,
@@ -164,7 +168,7 @@ class _MobileNavigationTab<T> extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             color: active ? palette.textPrimary : palette.textSecondary,
-            fontSize: 12,
+            fontSize: density.navTabFontSize,
             fontWeight: active ? FontWeight.w700 : FontWeight.w500,
           ),
         ),

@@ -109,8 +109,8 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
             initialExpandedDepth: 2,
             keyPrefix: 'resolve-tree',
             iconWidgetBuilder: _sourceIcon,
-            rowHeight: _resolveTreeRowHeight,
-            contentTextStyle: _resolveFileNameStyle,
+            rowHeight: AppDensity.of(context).rowHeight,
+            contentTextStyle: TextStyle(fontSize: AppDensity.of(context).bodyFontSize, height: 1.25),
             headerLeading: ExcludeFocus(
               child: Checkbox(
                 state: allSelected
@@ -398,7 +398,5 @@ extension on _FileTypeFilter {
 const _videoExts = <String>{'mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v'};
 const _audioExts = <String>{'mp3', 'flac', 'wav', 'aac', 'm4a', 'ogg', 'ape'};
 const _imageExts = <String>{'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'};
-const _resolveTreeRowHeight = 36.0;
-const _resolveFileNameStyle = TextStyle(fontSize: 14, height: 1.25);
 const _fileTypeFilterButtonWidth = 40.0;
 const _fileTypeFilterDividerWidth = 1.0;
