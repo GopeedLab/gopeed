@@ -352,6 +352,16 @@ const kDefaultCategoryExtensions = <String, List<String>>{
   'categoryDocument': ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'md', 'csv', 'epub', 'rtf'],
 };
 
+/// Default folder names of the built-in categories, keyed by the i18n nameKey.
+/// The backend seeds every built-in category as a folder of that name under
+/// the default download directory, keep both sides in sync.
+const kDefaultCategoryDirNames = <String, String>{
+  'categoryMusic': 'Music',
+  'categoryVideo': 'Video',
+  'categoryDocument': 'Document',
+  'categoryProgram': 'Program',
+};
+
 /// Rebases built-in category paths that still live under [oldDir] onto
 /// [newDir] after the default download directory changed. Categories the
 /// user moved elsewhere, and user created categories, are left alone.
@@ -377,6 +387,36 @@ void rebaseBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir
     } else if (path.isWithin(from, current)) {
       category.path = path.join(to, path.relative(current, from: from));
     }
+  }
+}
+
+/// Moves the built-in categories that still sit at their original default
+/// folder under [oldDir] to the same folder under [newDir]. Only the Android
+/// Settings switch between App storage and `Download/Gopeed` uses this rule:
+/// it follows the folders the backend seeded, and leaves a category the user
+/// pointed somewhere else (nested ones included) and user created categories
+/// untouched.
+void rebaseSeededBuiltinCategoryPaths(DownloaderConfig config, {required String oldDir, required String newDir}) {
+  if (oldDir.trim().isEmpty || newDir.trim().isEmpty) {
+    return;
+  }
+  final from = _forwardSlash(oldDir);
+  final to = _forwardSlash(newDir);
+  if (path.equals(from, to)) {
+    return;
+  }
+  for (final category in config.categories) {
+    if (!category.isBuiltIn || category.isDeleted) {
+      continue;
+    }
+    final dirName = kDefaultCategoryDirNames[category.nameKey];
+    if (dirName == null) {
+      continue;
+    }
+    if (!path.equals(_forwardSlash(category.path), path.join(from, dirName))) {
+      continue;
+    }
+    category.path = path.join(to, dirName);
   }
 }
 

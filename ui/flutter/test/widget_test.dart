@@ -1927,6 +1927,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('switching the android download directory moves the default categories only', (
+    WidgetTester tester,
+  ) async {
+    await _setTestSize(tester, const Size(390, 760));
+    DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.android;
+    DownloadDirectoryPicker.debugAndroidLocationsLoader = () async => <String, String>{
+      'application': AndroidRebaseSettingsController.appDir,
+      'downloads': AndroidRebaseSettingsController.downloadsDir,
+    };
+    DownloadDirectoryPicker.debugDownloadsPreparer = (path) async => path;
+    addTearDown(() {
+      DownloadDirectoryPicker.debugPlatformOverride = null;
+      DownloadDirectoryPicker.debugAndroidLocationsLoader = null;
+      DownloadDirectoryPicker.debugDownloadsPreparer = null;
+    });
+    final settingsController = AndroidRebaseSettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('download-directory-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('android-downloads-directory-option')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    final saved = settingsController.state.requireValue.config;
+    expect(saved.downloadDir, AndroidRebaseSettingsController.downloadsDir);
+    expect(
+      {for (final category in saved.categories) category.name: category.path},
+      {
+        'Music': '${AndroidRebaseSettingsController.downloadsDir}/Music',
+        'Video': '${AndroidRebaseSettingsController.appDir}/Movies',
+        'Mine': '${AndroidRebaseSettingsController.appDir}/Mine',
+      },
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('android download directory picker only switches to verified raw paths', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(390, 760));
     DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.android;
@@ -6473,6 +6523,22 @@ class RebaseSettingsController extends FakeSettingsController {
       DownloadCategory(name: 'Document', path: '/dl/old/Document', isBuiltIn: true, nameKey: 'categoryDocument'),
       DownloadCategory(name: 'Program', path: '/dl/old/Program', isBuiltIn: true, nameKey: 'categoryProgram'),
       DownloadCategory(name: 'Mine', path: '/dl/old/Mine'),
+    ];
+    return SettingsState(config: config);
+  }
+}
+
+class AndroidRebaseSettingsController extends FakeSettingsController {
+  static const appDir = '/storage/emulated/0/Android/data/com.gopeed.gopeed/files';
+  static const downloadsDir = '/storage/emulated/0/Download/Gopeed';
+
+  @override
+  Future<SettingsState> build() async {
+    final config = DownloaderConfig()..downloadDir = appDir;
+    config.categories = [
+      DownloadCategory(name: 'Music', path: '$appDir/Music', isBuiltIn: true, nameKey: 'categoryMusic'),
+      DownloadCategory(name: 'Video', path: '$appDir/Movies', isBuiltIn: true, nameKey: 'categoryVideo'),
+      DownloadCategory(name: 'Mine', path: '$appDir/Mine'),
     ];
     return SettingsState(config: config);
   }
