@@ -479,15 +479,20 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	downloader.cfg.MaxRunning = 1
 
 	payload := bytes.Repeat([]byte("shared-blob-"), 8192)
+	// Hold the first task inside its own open until the second task exists, so
+	// its completion cannot revoke the source before the second lease is taken.
+	allowFirstOpen := make(chan struct{})
 	allowLaterOpens := make(chan struct{})
 	var opens atomic.Int32
 	blobURL, err := downloader.blob.CreateOpener(func(ctx context.Context, req internalblob.OpenRequest) (io.ReadCloser, error) {
-		if opens.Add(1) > 1 {
-			select {
-			case <-allowLaterOpens:
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
+		slot := allowLaterOpens
+		if opens.Add(1) == 1 {
+			slot = allowFirstOpen
+		}
+		select {
+		case <-slot:
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
 		start := req.Offset
 		end := int64(len(payload))
@@ -509,6 +514,7 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	close(allowFirstOpen)
 
 	waitForTaskStatus(t, downloader, idA, base.DownloadStatusDone, 5*time.Second)
 	if err := downloader.Delete(&TaskFilter{IDs: []string{idA}}, false); err != nil {
