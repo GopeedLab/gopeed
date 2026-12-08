@@ -428,7 +428,7 @@ jobs:
           EOF
           distributor_dir="$RUNNER_TEMP/flutter-distributor"
           git init -q "$distributor_dir"
-          git -C "$distributor_dir" fetch --depth=1 https://github.com/GopeedLab/flutter_distributor.git 459bfd09af141395fce1b32b6408b3812b9ed714
+          git -C "$distributor_dir" fetch --depth=1 https://github.com/GopeedLab/flutter_distributor.git a2658ad1c22370f29f07023943838c0a8757b5e6
           git -C "$distributor_dir" checkout --detach FETCH_HEAD
           distributor_package="$distributor_dir/packages/flutter_distributor"
           # Resolve the packager from the same commit as the CLI.
