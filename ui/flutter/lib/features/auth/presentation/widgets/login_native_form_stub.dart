@@ -10,6 +10,3 @@ Widget buildLoginNativeForm({
 }) {
   return const SizedBox.shrink();
 }
-
-/// The browser password manager only exists on Web.
-void storeLoginCredentials({required String username, required String password}) {}

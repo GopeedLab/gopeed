@@ -1,7 +1,4 @@
 import 'dart:js_interop';
-// callMethod / callAsConstructor live here, they are not part of the safe API.
-import 'dart:js_interop_unsafe';
-import 'dart:ui' show Color;
 
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
@@ -183,6 +180,9 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
       'font-size': '13px',
       'font-weight': '600',
     });
+    // Keep Flutter's context-menu handlers away from the editable fields.
+    // The browser can still perform the event's default action.
+    input.addEventListener('contextmenu', ((web.Event event) => event.stopPropagation()).toJS);
     form.appendChild(input);
     return input;
   }
@@ -230,6 +230,8 @@ class _NativeLoginFormWebState extends State<_NativeLoginFormWeb> {
         'padding': '0 12px',
         'font-size': '14px',
         'font-family': _fontFamily,
+        '-webkit-user-select': 'text',
+        'user-select': 'text',
         'outline': 'none',
         'border-radius': '${config.radius}px',
         'border': '1px solid ${_cssColor(config.borderColor)}',
@@ -399,6 +401,12 @@ void _ensureStyleSheet() {
   final style = web.document.createElement('style') as web.HTMLStyleElement;
   style.id = _styleElementId;
   style.textContent = '''
+/* Flutter makes HTML input selections transparent across its view. */
+.gopeed-login-form input::selection {
+  background-color: Highlight;
+  color: HighlightText;
+  -webkit-text-fill-color: HighlightText;
+}
 .gopeed-login-form input:focus {
   border-color: var(--gopeed-focus) !important;
 }
@@ -411,30 +419,4 @@ void _ensureStyleSheet() {
 }
 ''';
   web.document.head?.appendChild(style);
-}
-
-@JS('PasswordCredential')
-external JSAny? get _passwordCredentialConstructor;
-
-/// Offers the credentials to the browser password manager after a successful
-/// sign-in.
-///
-/// The submit is intercepted, so the browser never sees a form submission and
-/// would not offer to save the password on its own. `navigator.credentials
-/// .store` is the supported way to raise that prompt without leaving the page;
-/// browsers that do not implement it simply skip the prompt.
-void storeLoginCredentials({required String username, required String password}) {
-  final constructor = _passwordCredentialConstructor;
-  if (constructor == null) return;
-  final data = <String, String>{'id': username, 'password': password, 'name': username}.jsify();
-  if (data == null) return;
-  JSAny? credential;
-  try {
-    credential = (constructor as JSFunction).callAsConstructor<JSAny?>(data);
-  } catch (_) {
-    // Thrown on browsers without the Credential Management API.
-    return;
-  }
-  if (credential == null) return;
-  (web.window.navigator.credentials as JSObject).callMethod('store'.toJS, credential);
 }

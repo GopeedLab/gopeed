@@ -7,10 +7,8 @@ import 'login_native_form_stub.dart'
 
 /// The credential form of the Web login page, hosted as a real `<form>`.
 ///
-/// Flutter Web paints into a canvas, so the Flutter text fields never appear in
-/// the DOM and browser password managers cannot see, fill or save them. On Web
-/// this widget hosts a native form inside the same card and reports the values
-/// through [onSubmit]; every other platform keeps the Flutter fields.
+/// Hosting the fields in a regular HTML form lets browser password managers
+/// recognize and fill them. Generated form values are passed to [onSubmit].
 class NativeLoginForm extends StatelessWidget {
   const NativeLoginForm({
     super.key,
@@ -33,11 +31,4 @@ class NativeLoginForm extends StatelessWidget {
     if (!kIsWeb) return const SizedBox.shrink();
     return platform.buildLoginNativeForm(config: config, onSubmit: onSubmit, onChanged: onChanged);
   }
-}
-
-/// Offers the credentials to the browser password manager once the sign-in
-/// succeeded, so the next visit can autofill them. No-op off Web.
-void storeWebLoginCredentials({required String username, required String password}) {
-  if (!kIsWeb) return;
-  platform.storeLoginCredentials(username: username, password: password);
 }
