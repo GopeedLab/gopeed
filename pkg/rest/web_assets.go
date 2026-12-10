@@ -6,18 +6,37 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
 const webAssetsPrefix = "/_gopeed/web/"
 
-func newWebAssetsHandler(webFS fs.FS) (http.Handler, error) {
+func newWebAssetsHandler(webFS fs.FS) http.Handler {
 	if webFS == nil {
-		return http.NotFoundHandler(), nil
+		return http.NotFoundHandler()
 	}
 
+	// Embedded web files are fixed for the lifetime of the server.
+	handler := sync.OnceValue(func() http.Handler {
+		assets, err := prepareWebAssets(webFS)
+		if err != nil {
+			slog.Error("prepare web assets", "error", err)
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				http.Error(w, "Web assets unavailable", http.StatusInternalServerError)
+			})
+		}
+		return assets
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		handler().ServeHTTP(w, r)
+	})
+}
+
+func prepareWebAssets(webFS fs.FS) (http.Handler, error) {
 	index, err := fs.ReadFile(webFS, "index.html")
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err

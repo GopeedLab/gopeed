@@ -178,15 +178,6 @@ func buildServer(startCfg *model.StartConfig, continueOnStartup bool) (*http.Ser
 		return nil, nil, err
 	}
 
-	var webAssets http.Handler
-	if startCfg.WebEnable {
-		handler, err := newWebAssetsHandler(startCfg.WebFS)
-		if err != nil {
-			return nil, nil, fmt.Errorf("prepare web assets: %w", err)
-		}
-		webAssets = handler
-	}
-
 	if err := initializeCore(startCfg); err != nil {
 		return nil, nil, err
 	}
@@ -274,7 +265,7 @@ func buildServer(startCfg *model.StartConfig, continueOnStartup bool) (*http.Ser
 	if startCfg.WebEnable {
 		r.PathPrefix("/fs/tasks").Handler(http.FileServer(new(taskFileSystem)))
 		r.PathPrefix("/fs/extensions").Handler(http.FileServer(new(extensionFileSystem)))
-		r.PathPrefix("/").Handler(webAssets)
+		r.PathPrefix("/").Handler(newWebAssetsHandler(startCfg.WebFS))
 	}
 	if enableApiToken || enableWebAuth {
 		writeUnauthorized := func(w http.ResponseWriter, r *http.Request) {
