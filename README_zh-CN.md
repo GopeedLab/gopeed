@@ -34,7 +34,7 @@
   </tbody>
 </table>
 
-[Become a sponsor](SPONSORSHIP.md#中文)
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 介绍
 
