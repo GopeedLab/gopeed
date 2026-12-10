@@ -34,7 +34,7 @@
   </tbody>
 </table>
 
-[Trở thành nhà tài trợ](SPONSORSHIP.md)
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 Giới thiệu
 

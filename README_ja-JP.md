@@ -34,7 +34,7 @@
   </tbody>
 </table>
 
-[スポンサーになる](SPONSORSHIP.md)
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 はじめに
 
