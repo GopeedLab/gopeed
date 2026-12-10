@@ -20,6 +20,18 @@
 
 ![Application screenshot](_docs/img/ui-concept-en.webp)
 
+## Sponsors
+
+Paid sponsorship. Descriptions are provided by the sponsors.
+
+- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+
+  Swiftproxy offers 90M+ clean residential IPs across 220+ locations, with rotating and static proxies for cross-region downloads and accessing geo-restricted content. Supports flexible geo-targeting, sticky sessions, and HTTP(S)/SOCKS5 protocols. Enjoy non-expiring traffic, free testing, and 10% off with code PROXY90.
+
+  [Explore Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
+
+[Sponsor Gopeed](SPONSORSHIP.md)
+
 ## ✨ Features
 
 - ⚡ **High-speed downloads** — combine concurrent tasks, multi-connection HTTP transfers, and peer-to-peer BitTorrent downloads to make the most of your bandwidth.

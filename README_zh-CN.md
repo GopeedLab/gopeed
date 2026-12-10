@@ -20,6 +20,18 @@
 
 ![应用截图](_docs/img/ui-concept-zh-CN.webp)
 
+## 企业赞助
+
+以下为付费赞助展示，介绍由赞助商提供。
+
+- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+
+  Swiftproxy 在全球 220 多个地区提供 9,000 多万个干净的住宅 IP，支持轮换和静态代理，可用于跨地区下载和访问受地理限制的内容。支持灵活的地理位置定位、粘性会话以及 HTTP(S)/SOCKS5 协议。流量不过期，提供免费试用，使用优惠码 PROXY90 可享九折优惠。
+
+  [了解 Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
+
+[成为 Gopeed 的赞助商](SPONSORSHIP.md#中文)
+
 ## ✨ 主要特性
 
 - ⚡ **高速下载** — 多任务并发、HTTP 多连接分段传输和 BitTorrent P2P 下载，充分利用可用带宽。

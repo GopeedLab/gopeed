@@ -20,6 +20,18 @@
 
 ![アプリのスクリーンショット](_docs/img/ui-concept-en.webp)
 
+## 企業スポンサー
+
+以下は有料のスポンサー枠です。紹介文はスポンサーから提供されています。
+
+- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+
+  Swiftproxy は世界 220 以上の地域で 9,000 万以上のクリーンな住宅用 IP を提供しています。ローテーション型と固定型のプロキシは、地域をまたいだダウンロードや地域制限のあるコンテンツへのアクセスに利用できます。柔軟な地域指定、スティッキーセッション、HTTP(S)/SOCKS5 に対応しています。通信量に有効期限はなく、無料で試せます。クーポンコード PROXY90 で 10% 割引になります。
+
+  [Swiftproxy の詳細 →](https://www.swiftproxy.net/?ref=gopeed)
+
+[Gopeed のスポンサーになる](SPONSORSHIP.md)
+
 ## ✨ 主な機能
 
 - ⚡ **高速ダウンロード** — 複数タスク、HTTP のマルチ接続分割転送、BitTorrent の P2P ダウンロードで帯域を最大限に活用します。

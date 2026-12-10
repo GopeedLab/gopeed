@@ -20,6 +20,18 @@
 
 ![Ảnh chụp màn hình ứng dụng](_docs/img/ui-concept-en.webp)
 
+## Nhà tài trợ
+
+Đây là các vị trí tài trợ trả phí. Phần giới thiệu do các nhà tài trợ cung cấp.
+
+- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+
+  Swiftproxy cung cấp hơn 90 triệu IP dân cư sạch tại hơn 220 địa điểm, với proxy xoay vòng và proxy tĩnh để tải xuống giữa các khu vực và truy cập nội dung bị giới hạn theo địa lý. Dịch vụ hỗ trợ chọn vị trí linh hoạt, phiên cố định và giao thức HTTP(S)/SOCKS5. Dung lượng không hết hạn, có dùng thử miễn phí và giảm 10% với mã PROXY90.
+
+  [Khám phá Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
+
+[Tài trợ cho Gopeed](SPONSORSHIP.md)
+
 ## ✨ Tính năng chính
 
 - ⚡ **Tải xuống tốc độ cao** — kết hợp nhiều tác vụ, truyền HTTP phân đoạn qua nhiều kết nối và tải BitTorrent P2P để tận dụng tối đa băng thông.
