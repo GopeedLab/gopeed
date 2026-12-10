@@ -10,7 +10,7 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[Trang&nbsp;web&nbsp;chính&nbsp;thức](https://gopeed.com)&nbsp;· [Cửa&nbsp;hàng&nbsp;tiện&nbsp;ích](https://gopeed.com/store)&nbsp;· [Tải&nbsp;xuống](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
+[Trang&nbsp;web&nbsp;chính&nbsp;thức](https://gopeed.com)&nbsp;· [Cửa&nbsp;hàng&nbsp;tiện&nbsp;ích](https://gopeed.com/store)&nbsp;· [Tải&nbsp;xuống](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· **Tiếng&nbsp;Việt**
 
 ## Nhà tài trợ
 
