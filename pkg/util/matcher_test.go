@@ -27,6 +27,16 @@ func TestMatch(t *testing.T) {
 		{"www.google.com/", []string{"http://www.google.com/", "https://www.google.com/"}, false},
 		{"www.google.com/*c", []string{"https://www.google.com/a", "https://www.google.com/b"}, false},
 		{"https://*.example.org/*", []string{"https://www.google.com", "https://docs.google.com"}, false},
+		{"*://example.org/*", []string{"https://EXAMPLE.org/file.zip", "https://Example.Org/"}, true},
+		{"*://*.Example.org/*", []string{"https://cdn.example.org/file.zip", "https://CDN.EXAMPLE.ORG/file.zip"}, true},
+		{"*://example.org/*", []string{"https://example.org:8443/file.zip"}, true},
+		{"http://localhost:8080/*", []string{"http://localhost:8080/file.zip", "http://LOCALHOST:8080/"}, true},
+		{"http://localhost:8080/*", []string{"http://localhost/file.zip", "http://localhost:8081/file.zip"}, false},
+		{"http://localhost:*/*", []string{"http://localhost/file.zip", "http://localhost:8081/file.zip"}, true},
+		{"https://example.org:443/*", []string{"https://example.org/file.zip", "https://example.org:443/file.zip"}, true},
+		{"http://[::1]/*", []string{"http://[::1]/file.zip", "http://[::1]:8080/file.zip"}, true},
+		{"http://[::1]:8080/*", []string{"http://[::1]:8080/file.zip"}, true},
+		{"http://[::1]:8080/*", []string{"http://[::1]/file.zip", "http://[::2]:8080/file.zip"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.pattern, func(t *testing.T) {
