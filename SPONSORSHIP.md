@@ -2,34 +2,32 @@
 
 [中文](#中文)
 
-Gopeed is a free, open-source download manager for desktop, mobile, and web. Corporate sponsorship helps fund development, maintenance, and documentation.
+Become a Gopeed sponsor! With over **3 million downloads** and nearly **30K stars on GitHub**, Gopeed has built a broad user base and earned recognition from the open-source community. Showcase your brand in the project README or on the official website while supporting Gopeed's ongoing development and long-term maintenance.
 
 ## Sponsorship tiers
 
-| Tier | Placement |
-| --- | --- |
-| README | Linked logo in the Sponsors section of every current README language version. |
-| Featured | Linked logo and short description ahead of logo-only listings in the Sponsors section of every current README language version. |
-
-The README is available in English, Simplified Chinese, Traditional Chinese, Japanese, and Vietnamese.
+| Tier | Placement | Display |
+| --- | --- | --- |
+| **README top placement** | Top of the GitHub README | Linked logo and a short description |
+| **README small logo** | Sponsors section near the bottom of the GitHub README | Small linked logo |
+| **Website placement** | Gopeed website and the top of the GitHub README | Linked logo on the website, plus README top placement |
 
 ## Get in touch
 
-[Email us about sponsoring Gopeed](mailto:support@gopeed.com?subject=Gopeed%20sponsorship) with your company name, website, preferred tier, and proposed dates. We’ll follow up by email with availability and a quote.
+For sponsorship inquiries, please email [liwei2633@gmail.com](mailto:liwei2633@gmail.com?subject=Gopeed%20sponsorship).
 
 ## 中文
 
-Gopeed 是面向桌面、移动端和 Web 的免费开源下载器。企业赞助用于支持项目开发、维护和文档建设。
+欢迎成为 Gopeed 的赞助者！Gopeed 全网累计下载已超过 **300 万次**，在 GitHub 收获近 **30K Stars**，积累了广泛的用户基础，也获得了开源社区的认可。通过赞助，让更多用户在项目 README 或官网看到你的品牌，同时支持 Gopeed 的持续开发与长期维护。
 
 ### 赞助档位
 
-| 档位 | 展示位置 |
-| --- | --- |
-| README 赞助 | 在现有各语言版本 README 的赞助区展示带链接的 Logo。 |
-| 优先展示 | 在现有各语言版本 README 的赞助区优先展示带链接的 Logo 和短文案。 |
-
-README 现有英文、简体中文、繁体中文、日文和越南文五个版本。
+| 档位 | 展示位置 | 展示内容 |
+| --- | --- | --- |
+| **README 顶部展示** | GitHub README 顶部 | 带链接的 Logo 和一段简短介绍 |
+| **README 小图标** | GitHub README 靠下的赞助区 | 带链接的小尺寸 Logo |
+| **官网展示** | Gopeed 官网和 GitHub README 顶部 | 官网展示带链接的 Logo，并包含 README 顶部展示权益 |
 
 ### 联系合作
 
-[邮件联系 Gopeed](mailto:support@gopeed.com?subject=Gopeed%20sponsorship)，请附上公司名称、官网、意向档位和预计投放时间。我们会通过邮件确认可用位置并提供报价。
+如有意合作，欢迎邮件联系 [liwei2633@gmail.com](mailto:liwei2633@gmail.com?subject=Gopeed%20sponsorship)。
