@@ -8,15 +8,10 @@ Gopeed is a free, open-source download manager for desktop, mobile, and web. Cor
 
 | Tier | Placement |
 | --- | --- |
-| Directory | Company name and link in the sponsor directory on this page. |
-| README | Linked logo in the Sponsors section of every current README language version, plus a directory listing. |
-| Featured | Linked logo and short description ahead of logo-only listings in the Sponsors section of every current README language version, plus a directory listing. |
+| README | Linked logo in the Sponsors section of every current README language version. |
+| Featured | Linked logo and short description ahead of logo-only listings in the Sponsors section of every current README language version. |
 
 The README is available in English, Simplified Chinese, Traditional Chinese, Japanese, and Vietnamese.
-
-## Current sponsors
-
-- [Swiftproxy](https://www.swiftproxy.net/?ref=gopeed)
 
 ## Get in touch
 
@@ -30,11 +25,10 @@ Gopeed 是面向桌面、移动端和 Web 的免费开源下载器。企业赞�
 
 | 档位 | 展示位置 |
 | --- | --- |
-| 名录赞助 | 在本页赞助商名录展示企业名称和链接。 |
-| README 赞助 | 在现有各语言版本 README 的赞助区展示带链接的 Logo，并列入赞助商名录。 |
-| 优先展示 | 在现有各语言版本 README 的赞助区优先展示带链接的 Logo 和短文案，并列入赞助商名录。 |
+| README 赞助 | 在现有各语言版本 README 的赞助区展示带链接的 Logo。 |
+| 优先展示 | 在现有各语言版本 README 的赞助区优先展示带链接的 Logo 和短文案。 |
 
-README 现有英文、简体中文、繁体中文、日文和越南文五个版本。[查看当前赞助商](#current-sponsors)。
+README 现有英文、简体中文、繁体中文、日文和越南文五个版本。
 
 ### 联系合作
 
