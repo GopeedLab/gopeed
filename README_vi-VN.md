@@ -16,8 +16,6 @@
 
 ## Nhà tài trợ
 
-Đây là các vị trí tài trợ trả phí. Phần giới thiệu do các nhà tài trợ cung cấp.
-
 <table>
   <thead>
     <tr>

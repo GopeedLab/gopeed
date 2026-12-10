@@ -16,8 +16,6 @@
 
 ## Sponsors
 
-Paid sponsorship. Descriptions are provided by the sponsors.
-
 <table>
   <thead>
     <tr>
