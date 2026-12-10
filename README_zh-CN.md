@@ -10,12 +10,7 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-<table width="100%">
-  <tr>
-    <td width="1200"><a href="https://gopeed.com">官方网站</a> · <a href="https://gopeed.com/store">扩展商店</a> · <a href="https://gopeed.com/#downloads">下载地址</a></td>
-    <td width="45%" align="right"><a href="/README.md">English</a> · <a href="/README_zh-CN.md">中文</a> · <a href="/README_ja-JP.md">日本語</a> · <a href="/README_zh-TW.md">正體中文</a> · <a href="/README_vi-VN.md">Tiếng Việt</a></td>
-  </tr>
-</table>
+[官方网站](https://gopeed.com)&nbsp;· [扩展商店](https://gopeed.com/store)&nbsp;· [下载地址](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
 ## 企业赞助
 
