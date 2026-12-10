@@ -18,13 +18,27 @@
 
 以下は有料のスポンサー枠です。紹介文はスポンサーから提供されています。
 
-- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+<table>
+  <thead>
+    <tr>
+      <th scope="col">ロゴ</th>
+      <th scope="col">紹介</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy は世界 220 以上の地域で 9,000 万以上のクリーンな住宅用 IP を提供しています。ローテーション型と固定型のプロキシは、地域をまたいだダウンロードや地域制限のあるコンテンツへのアクセスに利用できます。柔軟な地域指定、スティッキーセッション、HTTP(S)/SOCKS5 に対応しています。通信量に有効期限はなく、無料で試せます。クーポンコード PROXY90 で 10% 割引になります。<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Swiftproxy の詳細 →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
-  Swiftproxy は世界 220 以上の地域で 9,000 万以上のクリーンな住宅用 IP を提供しています。ローテーション型と固定型のプロキシは、地域をまたいだダウンロードや地域制限のあるコンテンツへのアクセスに利用できます。柔軟な地域指定、スティッキーセッション、HTTP(S)/SOCKS5 に対応しています。通信量に有効期限はなく、無料で試せます。クーポンコード PROXY90 で 10% 割引になります。
-
-  [Swiftproxy の詳細 →](https://www.swiftproxy.net/?ref=gopeed)
-
-[Gopeed のスポンサーになる](SPONSORSHIP.md)
+[スポンサーになる](SPONSORSHIP.md)
 
 ## 🚀 はじめに
 

@@ -18,13 +18,27 @@
 
 Paid sponsorship. Descriptions are provided by the sponsors.
 
-- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy offers 90M+ clean residential IPs across 220+ locations, with rotating and static proxies for cross-region downloads and accessing geo-restricted content. Supports flexible geo-targeting, sticky sessions, and HTTP(S)/SOCKS5 protocols. Enjoy non-expiring traffic, free testing, and 10% off with code PROXY90.<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Explore Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
-  Swiftproxy offers 90M+ clean residential IPs across 220+ locations, with rotating and static proxies for cross-region downloads and accessing geo-restricted content. Supports flexible geo-targeting, sticky sessions, and HTTP(S)/SOCKS5 protocols. Enjoy non-expiring traffic, free testing, and 10% off with code PROXY90.
-
-  [Explore Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
-
-[Sponsor Gopeed](SPONSORSHIP.md)
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 Introduction
 

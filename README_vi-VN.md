@@ -18,13 +18,27 @@
 
 Đây là các vị trí tài trợ trả phí. Phần giới thiệu do các nhà tài trợ cung cấp.
 
-- [![Swiftproxy](_docs/img/sponsors/swiftproxy.png)](https://www.swiftproxy.net/?ref=gopeed)
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">Giới thiệu</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy cung cấp hơn 90 triệu IP dân cư sạch tại hơn 220 địa điểm, với proxy xoay vòng và proxy tĩnh để tải xuống giữa các khu vực và truy cập nội dung bị giới hạn theo địa lý. Dịch vụ hỗ trợ chọn vị trí linh hoạt, phiên cố định và giao thức HTTP(S)/SOCKS5. Dung lượng không hết hạn, có dùng thử miễn phí và giảm 10% với mã PROXY90.<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Khám phá Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
 
-  Swiftproxy cung cấp hơn 90 triệu IP dân cư sạch tại hơn 220 địa điểm, với proxy xoay vòng và proxy tĩnh để tải xuống giữa các khu vực và truy cập nội dung bị giới hạn theo địa lý. Dịch vụ hỗ trợ chọn vị trí linh hoạt, phiên cố định và giao thức HTTP(S)/SOCKS5. Dung lượng không hết hạn, có dùng thử miễn phí và giảm 10% với mã PROXY90.
-
-  [Khám phá Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
-
-[Tài trợ cho Gopeed](SPONSORSHIP.md)
+[Trở thành nhà tài trợ](SPONSORSHIP.md)
 
 ## 🚀 Giới thiệu
 
