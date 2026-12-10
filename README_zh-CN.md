@@ -14,12 +14,6 @@
 
 [English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
 
-## 🚀 介绍
-
-**Gopeed（够快下载器）是一款免费开源的现代化高速下载器**，适用于桌面端、移动端和 Web。支持 **HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k**。
-
-![应用截图](_docs/img/ui-concept-zh-CN.webp)
-
 ## 企业赞助
 
 以下为付费赞助展示，介绍由赞助商提供。
@@ -31,6 +25,12 @@
   [了解 Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
 
 [成为 Gopeed 的赞助商](SPONSORSHIP.md#中文)
+
+## 🚀 介绍
+
+**Gopeed（够快下载器）是一款免费开源的现代化高速下载器**，适用于桌面端、移动端和 Web。支持 **HTTP、FTP、HLS、BitTorrent 种子、磁力链接和 ed2k**。
+
+![应用截图](_docs/img/ui-concept-zh-CN.webp)
 
 ## ✨ 主要特性
 

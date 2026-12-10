@@ -14,12 +14,6 @@
 
 [English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
 
-## 🚀 Giới thiệu
-
-**Gopeed là trình quản lý tải xuống hiện đại, tốc độ cao dành cho máy tính, thiết bị di động và web.** Gopeed miễn phí, mã nguồn mở và hỗ trợ **HTTP, FTP, HLS, tệp BitTorrent, liên kết magnet và ed2k**.
-
-![Ảnh chụp màn hình ứng dụng](_docs/img/ui-concept-en.webp)
-
 ## Nhà tài trợ
 
 Đây là các vị trí tài trợ trả phí. Phần giới thiệu do các nhà tài trợ cung cấp.
@@ -31,6 +25,12 @@
   [Khám phá Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
 
 [Tài trợ cho Gopeed](SPONSORSHIP.md)
+
+## 🚀 Giới thiệu
+
+**Gopeed là trình quản lý tải xuống hiện đại, tốc độ cao dành cho máy tính, thiết bị di động và web.** Gopeed miễn phí, mã nguồn mở và hỗ trợ **HTTP, FTP, HLS, tệp BitTorrent, liên kết magnet và ed2k**.
+
+![Ảnh chụp màn hình ứng dụng](_docs/img/ui-concept-en.webp)
 
 ## ✨ Tính năng chính
 

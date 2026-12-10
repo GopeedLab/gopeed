@@ -14,12 +14,6 @@
 
 [English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
 
-## 🚀 はじめに
-
-**Gopeed は、デスクトップ、モバイル、Web で使えるモダンな高速ダウンロードマネージャーです。** 無料のオープンソースソフトウェアで、**HTTP、FTP、HLS、BitTorrent ファイル、マグネットリンク、ed2k** に対応しています。
-
-![アプリのスクリーンショット](_docs/img/ui-concept-en.webp)
-
 ## 企業スポンサー
 
 以下は有料のスポンサー枠です。紹介文はスポンサーから提供されています。
@@ -31,6 +25,12 @@
   [Swiftproxy の詳細 →](https://www.swiftproxy.net/?ref=gopeed)
 
 [Gopeed のスポンサーになる](SPONSORSHIP.md)
+
+## 🚀 はじめに
+
+**Gopeed は、デスクトップ、モバイル、Web で使えるモダンな高速ダウンロードマネージャーです。** 無料のオープンソースソフトウェアで、**HTTP、FTP、HLS、BitTorrent ファイル、マグネットリンク、ed2k** に対応しています。
+
+![アプリのスクリーンショット](_docs/img/ui-concept-en.webp)
 
 ## ✨ 主な機能
 

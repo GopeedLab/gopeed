@@ -14,12 +14,6 @@
 
 [English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
 
-## 🚀 Introduction
-
-**Gopeed is a modern, high-speed download manager for desktop, mobile, and the web.** It’s free and open source, with support for **HTTP, FTP, HLS, BitTorrent files, magnet links, and ed2k**.
-
-![Application screenshot](_docs/img/ui-concept-en.webp)
-
 ## Sponsors
 
 Paid sponsorship. Descriptions are provided by the sponsors.
@@ -31,6 +25,12 @@ Paid sponsorship. Descriptions are provided by the sponsors.
   [Explore Swiftproxy →](https://www.swiftproxy.net/?ref=gopeed)
 
 [Sponsor Gopeed](SPONSORSHIP.md)
+
+## 🚀 Introduction
+
+**Gopeed is a modern, high-speed download manager for desktop, mobile, and the web.** It’s free and open source, with support for **HTTP, FTP, HLS, BitTorrent files, magnet links, and ed2k**.
+
+![Application screenshot](_docs/img/ui-concept-en.webp)
 
 ## ✨ Features
 
