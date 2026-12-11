@@ -30,7 +30,11 @@ func Match(pattern string, u string) bool {
 	if scheme != "*" && scheme != url.Scheme {
 		return false
 	}
+	host, port := splitHostPattern(host)
 	if !matchHost(host, url.Hostname()) {
+		return false
+	}
+	if !matchPort(port, url) {
 		return false
 	}
 	if !matchPath(path, url.Path) {
@@ -58,7 +62,40 @@ func parsePattern(pattern string) (scheme string, host string, path string) {
 	return
 }
 
+// splitHostPattern splits an optional port off a host pattern such as
+// "example.com:8080" or "[::1]:8080". The port is empty when the pattern
+// has none, and IPv6 brackets are removed from the host.
+func splitHostPattern(pattern string) (host string, port string) {
+	host = pattern
+	if i := strings.LastIndex(pattern, ":"); i != -1 && !strings.Contains(pattern[i:], "]") {
+		host, port = pattern[:i], pattern[i+1:]
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	return
+}
+
+var defaultPorts = map[string]string{
+	"http":  "80",
+	"https": "443",
+}
+
+// matchPort reports whether the URL port matches the pattern port. A pattern
+// without a port, or with "*", matches any port.
+func matchPort(pattern string, u *url.URL) bool {
+	if pattern == "" || pattern == "*" {
+		return true
+	}
+	port := u.Port()
+	if port == "" {
+		port = defaultPorts[u.Scheme]
+	}
+	return pattern == port
+}
+
+// matchHost matches a host case-insensitively, as host names are.
 func matchHost(pattern string, host string) bool {
+	pattern = strings.ToLower(pattern)
+	host = strings.ToLower(host)
 	if pattern == "*" {
 		return true
 	}
