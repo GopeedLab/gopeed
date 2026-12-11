@@ -2163,16 +2163,19 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 
 			// Determine if auto-extract is enabled (use global config if not explicitly set)
 			autoExtractEnabled := false
+			// Work on a copy so the global delete setting doesn't alter the stored task options
+			extractOpts := *e
 			if e.AutoExtract != nil {
 				autoExtractEnabled = *e.AutoExtract
 			} else if cfg != nil && cfg.Archive != nil {
 				autoExtractEnabled = cfg.Archive.AutoExtract
+				extractOpts.DeleteAfterExtract = e.DeleteAfterExtract || cfg.Archive.DeleteAfterExtract
 			}
 
 			// Auto-extract archive files using the extraction queue
 			// This ensures only one extraction runs at a time to prevent resource exhaustion
 			if autoExtractEnabled && isArchiveFile(downloadFilePath) {
-				d.enqueueExtraction(task, downloadFilePath, e)
+				d.enqueueExtraction(task, downloadFilePath, &extractOpts)
 			}
 		}
 		return
