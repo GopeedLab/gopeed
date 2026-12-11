@@ -19,13 +19,13 @@ jobs:
     name: Cross-build CLI archives
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v4.4.0
+      - uses: actions/setup-go@v5.6.0
         with:
           go-version-file: go.mod
       - name: Build and verify six CLI archives
         run: bash .github/workflows/scripts/package_cli.sh 0.0.0-pr
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4.6.2
         with:
           name: cli-dist
           path: dist/cli/*.zip
