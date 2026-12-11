@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[Trang web chính thức](https://gopeed.com) · [Cửa hàng tiện ích](https://gopeed.com/store) · [Tải xuống](https://gopeed.com/#downloads)
+[Trang&nbsp;web&nbsp;chính&nbsp;thức](https://gopeed.com)&nbsp;· [Cửa&nbsp;hàng&nbsp;tiện&nbsp;ích](https://gopeed.com/store)&nbsp;· [Tải&nbsp;xuống](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· **Tiếng&nbsp;Việt**
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## Nhà tài trợ
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">Giới thiệu</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy cung cấp hơn 90 triệu IP dân cư sạch tại hơn 220 địa điểm, với proxy xoay vòng và proxy tĩnh để tải xuống giữa các khu vực và truy cập nội dung bị giới hạn theo địa lý. Dịch vụ hỗ trợ chọn vị trí linh hoạt, phiên cố định và giao thức HTTP(S)/SOCKS5. Dung lượng không hết hạn, có dùng thử miễn phí và giảm 10% với mã PROXY90.<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Khám phá Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 Giới thiệu
 
