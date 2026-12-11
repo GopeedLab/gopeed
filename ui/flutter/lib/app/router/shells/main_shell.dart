@@ -9,6 +9,7 @@ import '../../application/app_deep_link_controller.dart';
 import '../../application/app_notification_controller.dart';
 import '../../application/app_runtime_controller.dart';
 import '../../application/app_platform_controller.dart';
+import '../../application/task_failure_bootstrap.dart';
 import '../../../features/settings/presentation/widgets/app_update_dialog.dart';
 import '../../../features/tasks/application/pending_update_task.dart';
 import '../../../features/tasks/application/tasks_controller.dart';
@@ -64,6 +65,10 @@ class _MainShellState extends ConsumerState<MainShell> {
       ref.watch(appDeepLinkControllerProvider);
       ref.watch(appNotificationControllerProvider);
       ref.watch(downloadProgressWindowControllerProvider);
+      // Failure reasons only arrive on a broadcast event stream, so start
+      // collecting them when the runtime is ready, not when a details view is
+      // first opened.
+      ref.watch(taskFailureBootstrapProvider);
     }
     // Keep the nested Navigator mounted even while the runtime is starting.
     return widget.child;

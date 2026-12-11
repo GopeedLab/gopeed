@@ -59,9 +59,11 @@ import 'package:gopeed/features/extensions/presentation/widgets/extension_icon.d
 import 'package:gopeed/features/home/presentation/widgets/primary_rail.dart';
 import 'package:gopeed/features/tasks/application/pending_update_task.dart';
 import 'package:gopeed/features/tasks/application/task_batch_selection_controller.dart';
+import 'package:gopeed/features/tasks/application/task_failure_controller.dart';
 import 'package:gopeed/features/tasks/application/task_runtime_status_provider.dart';
 import 'package:gopeed/features/tasks/application/task_stats_provider.dart';
 import 'package:gopeed/features/tasks/application/tasks_controller.dart';
+import 'package:gopeed/core/common/task_event.dart';
 import 'package:gopeed/features/settings/application/settings_controller.dart';
 import 'package:gopeed/features/settings/presentation/pages/settings_page.dart';
 import 'package:gopeed/features/settings/presentation/widgets/download_categories_setting.dart';
@@ -5913,6 +5915,40 @@ void main() {
     expect(openedCount, 0);
   });
 
+  testWidgets('a task that failed before its details view opens still shows the reason', (tester) async {
+    await _setTestSize(tester, const Size(900, 700));
+    final events = StreamController<TaskEvent>.broadcast();
+    addTearDown(events.close);
+    final container = ProviderContainer(
+      overrides: [
+        appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+        tasksControllerProvider.overrideWith(FailedTasksController.new),
+        settingsControllerProvider.overrideWith(FakeSettingsController.new),
+        taskEventStreamProvider.overrideWithValue(events.stream),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const GopeedApp()));
+    await tester.pumpAndSettle();
+    // No details view has read the reasons yet, so only the app shell keeps the
+    // event subscription alive.
+    expect(find.text('Error'), findsNothing);
+
+    events.add(
+      TaskEvent(type: TaskEventType.error, taskId: 'failed', name: 'failed.zip', error: 'http request fail, code: 404'),
+    );
+    await tester.pumpAndSettle();
+
+    GoRouter.of(AppRouter.rootNavigatorKey.currentContext!).go('/tasks/failed');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Error'), findsOneWidget);
+    expect(find.text('http request fail, code: 404'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   for (final width in [390.0, 1024.0]) {
     testWidgets(
       'completed card actions respect platform at width $width',
@@ -6122,6 +6158,15 @@ class _CreateTaskPageHarness extends StatelessWidget {
       theme: AppTheme.light(),
       materialTheme: AppTheme.materialLight(),
       home: const AppComponentThemes(child: CreateTaskWindowPage()),
+    );
+  }
+}
+
+class FailedTasksController extends TasksController {
+  @override
+  Future<TasksState> build() async {
+    return TasksState(
+      tasks: [_taskRecord(id: 'failed', name: 'failed.zip', status: TaskStatus.failed)],
     );
   }
 }

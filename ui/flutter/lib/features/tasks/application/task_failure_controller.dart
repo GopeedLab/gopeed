@@ -15,6 +15,18 @@ final taskFailureProvider = NotifierProvider<TaskFailureNotifier, Map<String, St
   TaskFailureNotifier.new,
 );
 
+/// The task events that report failure reasons.
+///
+/// Overridden in tests to report a failure without a running backend.
+final taskEventStreamProvider = Provider<Stream<TaskEvent>>((ref) {
+  try {
+    return LibgopeedBoot.instance.taskEvents;
+  } catch (_) {
+    // A platform without task events (web, tests) simply keeps no reasons.
+    return const Stream.empty();
+  }
+});
+
 /// Applies one task event to [failures].
 ///
 /// `task.error` records the reason, and `task.done` drops it: a task that
@@ -36,24 +48,15 @@ Map<String, String> applyTaskFailureEvent(Map<String, String> failures, TaskEven
 }
 
 class TaskFailureNotifier extends Notifier<Map<String, String>> {
-  StreamSubscription<TaskEvent>? _subscription;
-
   @override
   Map<String, String> build() {
-    try {
-      _subscription = LibgopeedBoot.instance.taskEvents.listen((event) {
-        final next = applyTaskFailureEvent(state, event);
-        if (!identical(next, state)) {
-          state = next;
-        }
-      });
-    } catch (_) {
-      // A platform without task events (web, tests) simply keeps no reasons.
-    }
-    ref.onDispose(() {
-      unawaited(_subscription?.cancel());
-      _subscription = null;
+    final subscription = ref.watch(taskEventStreamProvider).listen((event) {
+      final next = applyTaskFailureEvent(state, event);
+      if (!identical(next, state)) {
+        state = next;
+      }
     });
+    ref.onDispose(() => unawaited(subscription.cancel()));
     return const {};
   }
 
