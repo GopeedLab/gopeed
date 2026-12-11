@@ -251,6 +251,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+      - name: Ensure unzip is available for Flutter
+        if: matrix.os == 'windows-2022'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip --yes --no-progress
+          fi
+          unzip -v
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter_channel || 'stable' }}
