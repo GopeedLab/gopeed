@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[官方网站](https://gopeed.com) · [扩展商店](https://gopeed.com/store) · [下载地址](https://gopeed.com/#downloads)
+[官方网站](https://gopeed.com)&nbsp;· [扩展商店](https://gopeed.com/store)&nbsp;· [下载地址](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· **中文**&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## 企业赞助
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">介绍</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy 在全球 220 多个地区提供 9,000 多万个干净的住宅 IP，支持轮换和静态代理，可用于跨地区下载和访问受地理限制的内容。支持灵活的地理位置定位、粘性会话以及 HTTP(S)/SOCKS5 协议。流量不过期，提供免费试用，使用优惠码 PROXY90 可享九折优惠。<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">了解 Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 介绍
 
