@@ -267,6 +267,15 @@ void main() {
     expect(AppWindowChrome.reservesHeaderInsetFor(web: false, platform: TargetPlatform.android), isFalse);
   });
 
+  test('Web never hands a finished download to a native viewer', () {
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: true, platform: TargetPlatform.android), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: true, platform: TargetPlatform.iOS), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.android), isTrue);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.iOS), isTrue);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.windows), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.linux), isFalse);
+  });
+
   testWidgets('desktop frame overlays global caption controls without insetting content', (WidgetTester tester) async {
     const windowChannel = MethodChannel('window_manager');
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -4849,7 +4858,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('mobile task details copy the storage path instead of opening it', (WidgetTester tester) async {
+  testWidgets('mobile task details open or copy the storage path', (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _setTestSize(tester, const Size(390, 700));
@@ -4882,14 +4891,24 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final openAction = find.byKey(const ValueKey('task-details-open-storage'));
     final copyAction = find.byKey(const ValueKey('task-details-copy-storage'));
+    expect(openAction, findsOneWidget);
     expect(copyAction, findsOneWidget);
-    expect(find.byKey(const ValueKey('task-details-open-storage')), findsNothing);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.copy_outlined)), findsOneWidget);
     expect(
       tester.widget<AppTooltip>(find.descendant(of: copyAction, matching: find.byType(AppTooltip))).message,
       'Copy',
     );
+
+    await tester.ensureVisible(openAction);
+    await tester.pumpAndSettle();
+    tester
+        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+        .onPressed!();
+    await tester.pumpAndSettle();
+    expect(openedStorage, isTrue);
+    expect(clipboardText, isNull);
 
     await tester.ensureVisible(copyAction);
     await tester.pumpAndSettle();
@@ -4898,13 +4917,104 @@ void main() {
         .onPressed!();
     await tester.pumpAndSettle();
 
-    expect(openedStorage, isFalse);
     expect(clipboardText, task.storagePath);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.check)), findsOneWidget);
     expect(
       tester.widget<AppTooltip>(find.descendant(of: copyAction, matching: find.byType(AppTooltip))).message,
       'Copied',
     );
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  for (final kind in ['folder', 'group']) {
+    testWidgets('a $kind task opens the in-app browser from its details storage row', (WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await _setTestSize(tester, const Size(390, 700));
+      final task = _taskRecord(
+        id: 'mobile-$kind',
+        name: 'Downloads',
+        status: TaskStatus.completed,
+        isFolder: kind == 'folder',
+        isGroup: kind == 'group',
+      );
+      var openedStorage = false;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => TaskDetailsView(
+              task: task,
+              mobile: true,
+              onOpenStorage: () => openedStorage = true,
+              onUpdateUrl: (_) async {},
+            ),
+          ),
+          GoRoute(
+            path: '/tasks/:id/files',
+            builder: (_, state) => shad.Scaffold(child: Text('files:${state.pathParameters['id']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: shad.ShadcnApp.router(
+            theme: AppTheme.light(),
+            materialTheme: AppTheme.materialLight(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openAction = find.byKey(const ValueKey('task-details-open-storage'));
+      await tester.ensureVisible(openAction);
+      await tester.pumpAndSettle();
+      tester
+          .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+          .onPressed!();
+      await tester.pumpAndSettle();
+
+      // The card opens the in-app browser for these tasks, so the details row
+      // does not send the directory to the native opener.
+      expect(openedStorage, isFalse);
+      expect(find.text('files:mobile-$kind'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  testWidgets('a folder task on desktop still reveals its folder from the details row', (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await _setTestSize(tester, const Size(390, 700));
+    final task = _taskRecord(id: 'desktop-folder', name: 'Downloads', status: TaskStatus.completed, isFolder: true);
+    var openedStorage = false;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: TaskDetailsView(
+            task: task,
+            mobile: true,
+            onOpenStorage: () => openedStorage = true,
+            onUpdateUrl: (_) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final openAction = find.byKey(const ValueKey('task-details-open-storage'));
+    await tester.ensureVisible(openAction);
+    await tester.pumpAndSettle();
+    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(openedStorage, isTrue);
+    expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -5920,6 +6030,7 @@ void main() {
         await _setTestSize(tester, Size(width, 220));
         var deleted = 0;
         var revealed = 0;
+        var opened = 0;
         await tester.pumpWidget(
           shad.ShadcnApp(
             theme: AppTheme.light(),
@@ -5934,6 +6045,7 @@ void main() {
                 onPressed: () {},
                 onToggleBatch: () {},
                 onDelete: () => deleted++,
+                onOpen: () => opened++,
                 onReveal: () => revealed++,
               ),
             ),
@@ -5943,13 +6055,18 @@ void main() {
         final desktop =
             !kIsWeb &&
             {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
-        expect(find.byIcon(Icons.folder_open_outlined), desktop ? findsOneWidget : findsNothing);
+        // Every native card opens its finished task, revealing the folder on
+        // desktop and handing the file to its viewer on mobile. Web has no
+        // working file explorer, so it gets no open action.
+        expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-        if (desktop) {
-          await tester.tap(find.byIcon(Icons.folder_open_outlined));
-          expect(revealed, 1);
-        }
+        await tester.tap(find.byIcon(Icons.folder_open_outlined));
+        // A mobile card also answers double taps, which holds the single tap back.
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(revealed, desktop ? 1 : 0);
+        expect(opened, desktop ? 0 : 1);
         await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(deleted, 1);
         expect(tester.takeException(), isNull);
       },
@@ -6679,6 +6796,7 @@ TaskRecord _taskRecord({
   DateTime? createdAt,
   DateTime? doneAt,
   bool isFolder = false,
+  bool isGroup = false,
   Map<String, String> requestHeaders = const {},
 }) {
   return TaskRecord(
@@ -6694,6 +6812,7 @@ TaskRecord _taskRecord({
     files: files,
     uploading: false,
     isFolder: isFolder,
+    isGroup: isGroup,
     protocol: protocol,
     remaining: remaining,
     downloadDuration: downloadDuration,

@@ -38,7 +38,7 @@ class TaskDetailsPage extends ConsumerWidget {
               key: ValueKey(task.id),
               task: task,
               mobile: true,
-              onOpenStorage: () => FileExplorer.reveal(task.storagePath),
+              onOpenStorage: () => FileExplorer.openOrReveal(task.storagePath),
               onUpdateUrl: (url) async {
                 try {
                   await ref

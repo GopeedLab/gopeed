@@ -281,6 +281,9 @@ class _HoverActionButtonState extends State<HoverActionButton> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
+        // Without an opaque hit area only the glyph pixels react, which leaves
+        // most of a small action button dead on touch screens.
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onPressed,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
