@@ -187,6 +187,7 @@ Map<String, dynamic> _$Ed2kConfigToJson(Ed2kConfig instance) => <String, dynamic
 ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   themeMode: json['themeMode'] as String? ?? '',
   themeColor: json['themeColor'] as String? ?? 'green',
+  uiScalePercent: json['uiScalePercent'] as int? ?? 100,
   locale: json['locale'] as String? ?? '',
   lastDeleteTaskKeep: json['lastDeleteTaskKeep'] as bool? ?? true,
   defaultDirectDownload: json['defaultDirectDownload'] as bool? ?? false,
@@ -214,6 +215,7 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
 Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynamic>{
   'themeMode': instance.themeMode,
   'themeColor': instance.themeColor,
+  'uiScalePercent': instance.uiScalePercent,
   'locale': instance.locale,
   'lastDeleteTaskKeep': instance.lastDeleteTaskKeep,
   'defaultDirectDownload': instance.defaultDirectDownload,

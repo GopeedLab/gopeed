@@ -121,6 +121,15 @@ void main() {
     expect(decoded.deviceId, 'client-id');
   });
 
+  test('the interface scale defaults to the system density and round-trips', () {
+    expect(ExtraConfig().uiScalePercent, 100);
+    expect(ExtraConfig.fromJson({}).uiScalePercent, 100);
+    expect(ExtraConfig.fromJson({'uiScalePercent': 125}).uiScalePercent, 125);
+
+    final config = ExtraConfig()..uiScalePercent = 150;
+    expect(ExtraConfig.fromJson(config.toJson()).uiScalePercent, 150);
+  });
+
   test('legacy analytics client IDs are ignored without migration', () {
     final config = ExtraConfig.fromJson({'analyticsClientId': 'AP3A.241105.008'});
 

@@ -12,6 +12,7 @@ import '../l10n/l10n.dart';
 import '../shared/theme/app_component_themes.dart';
 import '../shared/theme/app_theme.dart';
 import '../shared/theme/app_theme_color.dart';
+import '../shared/widgets/app_ui_scale.dart';
 
 class ChildWindowApp extends ConsumerStatefulWidget {
   const ChildWindowApp({super.key, required this.payload, required this.session});
@@ -76,7 +77,10 @@ class _ChildWindowAppState extends ConsumerState<ChildWindowApp> with WidgetsBin
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => AppComponentThemes(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => AppUiScale(
+        percent: appearance.uiScalePercent,
+        child: AppComponentThemes(child: child ?? const SizedBox.shrink()),
+      ),
       home: Builder(
         builder: (context) => AppWindowFrame(
           title: type == AppWindowType.downloadProgress ? AppWindowBootstrap.subWindowTitle(type, context.l10n) : null,

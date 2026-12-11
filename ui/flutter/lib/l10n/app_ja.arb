@@ -164,6 +164,8 @@
   "startupWindowMinimized": "最小化して起動",
   "startupWindowTray": "トレイで起動",
   "startupWindowMenuBar": "メニューバーで実行",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "シード設定",
   "seedKeep": "手動で停止するまでシードを継続する",
   "seedRatio": "シード共有比",

@@ -165,6 +165,8 @@
   "startupWindowMinimized": "最小化启动",
   "startupWindowTray": "托盘启动",
   "startupWindowMenuBar": "在菜单栏运行",
+  "uiScale": "界面缩放",
+  "uiScaleDescription": "统一放大文字、图标和控件；100% 跟随系统显示缩放",
   "seedConfig": "做种设置",
   "seedKeep": "持续做种直到手动停止",
   "seedRatio": "做种分享率",
