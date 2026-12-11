@@ -131,6 +131,10 @@ func TestCheckDuplicateAndRename(t *testing.T) {
 	// Test multiple dots
 	doCheckDuplicateAndRename(t, []string{}, "test.tar.gz", "test.tar.gz")
 	doCheckDuplicateAndRename(t, []string{"test.tar.gz"}, "test.tar.gz", "test.tar (1).gz")
+
+	doCheckDuplicateAndRename(t, []string{"100%.txt", "100% (1).txt"}, "100%.txt", "100% (2).txt")
+	doCheckDuplicateAndRename(t, []string{"progress-%d"}, "progress-%d", "progress-%d (1)")
+	doCheckDuplicateAndRename(t, []string{"report.%s"}, "report.%s", "report (1).%s")
 }
 
 func doCheckDuplicateAndRename(t *testing.T, exitsPaths []string, path string, except string) {
