@@ -2365,6 +2365,11 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 	if err != nil {
 		return
 	}
+	if validator, ok := f.(fetcher.PathValidator); ok {
+		if err = validator.ValidatePath(d.resolveValidationDir(f.Meta(), groupID)); err != nil {
+			return "", err
+		}
+	}
 	task := NewTask()
 	task.ParentID = groupID
 	task.fetcherManager = fm
@@ -2413,6 +2418,25 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 	}()
 
 	return
+}
+
+func (d *Downloader) resolveValidationDir(meta *fetcher.FetcherMeta, groupID string) string {
+	if meta == nil || meta.Opts == nil {
+		return ""
+	}
+	var group *TaskGroup
+	if groupID != "" {
+		d.lock.Lock()
+		group = d.groups[groupID]
+		d.lock.Unlock()
+	}
+	if dir, err := d.decideDownloadDirForTask(meta.Opts, meta.Res, group); err == nil && dir != "" {
+		return dir
+	}
+	if meta.Opts.Path != "" {
+		return util.ReplacePathPlaceholders(meta.Opts.Path)
+	}
+	return ""
 }
 
 // httpSizeOptions keeps estimates out of other protocols, including HLS URLs

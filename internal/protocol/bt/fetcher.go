@@ -141,6 +141,9 @@ func (f *Fetcher) Start() (err error) {
 	}
 
 	path := f.meta.Opts.Path
+	if err := validateTorrentPaths(f.torrent.Info(), path); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(path, 0755); err != nil {
 		return err
 	}
@@ -802,6 +805,74 @@ func (f *Fetcher) WaitUpload() (err error) {
 	return nil
 }
 
+func (f *Fetcher) ValidatePath(downloadDir string) error {
+	if downloadDir == "" {
+		return nil
+	}
+	f.mu.Lock()
+	var info *metainfo.Info
+	if f.torrent != nil {
+		info = f.torrent.Info()
+	}
+	req := f.meta.Req
+	f.mu.Unlock()
+
+	if info == nil {
+		if req == nil || req.URL == "" || util.ParseSchema(req.URL) == "MAGNET" {
+			return nil
+		}
+		_, parsed, err := loadTorrentMetaInfo(req)
+		if err != nil {
+			// Leave unreadable or malformed torrent errors to Resolve/Start.
+			return nil
+		}
+		info = &parsed
+	}
+	return validateTorrentPaths(info, downloadDir)
+}
+
+func loadTorrentMetaInfo(req *base.Request) (*metainfo.MetaInfo, metainfo.Info, error) {
+	schema := util.ParseSchema(req.URL)
+	var reader io.Reader
+	if schema == "FILE" {
+		fileUrl, _ := url.Parse(req.URL)
+		filePath := fileUrl.Path
+		if runtime.GOOS == "windows" && len(filePath) > 2 && filePath[0] == '/' && filePath[2] == ':' {
+			filePath = filePath[1:]
+		}
+		filePath = filepath.FromSlash(filePath)
+		f, err := os.Open(filePath)
+		if err != nil {
+			return nil, metainfo.Info{}, err
+		}
+		defer f.Close()
+		reader = f
+	} else if schema == "DATA" {
+		_, data := util.ParseDataUri(req.URL)
+		reader = bytes.NewBuffer(data)
+	} else {
+		f, err := os.Open(req.URL)
+		if err != nil {
+			return nil, metainfo.Info{}, err
+		}
+		defer f.Close()
+		reader = f
+	}
+
+	metaInfo, err := metainfo.Load(reader)
+	// Hotfix for https://github.com/anacrolix/torrent/issues/992, ignore "expected EOF" error
+	// TODO remove this after the issue is fixed
+	if err != nil && !strings.Contains(err.Error(), "expected EOF") {
+		return nil, metainfo.Info{}, err
+	}
+
+	info, err := metaInfo.UnmarshalInfo()
+	if err != nil {
+		return nil, metainfo.Info{}, err
+	}
+	return metaInfo, info, nil
+}
+
 func (f *Fetcher) addTorrent(req *base.Request) (err error) {
 	f.ctl.GetConfig(&f.config)
 	if err = base.ParseReqExtra[bt.ReqExtra](req); err != nil {
@@ -816,41 +887,11 @@ func (f *Fetcher) addTorrent(req *base.Request) (err error) {
 			return
 		}
 	} else {
-		var reader io.Reader
-		if schema == "FILE" {
-			fileUrl, _ := url.Parse(req.URL)
-			filePath := fileUrl.Path
-			if runtime.GOOS == "windows" && len(filePath) > 2 && filePath[0] == '/' && filePath[2] == ':' {
-				filePath = filePath[1:]
-			}
-			filePath = filepath.FromSlash(filePath)
-			reader, err = os.Open(filePath)
-			if err != nil {
-				return
-			}
-			defer reader.(io.Closer).Close()
-		} else if schema == "DATA" {
-			_, data := util.ParseDataUri(req.URL)
-			reader = bytes.NewBuffer(data)
-		} else {
-			reader, err = os.Open(req.URL)
-			if err != nil {
-				return
-			}
-			defer reader.(io.Closer).Close()
-		}
-
 		var metaInfo *metainfo.MetaInfo
-		metaInfo, err = metainfo.Load(reader)
-		// Hotfix for https://github.com/anacrolix/torrent/issues/992, ignore "expected EOF" error
-		// TODO remove this after the issue is fixed
-		if err != nil && !strings.Contains(err.Error(), "expected EOF") {
+		var info metainfo.Info
+		metaInfo, info, err = loadTorrentMetaInfo(req)
+		if err != nil {
 			return err
-		}
-
-		info, er := metaInfo.UnmarshalInfo()
-		if er != nil {
-			return er
 		}
 
 		if info.Private != nil && *info.Private {
