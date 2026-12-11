@@ -313,10 +313,11 @@ class _CompletedContent extends StatelessWidget {
       TaskStatus.failed => [(Icons.refresh, null), (Icons.delete_outline, onDelete)],
       TaskStatus.completed => [
         // A tablet shows this wide card on a touch platform, where there is no
-        // file manager to reveal into.
+        // file manager to reveal into. Web has neither a file manager nor a
+        // working file explorer, so it gets no action at all.
         if (AppWindowChrome.isDesktopWindow)
           (Icons.folder_open_outlined, onReveal)
-        else
+        else if (AppWindowChrome.opensFilesWithViewer)
           (Icons.folder_open_outlined, onOpen),
         (Icons.delete_outline, onDelete),
       ],

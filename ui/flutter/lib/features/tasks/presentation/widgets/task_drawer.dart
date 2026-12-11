@@ -13,6 +13,7 @@ import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../shared/widgets/detail/app_detail_surface.dart';
 import '../../../../core/utils/text_wrap.dart';
+import '../../../../core/window/app_window_chrome.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/task_record.dart';
 import '../../application/task_runtime_status_provider.dart';
@@ -177,7 +178,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
                 editingUrl: _editingUrl,
                 updatingUrl: _updatingUrl,
                 urlController: _urlController,
-                onOpenStorage: widget.onOpenStorage,
+                onOpenStorage: _openStorage,
                 onEditUrl: widget.task.canUpdateUrl
                     ? () => setState(() {
                         _urlController.text = widget.task.url;
@@ -216,6 +217,17 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
 
   void _browseFiles() {
     unawaited(browseTaskFiles(context, widget.task, mobile: widget.mobile));
+  }
+
+  /// Opens the storage path, except for folder and group tasks on mobile: a
+  /// viewer cannot open them as one file, so they get the in-app file browser
+  /// their card already shows there.
+  void _openStorage() {
+    if ((widget.task.isGroup || widget.task.isFolder) && AppWindowChrome.opensFilesWithViewer) {
+      _browseFiles();
+      return;
+    }
+    widget.onOpenStorage();
   }
 
   Future<void> _saveUrl() async {

@@ -175,10 +175,11 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
             ],
             TaskStatus.completed => [
               // Mobile has no file manager to reveal into, so the button opens
-              // the finished file with its registered viewer instead.
+              // the finished file with its registered viewer instead. Web has
+              // neither, and its file explorer stub only shows an error.
               if (AppWindowChrome.isDesktopWindow)
                 (Icons.folder_open_outlined, widget.onReveal, 'reveal')
-              else
+              else if (AppWindowChrome.opensFilesWithViewer)
                 (Icons.folder_open_outlined, widget.onOpen, 'open'),
               (Icons.delete_outline, widget.onDelete, 'delete'),
             ],
