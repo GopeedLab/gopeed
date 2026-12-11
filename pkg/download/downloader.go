@@ -2630,7 +2630,12 @@ func (d *Downloader) doStart(task *Task) (err error) {
 		}
 		resolvedHere := task.Meta.Res == nil
 		if resolvedHere {
-			err := task.fetcher.Resolve(task.Meta.Req)
+			resolving := task.fetcher
+			if !d.setResolving(task, generation, resolving) {
+				return nil
+			}
+			err := resolving.Resolve(task.Meta.Req)
+			d.clearResolving(task, resolving)
 			if err != nil {
 				return err
 			}
@@ -2749,7 +2754,38 @@ func (d *Downloader) doPauseForScheduling(task *Task) (bool, error) {
 	return queued, nil
 }
 
+// setResolving records the fetcher that is about to resolve, so a pause can
+// abort it. It reports false when the task is no longer running that generation.
+func (d *Downloader) setResolving(task *Task, generation uint64, f fetcher.Fetcher) bool {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning || task.runGeneration != generation {
+		return false
+	}
+	task.resolving = f
+	return true
+}
+
+func (d *Downloader) clearResolving(task *Task, f fetcher.Fetcher) {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.resolving == f {
+		task.resolving = nil
+	}
+}
+
 func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool, err error) {
+	var resolving fetcher.Fetcher
+	defer func() {
+		// Resolve may wait without a limit (a magnet without peers), and the
+		// start handler holds task.lock meanwhile. Closing the fetcher ends the
+		// wait, the next start builds a fresh one.
+		if resolving != nil {
+			if closeErr := resolving.Close(); closeErr != nil {
+				d.Logger.Warn().Err(closeErr).Msgf("close resolving fetcher failed, task id: %s", task.ID)
+			}
+		}
+	}()
 	isReturn, err = d.statusMut(task, func() (isReturn bool, err error) {
 		if task.Status == base.DownloadStatusPause || task.Status == base.DownloadStatusDone || task.Status == base.DownloadStatusError {
 			isReturn = true
@@ -2760,6 +2796,11 @@ func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool,
 		task.runGeneration++
 		generation = task.runGeneration
 		task.timer.Pause()
+		if task.resolving != nil {
+			resolving = task.resolving
+			task.resolving = nil
+			task.lifetime.restoreFetcher.Store(true)
+		}
 		return
 	})
 	if err != nil {

@@ -98,6 +98,9 @@ type Task struct {
 	blobRefLock       *sync.Mutex
 	blobURL           string
 	runGeneration     uint64
+	// resolving is the fetcher whose Resolve is running under lock. Guarded by
+	// statusLock, so a pause can abort the Resolve without taking lock first.
+	resolving fetcher.Fetcher
 	lifetime          *taskLifetime
 	speedArr          []speedSample
 	uploadSpeedArr    []speedSample
