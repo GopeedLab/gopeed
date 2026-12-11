@@ -22,6 +22,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/base"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
+	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
@@ -350,31 +351,21 @@ func appendFilenameExtension(filename, contentType string) string {
 }
 
 // parseFilenameExtended handles RFC 5987 extended notation (filename*=)
-// Format: filename*=charset'language'value (e.g., UTF-8”%E6%B5%8B%E8%AF%95.zip)
+// Format: filename*=charset'language'value.
 func parseFilenameExtended(cd string) string {
-	value := dispositionParam(cd, "filename*")
-
-	// Try charset''encoded format (e.g., UTF-8''%E4%B8%AD%E6%96%87.txt)
-	parts := strings.SplitN(value, "''", 2)
-	if len(parts) == 2 {
-		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
-		decoded, err := url.PathUnescape(parts[1])
-		if err == nil {
-			return decoded
-		}
+	parts := strings.SplitN(dispositionParam(cd, "filename*"), "'", 3)
+	if len(parts) != 3 {
+		return ""
 	}
 
-	// Try charset'language'encoded format
-	parts = strings.SplitN(value, "'", 3)
-	if len(parts) >= 3 {
-		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
-		decoded, err := url.PathUnescape(parts[2])
-		if err == nil {
-			return decoded
-		}
+	decoded, err := url.PathUnescape(parts[2])
+	if err != nil {
+		return ""
 	}
-
-	return ""
+	if strings.EqualFold(parts[0], "ISO-8859-1") {
+		decoded, _ = charmap.ISO8859_1.NewDecoder().String(decoded)
+	}
+	return decoded
 }
 
 // decodeFilenameParam decodes filename parameter value
