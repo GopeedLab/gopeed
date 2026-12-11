@@ -474,7 +474,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       allSelected: allSelected,
       listeningForUpdate: listeningForUpdate,
       onShowDetails: () => _showTaskDetails(task),
-      onShowDownloadProgress: AppWindowChrome.isDesktopWindow ? () => unawaited(_showDownloadProgress(task.id)) : null,
+      onShowDownloadProgress: AppWindowChrome.supportsChildWindows
+          ? () => unawaited(_showDownloadProgress(task.id))
+          : null,
       onOpenFile: () => unawaited(_openTask(task)),
       onOpenDirectory: () => unawaited(_revealTask(task)),
       onBrowseFiles: () =>

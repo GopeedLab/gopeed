@@ -97,6 +97,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+      - name: Ensure unzip is available for Flutter
+        if: matrix.os == 'windows-2022'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            choco install unzip --yes --no-progress
+          fi
+          unzip -v
       - uses: subosito/flutter-action@v2
         with:
           channel: ${{ matrix.flutter_channel || 'stable' }}
@@ -426,7 +434,18 @@ jobs:
                         GA4_MEASUREMENT_ID: ${{ env.GA4_MEASUREMENT_ID }}
                         GA4_API_SECRET: ${{ env.GA4_API_SECRET }}
           EOF
-          dart pub global activate -sgit https://github.com/GopeedLab/flutter_distributor.git --git-path packages/flutter_distributor
+          distributor_dir="$RUNNER_TEMP/flutter-distributor"
+          git init -q "$distributor_dir"
+          git -C "$distributor_dir" fetch --depth=1 https://github.com/GopeedLab/flutter_distributor.git a2658ad1c22370f29f07023943838c0a8757b5e6
+          git -C "$distributor_dir" checkout --detach FETCH_HEAD
+          distributor_package="$distributor_dir/packages/flutter_distributor"
+          # Resolve the packager from the same commit as the CLI.
+          cat > "$distributor_package/pubspec_overrides.yaml" <<'EOF'
+          dependency_overrides:
+            flutter_app_packager:
+              path: ../flutter_app_packager
+          EOF
+          dart pub global activate --source path "$distributor_package"
           flutter_distributor release --name linux
           cd dist/*
 
@@ -615,7 +634,10 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@latest
           go get golang.org/x/mobile/bind
           gomobile init
-          gomobile bind -tags nosqlite -ldflags="-w -s -checklinkname=0 -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" -o ui/flutter/android/app/libs/libgopeed.aar -target=android -androidapi 21 -javapkg=com.gopeed github.com/GopeedLab/gopeed/bind/mobile
+          # max-page-size is explicit: the NDK gomobile picks on the runner links
+          # arm64/x86_64 at 4 KB before r28, and devices that boot with 16 KB pages
+          # then refuse to install the APK.
+          gomobile bind -tags nosqlite -ldflags="-w -s -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384 -X github.com/GopeedLab/gopeed/pkg/base.Version=$VERSION" -o ui/flutter/android/app/libs/libgopeed.aar -target=android -androidapi 21 -javapkg=com.gopeed github.com/GopeedLab/gopeed/bind/mobile
           cd ui/flutter
           echo $APK_KEYSTORE | base64 -di > android/app/upload-keystore.jks
           flutter build apk --dart-define="UPDATE_CHANNEL=androidApk" --dart-define="GA4_MEASUREMENT_ID=${{ env.GA4_MEASUREMENT_ID }}" --dart-define="GA4_API_SECRET=${{ env.GA4_API_SECRET }}"

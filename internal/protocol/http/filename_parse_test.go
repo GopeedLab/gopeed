@@ -4,6 +4,27 @@ import (
 	"testing"
 )
 
+func TestParseFilenameMatchesExactParameter(t *testing.T) {
+	tests := []struct {
+		name        string
+		disposition string
+		want        string
+	}{
+		{"similar parameter name", "attachment; x-filename*=UTF-8''preview.zip; filename=release.zip", "release.zip"},
+		{"quoted parameter value", `attachment; note="text; filename*=UTF-8''preview.zip"; filename=release.zip`, "release.zip"},
+		{"escaped backslash in preceding parameter", `attachment; note="text\\"; filename*=UTF-8''release%2520.zip`, "release%20.zip"},
+		{"extended filename takes precedence", "attachment; filename=release.zip; filename*=UTF-8''preview.zip", "preview.zip"},
+		{"fallback matches the full name", "attachment; x-filename=preview.zip; filename= release notes.zip", "release notes.zip"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := parseFilename(tt.disposition); got != tt.want {
+				t.Errorf("parseFilename() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 // TestParseFilenameWithAmpersand tests the fix for filenames containing & character
 // Issue: filenames with & are HTML-encoded as &amp; and then truncated at the semicolon
 func TestParseFilenameWithAmpersand(t *testing.T) {

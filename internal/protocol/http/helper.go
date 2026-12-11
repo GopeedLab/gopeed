@@ -352,20 +352,7 @@ func appendFilenameExtension(filename, contentType string) string {
 // parseFilenameExtended handles RFC 5987 extended notation (filename*=)
 // Format: filename*=charset'language'value (e.g., UTF-8”%E6%B5%8B%E8%AF%95.zip)
 func parseFilenameExtended(cd string) string {
-	lower := strings.ToLower(cd)
-	idx := strings.Index(lower, "filename*=")
-	if idx == -1 {
-		return ""
-	}
-
-	value := cd[idx+len("filename*="):]
-
-	// Find the end of the value using proper quote handling
-	endIdx := findParamValueEnd(value)
-	if endIdx != -1 {
-		value = value[:endIdx]
-	}
-	value = strings.TrimSpace(value)
+	value := dispositionParam(cd, "filename*")
 
 	// Try charset''encoded format (e.g., UTF-8''%E4%B8%AD%E6%96%87.txt)
 	parts := strings.SplitN(value, "''", 2)
@@ -457,20 +444,7 @@ func tryDecodeGBK(s string) string {
 
 // parseFilenameFallback is a fallback parser for non-standard Content-Disposition
 func parseFilenameFallback(cd string) string {
-	lower := strings.ToLower(cd)
-	idx := strings.Index(lower, "filename=")
-	if idx == -1 {
-		return ""
-	}
-
-	value := cd[idx+len("filename="):]
-
-	// Find the end of the value using proper quote handling
-	endIdx := findParamValueEnd(value)
-	if endIdx != -1 {
-		value = value[:endIdx]
-	}
-	value = strings.TrimSpace(value)
+	value := dispositionParam(cd, "filename")
 
 	// Remove surrounding quotes
 	if len(value) >= 2 {
@@ -481,6 +455,33 @@ func parseFilenameFallback(cd string) string {
 	}
 
 	return decodeFilenameParam(value)
+}
+
+func dispositionParam(cd, key string) string {
+	_, params, _ := strings.Cut(cd, ";")
+	for params != "" {
+		name, value, ok := strings.Cut(params, "=")
+		if !ok {
+			break
+		}
+		if i := strings.IndexByte(name, ';'); i >= 0 {
+			params = params[i+1:]
+			continue
+		}
+
+		end := findParamValueEnd(value)
+		if end < 0 {
+			end = len(value)
+		}
+		if strings.EqualFold(strings.TrimSpace(name), key) {
+			return strings.TrimSpace(value[:end])
+		}
+		if end == len(value) {
+			break
+		}
+		params = value[end+1:]
+	}
+	return ""
 }
 
 // findParamValueEnd finds the end position of a parameter value in a Content-Disposition header.
@@ -510,11 +511,11 @@ func paramValueEnd(value string) int {
 		quote := value[0]
 		// Find the closing quote, handling escaped quotes
 		for i := 1; i < len(value); i++ {
+			if value[i] == '\\' {
+				i++
+				continue
+			}
 			if value[i] == quote {
-				// Check if it's escaped
-				if i > 0 && value[i-1] == '\\' {
-					continue
-				}
 				// Found closing quote, now look for ; after it
 				remaining := value[i+1:]
 				if semiIdx := strings.Index(remaining, ";"); semiIdx != -1 {

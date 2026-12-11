@@ -19,6 +19,7 @@ import '../../../../core/common/start_config.dart';
 import '../../../../core/network/gopeed/gopeed_transport.dart';
 import '../../../../core/utils/breakpoints.dart';
 import '../../../../core/window/app_window_chrome.dart';
+import '../../../../shared/services/download_directory_picker.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_choice_segmented_control.dart';
@@ -94,6 +95,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   StartConfig? _startConfig;
   String? _loadedSignature;
   String? _appliedDownloadDir;
+  String? _androidPickedDownloadDir;
   String? _loadedStartSignature;
   Timer? _textSaveTimer;
   bool _syncingControllers = false;
@@ -371,7 +373,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),
-                  if (Util.isDesktop())
+                  if (AppWindowChrome.supportsChildWindows)
                     SettingsItem(
                       title: context.l10n.downloadProgressWindow,
                       subtitle: context.l10n.downloadProgressWindowDescription,
@@ -482,6 +484,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       controller: _downloadDirController,
                       pickerKey: const ValueKey('download-directory-picker'),
                       desktopWidth: AppDesignTokens.settingsFormControlWidth,
+                      onDirectoryPicked: (picked) {
+                        // The Android picker only offers App storage and
+                        // Download/Gopeed, so a pick there is that switch. The
+                        // flag lets the save that follows use the seeded
+                        // folders rule instead of the general one.
+                        _androidPickedDownloadDir = DownloadDirectoryPicker.isAndroid ? picked : null;
+                      },
                     ),
                   ),
                   SettingsItem(
@@ -1165,8 +1174,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final downloadDir = _downloadDirController.text.trim();
     final previousDownloadDir = _appliedDownloadDir;
     _appliedDownloadDir = downloadDir;
+    final androidPickedDownloadDir = _androidPickedDownloadDir;
+    _androidPickedDownloadDir = null;
     if (previousDownloadDir != null && !path.equals(previousDownloadDir, downloadDir)) {
-      rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      final androidStorageSwitch =
+          DownloadDirectoryPicker.isAndroid &&
+          androidPickedDownloadDir != null &&
+          path.equals(androidPickedDownloadDir, downloadDir);
+      if (androidStorageSwitch) {
+        rebaseSeededBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      } else {
+        rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      }
     }
     config.downloadDir = downloadDir;
     config.maxRunning = _boundedInt(_maxRunningController, fallback: config.maxRunning, min: 1, max: 256);

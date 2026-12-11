@@ -479,15 +479,20 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	downloader.cfg.MaxRunning = 1
 
 	payload := bytes.Repeat([]byte("shared-blob-"), 8192)
+	// Hold the first task inside its own open until the second task exists, so
+	// its completion cannot revoke the source before the second lease is taken.
+	allowFirstOpen := make(chan struct{})
 	allowLaterOpens := make(chan struct{})
 	var opens atomic.Int32
 	blobURL, err := downloader.blob.CreateOpener(func(ctx context.Context, req internalblob.OpenRequest) (io.ReadCloser, error) {
-		if opens.Add(1) > 1 {
-			select {
-			case <-allowLaterOpens:
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
+		slot := allowLaterOpens
+		if opens.Add(1) == 1 {
+			slot = allowFirstOpen
+		}
+		select {
+		case <-slot:
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
 		start := req.Offset
 		end := int64(len(payload))
@@ -509,6 +514,7 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	close(allowFirstOpen)
 
 	waitForTaskStatus(t, downloader, idA, base.DownloadStatusDone, 5*time.Second)
 	if err := downloader.Delete(&TaskFilter{IDs: []string{idA}}, false); err != nil {
@@ -4312,8 +4318,8 @@ func TestDownloader_TaskGroupDirectoryValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder (1)" || d.groups[second.ParentID].Path != filepath.Join(root, "folder (1)") {
-		t.Fatalf("group identity/dedup failed: %+v", second)
+	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder" || d.groups[second.ParentID].Path != filepath.Join(root, "folder") {
+		t.Fatalf("same-name group did not reuse directory: %+v", second)
 	}
 	batch := taskGroupBatch(root, 2)
 	batch.Reqs[0].Opts = &base.Options{Path: filepath.Join(root, "nested")}
@@ -4343,20 +4349,25 @@ func TestDownloader_TaskGroupConcurrentNames(t *testing.T) {
 			errs <- err
 		}()
 	}
-	ids, paths := map[string]bool{}, map[string]bool{}
+	ids := map[string]bool{}
+	var path string
 	for range 4 {
 		result := <-results
 		if err := <-errs; err != nil {
 			t.Fatal(err)
 		}
 		d.lock.Lock()
-		path := d.groups[result.ParentID].Path
+		groupPath := d.groups[result.ParentID].Path
 		d.lock.Unlock()
-		if ids[result.ParentID] || paths[path] {
-			t.Fatal("concurrent groups share identity/directory")
+		if ids[result.ParentID] {
+			t.Fatal("concurrent groups share identity")
+		}
+		if path == "" {
+			path = groupPath
+		} else if groupPath != path {
+			t.Fatalf("same-name groups split directories: %s vs %s", path, groupPath)
 		}
 		ids[result.ParentID] = true
-		paths[path] = true
 	}
 }
 
@@ -4511,8 +4522,8 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatal("reserved metadata path was reused")
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatal("same-name group did not reuse the reserved directory")
 	}
 	marker := filepath.Join(d.groups[second.ParentID].Path, "second-group.txt")
 	if err := os.WriteFile(marker, []byte("retain"), 0600); err != nil {
@@ -4523,6 +4534,77 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("old group cleanup deleted new group file", err)
+	}
+}
+
+func TestDownloader_TaskGroupDeletePreservesSharedFiles(t *testing.T) {
+	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
+		_, _ = io.WriteString(w, r.URL.Path)
+	}))
+	t.Cleanup(server.Close)
+
+	d := NewDownloader(&DownloaderConfig{
+		Storage: NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir(),
+	})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	root := t.TempDir()
+	sharedFile := filepath.Join(root, "folder", "file.txt")
+
+	create := func(item *base.CreateTaskBatchItem) *CreateTaskBatchResult {
+		t.Helper()
+		result, err := d.CreateDirectBatchWithResult(&base.CreateTaskBatch{
+			Group: true, GroupName: "folder", Opts: &base.Options{Path: root},
+			Reqs: []*base.CreateTaskBatchItem{item},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	deleteGroup := func(result *CreateTaskBatchResult, force bool) {
+		t.Helper()
+		if err := d.Delete(&TaskFilter{IDs: []string{result.ParentID}}, force); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkFirstFile := func() {
+		t.Helper()
+		got, err := os.ReadFile(sharedFile)
+		if err != nil || string(got) != "/first/file.txt" {
+			t.Fatalf("first group's file = %q, %v", got, err)
+		}
+	}
+	first := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/first/file.txt"}})
+	waitForTaskStatus(t, d, first.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	checkFirstFile()
+
+	d.lock.Lock()
+	d.cfg.MaxRunning = 0
+	d.lock.Unlock()
+	resolved, err := d.Resolve(&base.Request{URL: server.URL + "/second/file.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := create(&base.CreateTaskBatchItem{Rid: resolved.ID})
+	queued := d.GetTask(second.TaskIDs[0])
+	if d.taskStatus(queued) != base.DownloadStatusWait || !queued.NeedsPreparation {
+		t.Fatal("expected a queued task with an unprepared download path")
+	}
+	deleteGroup(second, true)
+	checkFirstFile()
+
+	setMaxRunning(t, d, 1)
+	third := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/third/other.txt"}})
+	waitForTaskStatus(t, d, third.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	deleteGroup(first, false)
+	deleteGroup(third, true)
+	checkFirstFile()
+	thirdFile := filepath.Join(root, "folder", "other.txt")
+	if _, err := os.Stat(thirdFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("third group's file remains after deletion: %v", err)
 	}
 }
 
@@ -4737,8 +4819,12 @@ func TestDownloader_TaskGroupSeparateBatchCreatesSeparateGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatalf("separate batch calls shared a group: first=%+v second=%+v", first, second)
+	if first.ParentID == second.ParentID {
+		t.Fatalf("separate batch calls merged into one group: first=%+v second=%+v", first, second)
+	}
+	// Same-name groups share the directory by design; only identities differ.
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatalf("same-name groups split directories: %s vs %s", d.groups[first.ParentID].Path, d.groups[second.ParentID].Path)
 	}
 	if d.GetTask(second.TaskIDs[0]).ParentID != second.ParentID {
 		t.Fatal("second batch member has wrong group")

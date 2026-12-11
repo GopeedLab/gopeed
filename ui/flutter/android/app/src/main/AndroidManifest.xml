@@ -11,7 +11,7 @@
 
     <application
         android:label="Gopeed"
-        android:name="${applicationName}"
+        android:name=".GopeedApplication"
         android:requestLegacyExternalStorage="true"
         android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher">

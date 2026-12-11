@@ -494,6 +494,7 @@ func (d *Downloader) setupFetcher(fm fetcher.FetcherManager, fetcher fetcher.Fet
 	ctl.TempDir = d.cfg.TempDir
 	ctl.TempFiles = d.tempFiles
 	ctl.ManagedProduction = func(raw string) bool { return d.blob.Production(raw) != nil }
+	ctl.LocalSource = func(raw string) bool { return d.blob.IsURL(raw) }
 	ctl.GetConfig = func(v any) {
 		d.getProtocolConfig(fm.Name(), v)
 	}
@@ -814,7 +815,8 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 		if req.Opts != nil {
 			parentPath = req.Opts.Path
 		}
-		group, err = d.createTaskGroup(req.GroupName, parentPath)
+		var createdDir bool
+		group, createdDir, err = d.createTaskGroup(req.GroupName, parentPath)
 		if err != nil {
 			return nil, err
 		}
@@ -822,6 +824,9 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 		defer func() {
 			d.lock.Lock()
 			delete(d.creatingGroups, group.ID)
+			if createdDir && len(result.TaskIDs) == 0 {
+				d.removeFailedGroupDirectoryLocked(group)
+			}
 			d.lock.Unlock()
 			d.cleanupEmptyGroups([]string{group.ID})
 		}()
@@ -890,77 +895,68 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 	return result, nil
 }
 
-const maxTaskGroupDirSuffix = 1000
-
-func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, error) {
+func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, bool, error) {
 	parentOpts, err := d.initOptions(&base.Options{Path: parentPath}, "")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	parentPath = util.ReplacePathPlaceholders(strings.TrimSpace(parentOpts.Path))
 	if parentPath == "" {
-		return nil, errors.New("download directory is empty")
+		return nil, false, errors.New("download directory is empty")
 	}
 	parentPath, err = filepath.Abs(parentPath)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	name = strings.TrimSpace(name)
 	if strings.ContainsAny(name, "/\\\x00") || filepath.IsAbs(name) {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
 	if strings.ContainsAny(name, `:*?"<>|`) || strings.HasSuffix(name, ".") {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
 	name = util.SafeFilename(name)
 	if name == "" || name == "." || name == ".." {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
 	d.lock.Lock()
 	defer d.lock.Unlock()
-	requested := filepath.Join(parentPath, name)
-	var dir string
-	for suffix := 0; suffix <= maxTaskGroupDirSuffix; suffix++ {
-		candidate := requested
-		if suffix > 0 {
-			candidate = fmt.Sprintf("%s (%d)", requested, suffix)
-		}
-		if !d.isDownloadPathAllowed(candidate) {
-			return nil, errors.New("task group directory is outside the white list")
-		}
-		reserved := false
-		for _, existing := range d.groups {
-			if existing.Path == candidate {
-				reserved = true
-				break
-			}
-		}
-		if reserved {
-			continue
-		}
-		if err := os.MkdirAll(parentPath, 0755); err != nil {
-			return nil, err
-		}
-		if err := os.Mkdir(candidate, 0755); err != nil {
-			if errors.Is(err, os.ErrExist) {
-				continue
-			}
-			return nil, err
-		}
-		dir = candidate
-		break
+	// Same-name groups intentionally share one directory; duplicate files inside
+	// are still resolved per file at task creation time.
+	dir := filepath.Join(parentPath, name)
+	if !d.isDownloadPathAllowed(dir) {
+		return nil, false, errors.New("task group directory is outside the white list")
 	}
-	if dir == "" {
-		return nil, errors.New("too many duplicate task group directories")
+	if err := os.MkdirAll(parentPath, 0755); err != nil {
+		return nil, false, err
 	}
-	group := &TaskGroup{ID: NewTask().ID, Name: filepath.Base(dir), Path: dir, CreatedAt: time.Now()}
+	err = os.Mkdir(dir, 0755)
+	createdDir := err == nil
+	if errors.Is(err, os.ErrExist) {
+		err = os.MkdirAll(dir, 0755)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	group := &TaskGroup{ID: NewTask().ID, Name: name, Path: dir, CreatedAt: time.Now()}
 	if err := d.storage.Put(bucketTaskGroup, group.ID, group); err != nil {
-		_ = os.Remove(dir)
-		return nil, err
+		if createdDir {
+			_ = os.Remove(dir)
+		}
+		return nil, false, err
 	}
 	d.groups[group.ID] = group
 	d.creatingGroups[group.ID] = struct{}{}
-	return group, nil
+	return group, createdDir, nil
+}
+
+func (d *Downloader) removeFailedGroupDirectoryLocked(group *TaskGroup) {
+	for _, other := range d.groups {
+		if other.ID != group.ID && other.Path == group.Path {
+			return
+		}
+	}
+	_ = os.Remove(group.Path)
 }
 
 // Group IDs expand through parentId, even when metadata is unavailable.
@@ -1309,21 +1305,22 @@ func (d *Downloader) ContinueOnStartup() error {
 
 func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	d.lock.Lock()
-	groups := make(map[string]*TaskGroup)
+	var groupIDs []string
 	if filter == nil || filter.IsEmpty() {
-		for id, group := range d.groups {
-			groups[id] = group
+		groupIDs = make([]string, 0, len(d.groups))
+		for id := range d.groups {
+			groupIDs = append(groupIDs, id)
 		}
 	} else if len(filter.IDs) > 0 {
 		copyFilter := *filter
 		copyFilter.IDs = d.expandGroupTaskIDsLocked(filter.IDs)
 		for _, id := range filter.IDs {
-			if group := d.groups[id]; group != nil {
-				groups[id] = group
+			if d.groups[id] != nil {
+				groupIDs = append(groupIDs, id)
 			}
 		}
 		if len(copyFilter.IDs) == 0 {
-			if len(groups) == 0 {
+			if len(groupIDs) == 0 {
 				d.lock.Unlock()
 				return nil
 			}
@@ -1332,7 +1329,7 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 		}
 		filter = &copyFilter
 	}
-	for id := range groups {
+	for _, id := range groupIDs {
 		if _, creating := d.creatingGroups[id]; creating {
 			d.lock.Unlock()
 			return errors.New("task group is being created")
@@ -1340,10 +1337,6 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	}
 	tasks := append([]*Task(nil), d.getTasksByFilter(filter)...)
 	deleted := make(map[string]bool, len(tasks))
-	groupIDs := make([]string, 0, len(groups))
-	for id := range groups {
-		groupIDs = append(groupIDs, id)
-	}
 	for _, task := range tasks {
 		d.deletingTasks[task.ID] = task
 		deleted[task.ID] = true
@@ -1396,10 +1389,7 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 		delete(d.deletingTasks, task.ID)
 	}
 	d.lock.Unlock()
-	if !force {
-		groups = nil
-	}
-	if err := d.cleanupTaskGroups(groupIDs, groups); err != nil && firstErr == nil {
+	if err := d.cleanupTaskGroups(groupIDs); err != nil && firstErr == nil {
 		firstErr = err
 	}
 	d.notifyRunning()
@@ -1408,12 +1398,12 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 
 // Active batches keep their metadata until the final creation attempt finishes.
 func (d *Downloader) cleanupEmptyGroups(groupIDs []string) {
-	if err := d.cleanupTaskGroups(groupIDs, nil); err != nil {
+	if err := d.cleanupTaskGroups(groupIDs); err != nil {
 		d.Logger.Error().Err(err).Msg("cleanup empty task group failed")
 	}
 }
 
-func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string]*TaskGroup) error {
+func (d *Downloader) cleanupTaskGroups(groupIDs []string) error {
 	d.lock.Lock()
 	defer d.lock.Unlock()
 	candidates := make(map[string]bool, len(groupIDs))
@@ -1428,23 +1418,11 @@ func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string
 	}
 	var firstErr error
 	for id := range candidates {
-		group := d.groups[id]
-		if group == nil {
+		if d.groups[id] == nil {
 			continue
 		}
 		if _, creating := d.creatingGroups[id]; creating {
 			continue
-		}
-		// Reserve the path until its final filesystem operation finishes.
-		if forceGroups[id] != nil {
-			if err := os.RemoveAll(group.Path); err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-		} else {
-			removeEmptyGroupDirectories(group.Path)
 		}
 		if err := d.storage.Delete(bucketTaskGroup, id); err != nil {
 			if firstErr == nil {
@@ -1455,27 +1433,6 @@ func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string
 		delete(d.groups, id)
 	}
 	return firstErr
-}
-
-// Remove empty directory trees without touching retained files or symlinks.
-func removeEmptyGroupDirectories(root string) {
-	if root == "" {
-		return
-	}
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() {
-		return
-	}
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			removeEmptyGroupDirectories(filepath.Join(root, entry.Name()))
-		}
-	}
-	_ = os.Remove(root)
 }
 
 func (d *Downloader) Stats(id string) (sr any, err error) {
@@ -1723,7 +1680,7 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 		if err := d.storage.Delete(bucketSave, task.ID); err != nil {
 			return err
 		}
-		if force && task.Meta.Res != nil {
+		if force && !task.NeedsPreparation && task.Meta.Res != nil {
 			if task.Meta.Res.Name != "" {
 				if err := os.RemoveAll(task.Meta.FolderPath()); err != nil {
 					return err
