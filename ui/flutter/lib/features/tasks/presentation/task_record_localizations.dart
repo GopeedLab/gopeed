@@ -1,6 +1,8 @@
 import '../../../l10n/app_localizations.dart';
 import '../domain/task_record.dart';
 
+final _httpFailureCode = RegExp(r'^http_([1-5][0-9]{2})$');
+
 extension TaskRecordLocalizations on TaskRecord {
   String localizedStatus(AppLocalizations l10n) => switch (status) {
     TaskStatus.downloading when waiting => l10n.waiting,
@@ -11,6 +13,22 @@ extension TaskRecordLocalizations on TaskRecord {
   };
 
   String localizedStatusUppercase(AppLocalizations l10n) => localizedStatus(l10n).toUpperCase();
+
+  String? localizedFailure(AppLocalizations l10n) {
+    if (status != TaskStatus.failed) return null;
+    return switch (error?.code) {
+      null => null,
+      'network_error' => l10n.connectionFailed,
+      'disk_full' => l10n.downloadDiskFull,
+      'http_403' => l10n.downloadAccessDenied,
+      'http_404' => l10n.downloadResourceNotFound,
+      'http_500' => l10n.downloadServerError,
+      final code => switch (_httpFailureCode.firstMatch(code)?.group(1)) {
+        final status? => 'HTTP $status',
+        null => l10n.taskFailed,
+      },
+    };
+  }
 
   String? localizedRemaining(AppLocalizations l10n) {
     if (status == TaskStatus.completed) return null;
