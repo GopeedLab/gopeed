@@ -53,19 +53,13 @@ func CheckDuplicateAndRename(path string) (string, error) {
 	}
 
 	ext := syspath.Ext(name)
-	var nameTpl string
-	// Special case: if the extension is the entire filename (like .gitignore),
-	// or if index of last dot is 0 (starts with dot), treat it as no extension
-	if ext == "" || ext == name || (len(ext) > 0 && strings.LastIndex(name, ".") == 0) {
-		// No extension or hidden file without extension
-		nameTpl = name + " (%d)"
-	} else {
-		// Has extension
-		nameWithoutExt := name[:len(name)-len(ext)]
-		nameTpl = nameWithoutExt + " (%d)" + ext
+	// Treat a hidden filename like .gitignore as having no extension.
+	if ext == name {
+		ext = ""
 	}
+	stem := strings.TrimSuffix(name, ext)
 	for i := 1; ; i++ {
-		newName := fmt.Sprintf(nameTpl, i)
+		newName := fmt.Sprintf("%s (%d)%s", stem, i, ext)
 		newPath := syspath.Join(dir, newName)
 		if _, err := os.Stat(newPath); os.IsNotExist(err) {
 			return newName, nil
