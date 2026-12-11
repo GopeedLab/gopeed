@@ -165,6 +165,8 @@
   "startupWindowMinimized": "최소화하여 시작",
   "startupWindowTray": "트레이에서 시작",
   "startupWindowMenuBar": "메뉴 막대에서 실행",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "시드 설정",
   "seedKeep": "수동으로 중지할 때까지 계속 시드",
   "seedRatio": "시드 비율",

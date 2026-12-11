@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Avvia ridotto a icona",
   "startupWindowTray": "Avvia nell’area di notifica",
   "startupWindowMenuBar": "Esegui nella barra dei menu",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Configurazione dei semi",
   "seedKeep": "Continuare a vedere fino a quando non è stato interrotto manualmente",
   "seedRatio": "Rapporto di taglio",

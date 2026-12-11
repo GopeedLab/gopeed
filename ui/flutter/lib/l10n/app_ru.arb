@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Запускать свёрнутым",
   "startupWindowTray": "Запускать в трее",
   "startupWindowMenuBar": "Работать в строке меню",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Настройка раздачи",
   "seedKeep": "Раздавать пока не остановлю вручную",
   "seedRatio": "Коэффициент раздачи",

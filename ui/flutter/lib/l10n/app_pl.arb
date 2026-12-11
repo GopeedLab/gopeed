@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Uruchom zminimalizowany",
   "startupWindowTray": "Uruchom w zasobniku",
   "startupWindowMenuBar": "Działaj na pasku menu",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Konfig nasion",
   "seedKeep": "Siew siewny do momentu ręcznego zatrzymania",
   "seedRatio": "Stosunek materiału siewnego",

@@ -213,6 +213,10 @@ enum StartupWindowMode { normal, minimized, tray }
 class ExtraConfig {
   String themeMode;
   String themeColor;
+
+  /// Interface scale of the desktop windows, in percent, one of
+  /// `AppUiScaleLevels.values`. 100 means the platform density.
+  int uiScalePercent;
   String locale;
   bool lastDeleteTaskKeep;
   bool defaultDirectDownload;
@@ -237,6 +241,7 @@ class ExtraConfig {
   ExtraConfig({
     this.themeMode = '',
     this.themeColor = 'green',
+    this.uiScalePercent = 100,
     this.locale = '',
     this.lastDeleteTaskKeep = true,
     this.defaultDirectDownload = false,

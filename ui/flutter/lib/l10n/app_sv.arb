@@ -165,6 +165,8 @@
   "startupWindowMinimized": "Starta minimerad",
   "startupWindowTray": "Starta i systemfältet",
   "startupWindowMenuBar": "Kör i menyraden",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Delningsinställningar",
   "seedKeep": "Fortsätt dela tills du stoppar delningen",
   "seedRatio": "Delningskvot",

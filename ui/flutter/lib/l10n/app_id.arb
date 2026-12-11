@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Mulai diminimalkan",
   "startupWindowTray": "Mulai di baki",
   "startupWindowMenuBar": "Jalankan di bilah menu",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Konfigurasi Seed",
   "seedKeep": "Terus seeding hingga dihentikan secara manual",
   "seedRatio": "Rasio Seed",

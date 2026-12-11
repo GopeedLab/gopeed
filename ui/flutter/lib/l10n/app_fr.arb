@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Démarrer réduit",
   "startupWindowTray": "Démarrer dans la zone de notification",
   "startupWindowMenuBar": "Exécuter dans la barre des menus",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Config de semences",
   "seedKeep": "Continuer à semer jusqu'à ce qu'il soit arrêté manuellement",
   "seedRatio": "Taux de semences",

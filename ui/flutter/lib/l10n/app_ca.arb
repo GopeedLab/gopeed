@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Inicia minimitzat",
   "startupWindowTray": "Inicia a la safata",
   "startupWindowMenuBar": "Executa a la barra de menús",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Configuració de les llavors",
   "seedKeep": "Continua sembrant fins que s'aturi manualment",
   "seedRatio": "Proporció de les llavors",

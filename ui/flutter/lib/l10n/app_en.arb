@@ -179,6 +179,8 @@
   "startupWindowMinimized": "Start minimized",
   "startupWindowTray": "Start in tray",
   "startupWindowMenuBar": "Run in menu bar",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Seed Config",
   "seedKeep": "Keep seeding until manually stopped",
   "seedRatio": "Seed ratio",
