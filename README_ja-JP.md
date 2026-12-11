@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[公式サイト](https://gopeed.com) · [拡張機能ストア](https://gopeed.com/store) · [ダウンロード](https://gopeed.com/#downloads)
+[公式サイト](https://gopeed.com)&nbsp;· [拡張機能ストア](https://gopeed.com/store)&nbsp;· [ダウンロード](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· **日本語**&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## 企業スポンサー
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">ロゴ</th>
+      <th scope="col">紹介</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy は世界 220 以上の地域で 9,000 万以上のクリーンな住宅用 IP を提供しています。ローテーション型と固定型のプロキシは、地域をまたいだダウンロードや地域制限のあるコンテンツへのアクセスに利用できます。柔軟な地域指定、スティッキーセッション、HTTP(S)/SOCKS5 に対応しています。通信量に有効期限はなく、無料で試せます。クーポンコード PROXY90 で 10% 割引になります。<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Swiftproxy の詳細 →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 はじめに
 

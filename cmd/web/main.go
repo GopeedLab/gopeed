@@ -60,6 +60,7 @@ func main() {
 		ProductionMode:    true,
 		WebEnable:         true,
 		WebFS:             sub,
+		WebFSImmutable:    true,
 		WebAuth:           webAuth,
 	}
 	if err := cmd.Start(cfg); err != nil {
