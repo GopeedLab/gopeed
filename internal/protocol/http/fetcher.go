@@ -11,7 +11,6 @@ import (
 	"hash"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"strconv"
@@ -573,10 +572,6 @@ func (f *Fetcher) Resolve(req *base.Request) error {
 	fromDisposition := file.Name != ""
 	if file.Name == "" {
 		file.Name = path.Base(httpReq.URL.Path)
-		if file.Name != "" {
-			// Use PathUnescape instead of QueryUnescape to correctly handle %2B (should decode to +, not space)
-			file.Name, _ = url.PathUnescape(file.Name)
-		}
 	}
 	if file.Name == "" || file.Name == "/" || file.Name == "." {
 		file.Name = httpReq.URL.Hostname()
