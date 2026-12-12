@@ -1,12 +1,20 @@
 package fetcher
 
 import (
+	"context"
 	"path"
 	"strings"
 
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/pkg/base"
 )
+
+// MetadataLoader is implemented by fetchers that may have to wait without limit
+// for remote metadata before an already resolved task can start. Cancelling ctx
+// ends the wait and leaves the fetcher usable.
+type MetadataLoader interface {
+	LoadMetadata(ctx context.Context) error
+}
 
 // Fetcher defines the interface for a download protocol.
 // Each download task will have a corresponding Fetcher instance for the management of the download task
