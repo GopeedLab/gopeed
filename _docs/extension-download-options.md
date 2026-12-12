@@ -20,6 +20,8 @@
 
 ![第一集跟随批量画质 360P，第二集单独设为 480P，下载按钮显示两项](img/extension-browser-bilibili-parts.png)
 
+图中第一行加粗的「第0讲：课程说明」来自可选的 `files[].title`，由 B 站扩展填写分 P 标题。下方灰字预览当前的保存文件名。默认用原有的 `files[].name`，选中的画质提供 `fileName` 时改用该值，所以第一集的文件名以 `.360p.mp4` 结尾。标题缺省或与文件名相同时，浏览器只显示一行文件名。
+
 画质旁的弯箭头用于撤销这一次的选择。点第二集的箭头，第二集重新跟随批量设置。点文件夹行的箭头，清除批量画质，同时保留单独设置过的行。点击「取消」或按键盘上的 Esc 键可关闭面板，不创建任务。面板里的选择只对本次下载生效，扩展的长期设置保持不变。
 
 [查看深色模式](img/extension-browser-bilibili-dark.png) · [查看 390 像素宽的浏览器窗口](img/extension-browser-bilibili-narrow.png)
@@ -64,11 +66,10 @@
       "anchors": [
         {
           "id": "video",
-          "selectors": [
-            "#arc_toolbar_report .video-toolbar-right",
-            ".video-toolbar-container .video-toolbar-right"
+          "mounts": [
+            { "selector": ":is(#arc_toolbar_report, .video-toolbar-container) .video-toolbar-right", "placement": "left" },
+            { "selector": ".video-toolbar-container .video-toolbar-left", "placement": "right" }
           ],
-          "placement": "left",
           "title": "下载视频",
           "cookies": true
         }
@@ -85,7 +86,17 @@
 
 `anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染图标、样式和悬停提示。示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extensionOptions`，两者都不负责按钮显示。
 
-按钮浮在工具栏右侧操作组的左边。实测在 B 站初次加载时直接向操作组内部插入子元素，会干扰页面框架接管已有节点。使用 `left` 只读取目标的位置，保留站点原有的举报、笔记和更多菜单。
+### 同一个按钮适配两种布局
+
+`mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
+
+B 站视频页的左右两组操作都可见时，按钮使用**默认位置**。第一条规则用 `left` 把「下载视频」放在右侧操作组的左边，紧靠「稿件举报」。浮动定位保留了站点原有的子节点，避免干扰 B 站在初次加载时接管工具栏。
+
+![B 站实际工具栏，下载视频按钮在稿件举报左边](img/extension-browser-bilibili-mount-primary.png)
+
+为验证**备用位置**，我们在同一个视频页临时隐藏了右侧操作组。第二条规则用 `right` 把按钮放在左侧操作组的右边。恢复右侧操作组后，按钮回到上图位置。三个状态都只有一个「下载视频」按钮。
+
+![在同一页临时隐藏右侧操作组，按钮跟随左侧操作组](img/extension-browser-bilibili-mount-fallback.png)
 
 ### 字段和位置
 
@@ -93,9 +104,11 @@
 | --- | --- |
 | `id` | 必填，非空，在同一扩展的所有脚本中唯一。宿主以 `identity + anchorId` 定位解析脚本，脚本用 `ctx.anchor?.id` 区分同一网址上的不同动作。 |
 | `urls`、`excludeUrls` | 可选的页面匹配与排除规则。`urls` 为空时继承脚本的 `match.urls`，排除优先。实际下载目标始终要通过脚本的 `match.urls`。 |
-| `selectors` | 按顺序尝试 CSS 选择器。取第一个能找到可见且具有有效目标的选择器。某个选择器失效时继续尝试后面的项。`video-card >>> .actions` 表示进入开放的 Shadow DOM 查找元素。 |
-| `all` | 默认只取第一处有效匹配。设为 `true` 时，为选中的选择器匹配到的每个有效元素各挂载一次。 |
-| `placement`、`offset` | 默认位置为 `afterend`。可用 `{ "x": 0, "y": 0 }` 微调位置，单位为 CSS 像素，向右和向下为正。 |
+| `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得有效下载地址的规则。 |
+| `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
+| `mounts[].placement` | 相对当前目标的位置，默认 `afterend`。可用值见下表。 |
+| `mounts[].offset` | 可选的 `{ "x": 0, "y": 0 }`，单位为 CSS 像素，向右和向下为正。 |
+| `mounts[].all` | 默认只取第一处有效匹配。设为 `true` 时，为当前规则匹配的每个有效元素各挂载一次，后续规则仍不生效。 |
 | `source` | 省略时解析当前页面。提供时，从挂载元素出发依次执行可选的 `closest`、`selector`，最后读取 `attribute`。只接受 `href`、`src` 或 `data-*`，用页面基地址补全相对 URL。 |
 | `cookies` | 可选布尔值，默认关闭。仅 `true` 允许该锚点在点击后请求适用的 Cookie。同一脚本下的其他按钮独立声明。 |
 | `title` | 可选的纯文本，紧跟 Gopeed 图标显示。留空时只显示图标。悬停或键盘聚焦时显示动作和扩展 `title`，缺省动作使用浏览器扩展本地化的「下载」。 |
@@ -107,7 +120,9 @@
 | `left`、`right`、`top`、`bottom` | 浮在目标元素外侧，对齐相应边的中点 | 是 |
 | `top-left`、`top-right`、`bottom-left`、`bottom-right` | 浮在目标元素内部的角落。省略选择器时固定到视口的对应角落 | 否 |
 
-浏览器扩展统一绘制 Gopeed 图标、提示和面板，动作与提供方以纯文本展示。下载扩展无需提供可在网页访问的图标。首版只开放位置、目标和动作文案，不接受自定义样式、HTML 或网页脚本。扩展代码在 Gopeed 内执行。
+只有视口角落可以省略 `selector`。这条规则必须放在 `mounts` 最后，不能开启 `all`，所属锚点也不能声明 `source`。
+
+浏览器扩展统一绘制 Gopeed 图标、提示和面板，动作与提供方以纯文本展示。下载扩展无需提供可在网页访问的图标。扩展作者只需声明挂载位置、下载目标和可选的动作文案。
 
 ### 列表和固定入口
 
@@ -118,9 +133,7 @@
   {
     "id": "card",
     "urls": ["https://www.bilibili.com/"],
-    "selectors": [".video-card .cover"],
-    "all": true,
-    "placement": "top-right",
+    "mounts": [{ "selector": ".video-card .cover", "placement": "top-right", "all": true }],
     "source": {
       "closest": ".video-card",
       "selector": "a[href*='/video/']",
@@ -130,8 +143,7 @@
   {
     "id": "corner",
     "urls": ["*://*.bilibili.com/video/*"],
-    "placement": "bottom-right",
-    "offset": { "x": -8, "y": -8 }
+    "mounts": [{ "placement": "bottom-right", "offset": { "x": -8, "y": -8 } }]
   }
 ]
 ```
@@ -273,6 +285,7 @@ gopeed.events.onResolve(async (ctx) => {
 | --- | --- | --- |
 | `res.options` | `Setting[]`，可选 | 声明该解析结果有哪些批量设置。 |
 | `res.files[].options` | `Setting[]`，可选 | 声明该文件有哪些设置以及真实可用值。文件须提供独立的 `req`。 |
+| `res.files[].name` | `string`，必填 | 沿用现有的默认文件名。已勾选文件可随画质选择使用候选项的 `fileName`。 |
 | `res.files[].title` | `string`，可选 | 浏览器文件树的显示标题，如分 P 名。未填时直接展示文件名。标题不参与保存路径或文件命名。 |
 | `res.files[].thumbnail` | `{ url: string }`，可选 | 文件行的缩略图地址。 |
 | `res.files[].req.extensionOptions` | `Record<string, string \| number \| boolean \| string[] \| number[]>`，可选 | 解析时携带默认选值，确认时携带最终选值。数组元素必须同类型，且不能重复。 |
@@ -294,7 +307,7 @@ gopeed.events.onResolve(async (ctx) => {
 
 ### B 站分 P 的画质与文件名
 
-在 `onResolve` 中按分 P 获取实际可用的视频轨道，按画质编号去重。批量候选取所有分 P 的并集，各文件保留自己的候选和默认值。扩展用数字表示画质编号，用 `label` 显示给用户。以下是一个文件的返回片段，省略了标题、封面及刷新地址所需的部分标签。
+在 `onResolve` 中按分 P 获取实际可用的视频轨道，按画质编号去重。批量候选取所有分 P 的并集，各文件保留自己的候选和默认值。扩展用数字表示画质编号，用 `label` 显示给用户。以下是一个文件的返回片段，简化了文件名，省略了封面及刷新地址所需的部分标签。
 
 ```json
 {
@@ -440,6 +453,7 @@ gopeed.events.onStart(async ({ task }) => {
 | 场景 | 观察结果 |
 | --- | --- |
 | 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「下载视频 · 由 哔哩哔哩 提供」，站点的举报、笔记和更多菜单正常加载。 |
+| 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
 | 选择与取消 | 只勾选前两集，批量选 360P，第二集单独选 480P。两行文件名和计数同步变化。关闭面板后没有创建任务。 |
 | 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
@@ -455,8 +469,8 @@ gopeed.events.onStart(async ({ task }) => {
 | 组件 | 要交付的行为 | 验收重点 |
 | --- | --- | --- |
 | Gopeed 内核 | 校验 manifest，提供目录和定向解析接口，保存任务选择 | `id` 在扩展内唯一，锚点只能属于带 `match.urls` 的 `onResolve`。禁用扩展、非法地址和空解析结果均不建任务。单任务、批量、分组、恢复和重试均保留选值。 |
-| JS SDK | 公开锚点、选项和请求类型，提供 `getBrowserAnchors()` 与 `resolveBrowserAnchor()` | 目录请求不带页面 URL，`cookies` 是锚点的可选布尔字段，扩展收到正确的 `ctx.anchor?.id`，省略新字段的旧扩展保持兼容。 |
-| 浏览器扩展 | 复用当前连接，挂载统一入口，在隔离的面板中展示并提交选项 | 验证多个提供方、延迟加载、滚动定位、节点替换、重复点击、预览断线和部分任务创建。补齐完整桌面 IPC 与 Firefox 实站联调。 |
+| JS SDK | 公开锚点、选项和请求类型，提供 `getBrowserAnchors()` 与 `resolveBrowserAnchor()` | 目录请求不带页面 URL，`mounts` 按顺序保留各自的选择器和位置，`cookies` 是锚点的可选布尔字段，扩展收到正确的 `ctx.anchor?.id`，省略新字段的旧扩展保持兼容。 |
+| 浏览器扩展 | 复用当前连接，挂载统一入口，在隔离的面板中展示并提交选项 | 验证候选位置切换与恢复、多个提供方、延迟加载、滚动定位、节点替换、重复点击、预览断线和部分任务创建。补齐完整桌面 IPC 与 Firefox 实站联调。 |
 | Gopeed 客户端 | 在原生文件树提供资源级和文件级选择、封面与创建校验 | 对照浏览器端检查适用计数、勾选变化、重置、条件失效、附件混排和窄窗口。 |
 | 下载扩展 | B 站先验证单集、分 P、画质和合并。YouTube 后续验证播放列表、音轨、字幕与附件 | 仅列出可用候选或明确标为偏好。重试沿用已保存的选择，指定轨道消失时给出可读错误。 |
 
