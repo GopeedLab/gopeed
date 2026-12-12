@@ -130,7 +130,7 @@ class AppDensity {
   /// a step larger than they were so a default window is readable without
   /// touching the interface scale.
   static const AppDensity desktop = AppDensity(
-    bodyFontSize: 14,
+    bodyFontSize: 15,
     metaFontSize: 12,
     metaLineHeight: 1.2,
     metaIconSize: 12,
@@ -139,7 +139,7 @@ class AppDensity {
     titleFontSize: 15,
     actionIconSize: 16,
     actionButtonSize: 28,
-    actionTapTarget: 32,
+    actionTapTarget: 28,
     cardPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     cardIconSize: 32,
     cardIconGlyphSize: 20,
@@ -163,7 +163,10 @@ class AppDensity {
     actionIconSize: 18,
     actionButtonSize: 32,
     actionTapTarget: 48,
-    cardPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    // The 48 dp touch target around a 32 px icon already supplies 8 px on each
+    // side, so the card does not need its own 16 px padding on top of it: the
+    // icon keeps 16 px from the card edge and the name gets the room back.
+    cardPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     cardIconSize: 36,
     cardIconGlyphSize: 22,
     rowHeight: 44,

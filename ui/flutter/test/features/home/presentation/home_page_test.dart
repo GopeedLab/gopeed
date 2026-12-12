@@ -219,7 +219,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   for (final width in [390.0, 700.0, 1100.0]) {

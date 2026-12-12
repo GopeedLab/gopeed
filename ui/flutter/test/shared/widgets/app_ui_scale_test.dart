@@ -1,13 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gopeed/shared/widgets/app_ui_scale.dart';
 
 /// The scale is a native desktop setting; widget tests default to Android.
-void _useDesktopPlatform() {
-  debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-  addTearDown(() => debugDefaultTargetPlatformOverride = null);
-}
+///
+/// The platform is set through [TargetPlatformVariant], not `addTearDown`: the
+/// variant restores `debugDefaultTargetPlatformOverride` inside the test body,
+/// before the binding checks that every debug variable is unset again.
+final TargetPlatformVariant _desktop = TargetPlatformVariant.only(TargetPlatform.windows);
 
 void _useWindow(WidgetTester tester) {
   tester.view.physicalSize = const Size(1000, 700);
@@ -44,16 +44,14 @@ void main() {
   });
 
   testWidgets('100% leaves the tree alone', (tester) async {
-    _useDesktopPlatform();
     _useWindow(tester);
     final child = Container(key: const ValueKey('child'));
     await tester.pumpWidget(_host(percent: 100, child: child));
     expect(tester.widget<MediaQuery>(find.byType(MediaQuery).last).data.size, const Size(1000, 700));
     expect(find.byKey(const ValueKey('child')), findsOneWidget);
-  });
+  }, variant: _desktop);
 
   testWidgets('a step shrinks the logical space and keeps the system text scale', (tester) async {
-    _useDesktopPlatform();
     _useWindow(tester);
     late Size logicalSize;
     late TextScaler scaler;
@@ -72,10 +70,9 @@ void main() {
     expect(logicalSize, const Size(800, 560));
     // The window scale multiplies with the system setting, it does not replace it.
     expect(scaler.scale(10), moreOrLessEquals(13));
-  });
+  }, variant: _desktop);
 
   testWidgets('the full window area still receives pointers after scaling', (tester) async {
-    _useDesktopPlatform();
     _useWindow(tester);
     final taps = <Offset>[];
     await tester.pumpWidget(
@@ -93,10 +90,9 @@ void main() {
     await tester.tapAt(const Offset(995, 695));
     await tester.pump();
     expect(taps, hasLength(1));
-  });
+  }, variant: _desktop);
 
   testWidgets('a widget at the window edge is still reachable', (tester) async {
-    _useDesktopPlatform();
     _useWindow(tester);
     var tapped = false;
     await tester.pumpWidget(
@@ -119,7 +115,7 @@ void main() {
     expect(corner.dy, moreOrLessEquals(700, epsilon: 0.5));
     await tester.tap(find.byKey(const ValueKey('corner')));
     expect(tapped, isTrue);
-  });
+  }, variant: _desktop);
 
   test('the scale only applies to a native desktop window', () {
     for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
@@ -134,8 +130,6 @@ void main() {
 
   testWidgets('a stored 150% does not enlarge a mobile build', (tester) async {
     _useWindow(tester);
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     late Size logicalSize;
     await tester.pumpWidget(
       _host(
@@ -150,5 +144,5 @@ void main() {
     );
     // The layout keeps the whole window: mobile follows the system font size.
     expect(logicalSize, const Size(1000, 700));
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }
