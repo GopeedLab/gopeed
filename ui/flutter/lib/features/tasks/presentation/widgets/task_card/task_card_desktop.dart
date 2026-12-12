@@ -86,7 +86,9 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
       child: GestureDetector(
         onTapUp: _handleTap,
         child: Container(
-          height: AppDesignTokens.taskRowHeight,
+          // A minimum, not a fixed height: a large system text size makes the
+          // name, the meta line and the actions taller than the row was drawn.
+          constraints: const BoxConstraints(minHeight: AppDesignTokens.taskRowHeight),
           decoration: BoxDecoration(
             borderRadius: radius,
             boxShadow: widget.selected
@@ -97,18 +99,21 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
             borderRadius: radius,
             clipBehavior: Clip.hardEdge,
             child: Stack(
-              fit: StackFit.expand,
               children: [
-                ColoredBox(color: baseColor),
+                Positioned.fill(child: ColoredBox(color: baseColor)),
                 if (_hovered)
-                  IgnorePointer(
-                    child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                    ),
                   ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(color: _hovered ? palette.border : borderColor),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(color: _hovered ? palette.border : borderColor),
+                      ),
                     ),
                   ),
                 ),
@@ -137,8 +142,8 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       TaskCardIcon(task: task, expanded: widget.expanded),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: SizedBox(
-                          height: task.status == TaskStatus.completed ? 46 : null,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: task.status == TaskStatus.completed ? 46 : 0),
                           child: task.status == TaskStatus.completed
                               ? _CompletedContent(
                                   task: task,
@@ -192,12 +197,14 @@ class _ProgressContent extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: TaskCardFooter.bottomPadding),
-        SizedBox(
-          height: 21,
+        // 6 above, 10 below: with the 28 px action row and the footer's own
+        // gaps this lands on the 72 px row at the default text size.
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -206,7 +213,12 @@ class _ProgressContent extends StatelessWidget {
                   task.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: AppDensity.of(context).bodyFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -272,11 +284,11 @@ class _CompletedContent extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 21,
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -285,7 +297,12 @@ class _CompletedContent extends StatelessWidget {
                   task.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: AppDensity.of(context).bodyFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),

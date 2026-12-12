@@ -703,8 +703,10 @@ void main() {
 
     expect(_fieldText(tester, 'create-task-rename-input'), isEmpty);
     final createButton = tester.widget<AppLoadingButton>(find.byKey(const ValueKey('resolve-create-button')));
-    expect(createButton.child, isA<SizedBox>());
-    expect((createButton.child as SizedBox).width, 68);
+    // A minimum width, so a large system text size widens the button instead
+    // of breaking the label in the middle of a word.
+    expect(createButton.child, isA<ConstrainedBox>());
+    expect((createButton.child as ConstrainedBox).constraints.minWidth, 68);
     expect(
       find.descendant(of: find.byKey(const ValueKey('resolve-create-button')), matching: find.text('Create')),
       findsOneWidget,

@@ -28,6 +28,7 @@ import '../../../../shared/widgets/app_number_input.dart';
 import '../../../../shared/widgets/app_path_picker_field.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
+import '../../../../shared/widgets/app_ui_scale.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/responsive_menu_layout.dart';
 import '../../../../l10n/l10n.dart';
@@ -42,6 +43,7 @@ import '../widgets/download_categories_setting.dart';
 import '../widgets/mcp_agent_setup.dart';
 import '../widgets/settings_language_select.dart';
 import '../widgets/settings_startup_window_select.dart';
+import '../widgets/settings_ui_scale_select.dart';
 import '../widgets/settings_content_frame.dart';
 import '../widgets/settings_item.dart';
 import '../widgets/settings_list_editor.dart';
@@ -343,6 +345,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       },
                     ),
                   ),
+                  // The scale is a native desktop concern: mobile follows the
+                  // system font and display size, and the web browser has its
+                  // own page zoom.
+                  if (AppUiScaleLevels.appliesToCurrentPlatform)
+                    SettingsItem(
+                      title: context.l10n.uiScale,
+                      subtitle: context.l10n.uiScaleDescription,
+                      child: SettingsUiScaleSelect(
+                        value: ref.watch(appAppearanceControllerProvider).uiScalePercent,
+                        onChanged: (percent) {
+                          ref.read(appAppearanceControllerProvider.notifier).setUiScalePercent(percent);
+                          _mutateConfig((next) => next.extra.uiScalePercent = percent);
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),

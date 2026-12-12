@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Khởi động thu nhỏ",
   "startupWindowTray": "Khởi động ở khay hệ thống",
   "startupWindowMenuBar": "Chạy trên thanh menu",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Cấu hình hạt giống",
   "seedKeep": "Giữ hạt giống cho đến khi tay dừng lại",
   "seedRatio": "Tốc độ Hạt giống",

@@ -164,6 +164,8 @@
   "startupWindowMinimized": "Iniciar minimizado",
   "startupWindowTray": "Iniciar en la bandeja",
   "startupWindowMenuBar": "Ejecutar en la barra de menús",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Configuración de Semilla",
   "seedKeep": "Mantener sembrado",
   "seedRatio": "Ratio de semilla",

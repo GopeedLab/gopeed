@@ -11,6 +11,9 @@ class TaskFailureIndicator extends StatelessWidget {
   const TaskFailureIndicator({super.key, required this.task, this.inFooter = false});
 
   static const footerSize = 30.0;
+
+  /// Space the footer meta text has to keep clear for the icon and its gap.
+  static const iconInset = 28.0;
   final TaskRecord task;
   final bool inFooter;
 

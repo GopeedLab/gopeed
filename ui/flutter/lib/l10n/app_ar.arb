@@ -164,6 +164,8 @@
   "startupWindowMinimized": "البدء مصغّرًا",
   "startupWindowTray": "البدء في علبة النظام",
   "startupWindowMenuBar": "التشغيل في شريط القوائم",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "إعدادات المشاركة",
   "seedKeep": "الاستمرار في المشاركة حتى الإيقاف اليدوي",
   "seedRatio": "نسبة المشاركة",
