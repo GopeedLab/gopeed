@@ -2,6 +2,7 @@ package download
 
 import (
 	"encoding/json"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -62,12 +63,14 @@ type Task struct {
 	Protocol string               `json:"protocol"`
 	Meta     *fetcher.FetcherMeta `json:"meta"`
 	// ParentID identifies the independently stored group.
-	ParentID  string      `json:"parentId,omitempty"`
-	Status    base.Status `json:"status"`
-	Uploading bool        `json:"uploading"`
-	Progress  *Progress   `json:"progress"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	ParentID string      `json:"parentId,omitempty"`
+	Status   base.Status `json:"status"`
+	// Error records the most recent failed download attempt.
+	Error     *TaskError `json:"error,omitempty"`
+	Uploading bool       `json:"uploading"`
+	Progress  *Progress  `json:"progress"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 	// DoneAt is the time when the task completed; nil if it has never
 	// finished. A done task never leaves the done state, so the value is
 	// written once and kept.
@@ -180,14 +183,19 @@ func (t *Task) Name() string {
 	return t.Meta.Res.Files[0].Name
 }
 
+type taskJSON Task
+
 func (t *Task) MarshalJSON() ([]byte, error) {
-	type rawTaskType Task
+	if t.statusLock != nil {
+		t.statusLock.Lock()
+		defer t.statusLock.Unlock()
+	}
 	jsonTask := struct {
-		*rawTaskType
+		*taskJSON
 		Name  string     `json:"name"`
 		Group *TaskGroup `json:"group,omitempty"`
 	}{
-		(*rawTaskType)(t),
+		(*taskJSON)(t),
 		t.Name(),
 		t.group,
 	}
@@ -205,8 +213,43 @@ func (t *Task) updateStatus(status base.Status) {
 	}
 }
 
+func (t *Task) fail(err error) {
+	t.updateStatus(base.DownloadStatusError)
+	t.Error = newTaskError(err)
+}
+
+// TaskError stores a stable code and the original error text.
+type TaskError struct {
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+}
+
+func newTaskError(err error) *TaskError {
+	if err == nil {
+		return nil
+	}
+
+	failure := &TaskError{Code: fetcher.ErrorCodeUnknown, Detail: err.Error()}
+	var coded fetcher.CodedError
+	if errors.As(err, &coded) {
+		if code := coded.TaskErrorCode(); code != "" {
+			failure.Code = code
+		}
+	}
+	return failure
+}
+
 func (t *Task) clone() *Task {
-	return util.DeepClone(t)
+	if t.statusLock != nil {
+		t.statusLock.Lock()
+		defer t.statusLock.Unlock()
+	}
+	return t.cloneLocked()
+}
+
+// cloneLocked copies the persisted fields when the caller holds statusLock.
+func (t *Task) cloneLocked() *Task {
+	return (*Task)(util.DeepClone((*taskJSON)(t)))
 }
 
 func (t *Task) updateSpeed(downloaded int64, usedTime float64) int64 {

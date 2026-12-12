@@ -317,6 +317,7 @@
   "completed": "Completed",
   "waiting": "Waiting",
   "taskFailed": "Task failed",
+  "downloadDiskFull": "Not enough disk space",
   "unknownSize": "Unknown size",
   "secondsRemaining": "{count, plural, =1{1 second remaining} other{{count} seconds remaining}}",
   "minutesRemaining": "{count, plural, =1{1 minute remaining} other{{count} minutes remaining}}",

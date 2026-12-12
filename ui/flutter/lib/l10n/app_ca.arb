@@ -284,6 +284,7 @@
   "completed": "Completat",
   "waiting": "Esperant",
   "taskFailed": "La tasca ha fallat",
+  "downloadDiskFull": "No hi ha prou espai al disc",
   "unknownSize": "Mida desconeguda",
   "secondsRemaining": "{count} segons restants",
   "minutesRemaining": "{count} minuts restants",

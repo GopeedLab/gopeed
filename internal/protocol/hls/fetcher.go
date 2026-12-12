@@ -173,6 +173,7 @@ func (f *Fetcher) Meta() *fetcher.FetcherMeta {
 }
 
 func (f *Fetcher) Resolve(req *base.Request) (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.meta.Req = req
@@ -387,7 +388,8 @@ func (f *Fetcher) existingOutputNameLocked() string {
 	return ""
 }
 
-func (f *Fetcher) Start() error {
+func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	if f.closed {
 		f.mu.Unlock()
@@ -579,7 +581,7 @@ func (f *Fetcher) supervise(run *hlsRun) {
 	}
 	f.clearActiveRun(run)
 	select {
-	case f.DoneCh <- err:
+	case f.DoneCh <- fetcher.WithCommonErrorCode(err):
 	default:
 	}
 }
@@ -718,7 +720,7 @@ func (f *Fetcher) tryGetSegment(run *hlsRun, seg *Segment) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("segment %s: unexpected status %d", seg.URI, resp.StatusCode)
+		return nil, fmt.Errorf("segment %s: %w", seg.URI, &httpclient.StatusError{Code: resp.StatusCode})
 	}
 	reader := &stallReader{rc: resp.Body, timeout: f.timeout()}
 	var buf bytes.Buffer
@@ -769,7 +771,7 @@ func (f *Fetcher) fetchKey(run *hlsRun, key *Key) ([]byte, error) {
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			resp.Body.Close()
-			err = fmt.Errorf("key %s: unexpected status %d", key.URI, resp.StatusCode)
+			err = fmt.Errorf("key %s: %w", key.URI, &httpclient.StatusError{Code: resp.StatusCode})
 			continue
 		}
 		data, err = io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -803,7 +805,8 @@ func (f *Fetcher) merge(run *hlsRun) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
 		return err
 	}
-	partPath := target + tempDirPrefix + run.stagingID + ".part"
+	// The output basename may already use the full volume limit.
+	partPath := filepath.Join(filepath.Dir(target), tempDirPrefix+run.stagingID+".part")
 	out, err := os.Create(partPath)
 	if err != nil {
 		return err
@@ -949,7 +952,7 @@ func (f *Fetcher) fetchText(ctx context.Context, method, u string) (string, stri
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", "", fmt.Errorf("unexpected status %d for %s", resp.StatusCode, u)
+		return "", "", fmt.Errorf("playlist %s: %w", u, &httpclient.StatusError{Code: resp.StatusCode})
 	}
 	data, err := io.ReadAll(io.LimitReader(&stallReader{rc: resp.Body, timeout: f.timeout()}, maxPlaylistSize))
 	if err != nil {
