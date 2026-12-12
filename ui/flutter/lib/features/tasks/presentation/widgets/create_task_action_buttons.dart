@@ -37,9 +37,11 @@ class CreateTaskActionButtons extends StatelessWidget {
         SecondaryButton(
           key: cancelButtonKey,
           onPressed: submitting ? null : onCancel,
-          child: SizedBox(
-            width: _actionContentWidth,
-            child: Center(child: Text(cancelLabel)),
+          // A minimum, not a fixed width: at a large system text size a fixed
+          // 68 px box breaks the label in the middle of a word.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: _actionContentWidth),
+            child: Center(child: Text(cancelLabel, maxLines: 1, softWrap: false)),
           ),
         ),
         AppLoadingButton(
@@ -47,9 +49,9 @@ class CreateTaskActionButtons extends StatelessWidget {
           onPressed: onSubmit,
           loading: submitting,
           variant: AppLoadingButtonVariant.primary,
-          child: SizedBox(
-            width: _actionContentWidth,
-            child: Center(child: Text(submitLabel)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: _actionContentWidth),
+            child: Center(child: Text(submitLabel, maxLines: 1, softWrap: false)),
           ),
         ),
       ],
