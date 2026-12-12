@@ -118,7 +118,7 @@ func TestBTCreateDirectValidatesSelectedFiles(t *testing.T) {
 	uri := buildTestTorrentDataURI(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
-			{Length: 10, Path: []string{"readme.txt"}},
+			{Length: 16 * 1024, Path: []string{"readme.txt"}},
 			{Length: 10, Path: []string{dir258, "video.mp4"}},
 		},
 	})

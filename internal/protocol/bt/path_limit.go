@@ -75,8 +75,32 @@ func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, 
 			}
 		}
 	}
+	// An empty selection and a selection containing every file both mean all
+	// files. In those cases there is no need to calculate piece dependencies.
+	allSelected := len(selected) == 0 || len(selectionSet) == len(files)
+	if !allSelected {
+		pieces := make(map[int]struct{})
+		for idx := range selectionSet {
+			file := &files[idx]
+			for piece := file.BeginPieceIndex(info.PieceLength); piece < file.EndPieceIndex(info.PieceLength); piece++ {
+				pieces[piece] = struct{}{}
+			}
+		}
+		for i := range files {
+			if selectionSet[i] {
+				continue
+			}
+			file := &files[i]
+			for piece := file.BeginPieceIndex(info.PieceLength); piece < file.EndPieceIndex(info.PieceLength); piece++ {
+				if _, ok := pieces[piece]; ok {
+					selectionSet[i] = true
+					break
+				}
+			}
+		}
+	}
 	for fileIndex, file := range files {
-		if len(selected) > 0 && !selectionSet[fileIndex] {
+		if !allSelected && !selectionSet[fileIndex] {
 			continue
 		}
 		_, relPath := torrentFileLayout(info, file)

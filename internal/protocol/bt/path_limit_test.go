@@ -259,7 +259,7 @@ func TestFetcherValidatePathHonorsSelectedFiles(t *testing.T) {
 	_, dataURI := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
-			{Length: 10, Path: []string{"readme.txt"}},
+			{Length: 16 * 1024, Path: []string{"readme.txt"}},
 			{Length: 10, Path: []string{dir258, "video.mp4"}},
 		},
 	})
@@ -347,5 +347,52 @@ func TestFetcherStartRejectsOverlongSubdirFromMagnet(t *testing.T) {
 	}
 	if _, statErr := os.Stat(downloadDir); !os.IsNotExist(statErr) {
 		t.Fatalf("expected download directory %q not to be created on magnet validation failure", downloadDir)
+	}
+}
+
+func TestValidateTorrentPathsPieceSharingUsesOriginalSelection(t *testing.T) {
+	const pieceLen = 16 * 1024
+	// a covers pieces 0-1, b pieces 1-2 and c piece 2 only: b shares a piece with a
+	// and c shares one only with b.
+	files := func(b, c string) metainfo.Info {
+		return metainfo.Info{
+			Name:        "bundle",
+			PieceLength: pieceLen,
+			Files: []metainfo.FileInfo{
+				{Length: pieceLen + 100, Path: []string{"a", "a.bin"}},
+				{Length: pieceLen, Path: []string{b, "b.bin"}},
+				{Length: 100, Path: []string{c, "c.bin"}},
+			},
+		}
+	}
+	const limit = 10
+	long := strings.Repeat("x", 20)
+	for _, tc := range []struct {
+		name     string
+		b, c     string
+		selected []int
+		wantSeg  string
+	}{
+		{"neighbour sharing a piece is validated", long, "c", []int{0}, long},
+		{"neighbour of a neighbour is not pulled in", "b", long, []int{0}, ""},
+		{"selected overlong file fails", "b", long, []int{2}, long},
+		{"file sharing a piece with the selection is validated", "b", long, []int{1}, long},
+		{"every file selected validates all", "b", long, []int{0, 1, 2}, long},
+		{"empty selection validates all", "b", long, nil, long},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			info := files(tc.b, tc.c)
+			infoPtr := &info
+			err := validateTorrentPathsSelected(infoPtr, limit, "bytes", tc.selected)
+			if tc.wantSeg == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.wantSeg) {
+				t.Fatalf("error = %v, want one naming %q", err, tc.wantSeg)
+			}
+		})
 	}
 }
