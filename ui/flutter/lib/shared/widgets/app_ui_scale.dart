@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// The interface scale steps the appearance setting offers, in percent.
@@ -32,6 +33,18 @@ class AppUiScaleLevels {
   }
 
   static double factorOf(int percent) => normalize(percent) / 100;
+
+  /// The scale only applies to a native desktop window.
+  ///
+  /// Mobile follows the system font and display size, and a browser has its
+  /// own page zoom, so a value that was stored on another platform (a synced
+  /// config, a hand-edited one) must not enlarge those builds.
+  static bool appliesTo({required bool web, required TargetPlatform platform}) {
+    return !web &&
+        (platform == TargetPlatform.windows || platform == TargetPlatform.macOS || platform == TargetPlatform.linux);
+  }
+
+  static bool get appliesToCurrentPlatform => appliesTo(web: kIsWeb, platform: defaultTargetPlatform);
 }
 
 /// Scales the interface of a window root by [percent].
@@ -49,7 +62,7 @@ class AppUiScale extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final factor = AppUiScaleLevels.factorOf(percent);
+    final factor = AppUiScaleLevels.appliesToCurrentPlatform ? AppUiScaleLevels.factorOf(percent) : 1.0;
     if (factor == 1) return child;
     final media = MediaQuery.of(context);
     final size = media.size / factor;

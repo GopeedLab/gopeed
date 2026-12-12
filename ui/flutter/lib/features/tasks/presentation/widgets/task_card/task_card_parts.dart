@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart' show Colors, Icons;
 import 'package:flutter/widgets.dart';
 
@@ -102,26 +104,43 @@ class TaskCardFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final failed = task.status == TaskStatus.failed;
-    // Include the space around the status line in the tap target without
-    // changing the card height or moving the progress bar on failure.
+    final density = AppDensity.of(context);
+    // Center the failure icon on the last line of the meta text, whatever the
+    // text size is, then include the space around that line in the tap target
+    // without moving the progress bar on failure.
+    final metaHeight = density.metaFontSize * density.metaLineHeight;
+    final indicatorBottom = bottomPadding - (TaskFailureIndicator.footerSize - metaHeight) / 2;
+    // Line the icon up with the vertical center of the action column, whose
+    // box is as wide as the touch target; it was drawn for a 21 px action box.
+    final indicatorEnd = failed ? math.max(0.0, density.actionTapTarget / 2 - 10) : 0.0;
+    // The meta text stops before the reserved slot the icon occupies.
+    final metaEnd = failed ? indicatorEnd + TaskFailureIndicator.iconInset : 0.0;
     return Stack(
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
+          // Stretch, so a meta line that wrapped to two lines starts at the
+          // card's leading edge instead of being centered.
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(height: progressGap),
             TaskCardProgressBar(task: task),
             const SizedBox(height: 6),
             Padding(
               padding: EdgeInsetsDirectional.only(
-                end: failed ? TaskFailureIndicator.footerSize : 0,
+                end: metaEnd,
                 bottom: bottomPadding,
               ),
               child: _TaskCardProgressMeta(task: task),
             ),
           ],
         ),
-        if (failed) PositionedDirectional(end: 0, bottom: 0, child: TaskFailureIndicator(task: task, inFooter: true)),
+        if (failed)
+          PositionedDirectional(
+            end: indicatorEnd,
+            bottom: indicatorBottom,
+            child: TaskFailureIndicator(task: task, inFooter: true),
+          ),
       ],
     );
   }
@@ -220,7 +239,7 @@ class _TaskMetaLine extends StatelessWidget {
               const SizedBox(width: _MetaSeparator.gapBefore),
               for (final (index, value) in values.indexed) ...[
                 if (index > 0) _MetaSeparator(color: separatorColor),
-                _metaValueWidget(value, style),
+                _metaValueWidget(value, style, metaColor),
               ],
             ],
           );
@@ -240,7 +259,7 @@ class _TaskMetaLine extends StatelessWidget {
               children: [
                 for (final (index, value) in values.indexed) ...[
                   if (index > 0) _MetaSeparator(color: separatorColor, padded: false),
-                  _metaValueWidget(value, style),
+                  _metaValueWidget(value, style, metaColor),
                 ],
               ],
             ),
@@ -251,12 +270,12 @@ class _TaskMetaLine extends StatelessWidget {
   }
 }
 
-Widget _metaValueWidget(_MetaValue value, TextStyle style) {
+Widget _metaValueWidget(_MetaValue value, TextStyle style, Color color) {
   final icon = value.icon;
   if (icon == null) {
     return Text(value.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
   }
-  return _TaskTransferSpeed(icon: icon, value: value.text, color: style.color!);
+  return _TaskTransferSpeed(icon: icon, value: value.text, color: color);
 }
 
 class _MetaValue {

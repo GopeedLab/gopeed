@@ -1,6 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-
-import '../../core/utils/breakpoints.dart';
 
 class AppDesignTokens {
   const AppDesignTokens._();
@@ -126,17 +125,21 @@ class AppDensity {
   final double navTabMinHeight;
   final EdgeInsets navTabPadding;
 
+  /// The desktop list is drawn at 100% and read with a mouse, so the values
+  /// stay compact; the meta line, the action icons and the settings labels are
+  /// a step larger than they were so a default window is readable without
+  /// touching the interface scale.
   static const AppDensity desktop = AppDensity(
     bodyFontSize: 14,
-    metaFontSize: 10,
-    metaLineHeight: 1,
-    metaIconSize: 10,
-    labelFontSize: 13,
+    metaFontSize: 12,
+    metaLineHeight: 1.2,
+    metaIconSize: 12,
+    labelFontSize: 14,
     labelSecondaryFontSize: 12,
     titleFontSize: 15,
-    actionIconSize: 13,
-    actionButtonSize: 21,
-    actionTapTarget: 21,
+    actionIconSize: 16,
+    actionButtonSize: 28,
+    actionTapTarget: 32,
     cardPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     cardIconSize: 32,
     cardIconGlyphSize: 20,
@@ -171,6 +174,22 @@ class AppDensity {
     navTabPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 10),
   );
 
-  static AppDensity of(BuildContext context) =>
-      MediaQuery.sizeOf(context).width < Breakpoints.mobile ? mobile : desktop;
+  /// Resolves the sizes for the current platform.
+  ///
+  /// The touch sizes follow the platform, not the layout width: a tablet in
+  /// landscape uses the wide, multi-column layout and still needs 48 dp
+  /// targets on Android and 44 pt on iOS. A mouse-driven window keeps the
+  /// compact sizes at any width. The task cards pick their own variant from
+  /// the layout width, which is a separate decision.
+  static AppDensity of(BuildContext context) => resolve(platform: defaultTargetPlatform);
+
+  static AppDensity resolve({required TargetPlatform platform}) {
+    return isTouchPlatform(platform) ? mobile : desktop;
+  }
+
+  /// Android and iOS are touch platforms; a phone browser reports one of them,
+  /// so a touch browser gets the touch sizes too.
+  static bool isTouchPlatform(TargetPlatform platform) {
+    return platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+  }
 }
