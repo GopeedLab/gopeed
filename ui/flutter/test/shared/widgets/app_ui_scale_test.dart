@@ -1,6 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gopeed/shared/widgets/app_ui_scale.dart';
+
+/// The scale is a native desktop setting; widget tests default to Android.
+void _useDesktopPlatform() {
+  debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+  addTearDown(() => debugDefaultTargetPlatformOverride = null);
+}
 
 void _useWindow(WidgetTester tester) {
   tester.view.physicalSize = const Size(1000, 700);
@@ -37,6 +44,7 @@ void main() {
   });
 
   testWidgets('100% leaves the tree alone', (tester) async {
+    _useDesktopPlatform();
     _useWindow(tester);
     final child = Container(key: const ValueKey('child'));
     await tester.pumpWidget(_host(percent: 100, child: child));
@@ -45,6 +53,7 @@ void main() {
   });
 
   testWidgets('a step shrinks the logical space and keeps the system text scale', (tester) async {
+    _useDesktopPlatform();
     _useWindow(tester);
     late Size logicalSize;
     late TextScaler scaler;
@@ -66,6 +75,7 @@ void main() {
   });
 
   testWidgets('the full window area still receives pointers after scaling', (tester) async {
+    _useDesktopPlatform();
     _useWindow(tester);
     final taps = <Offset>[];
     await tester.pumpWidget(
@@ -86,6 +96,7 @@ void main() {
   });
 
   testWidgets('a widget at the window edge is still reachable', (tester) async {
+    _useDesktopPlatform();
     _useWindow(tester);
     var tapped = false;
     await tester.pumpWidget(
@@ -108,5 +119,36 @@ void main() {
     expect(corner.dy, moreOrLessEquals(700, epsilon: 0.5));
     await tester.tap(find.byKey(const ValueKey('corner')));
     expect(tapped, isTrue);
+  });
+
+  test('the scale only applies to a native desktop window', () {
+    for (final platform in [TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
+      expect(AppUiScaleLevels.appliesTo(web: false, platform: platform), isTrue, reason: '$platform');
+      expect(AppUiScaleLevels.appliesTo(web: true, platform: platform), isFalse, reason: 'web on $platform');
+    }
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS, TargetPlatform.fuchsia]) {
+      expect(AppUiScaleLevels.appliesTo(web: false, platform: platform), isFalse, reason: '$platform');
+      expect(AppUiScaleLevels.appliesTo(web: true, platform: platform), isFalse, reason: 'web on $platform');
+    }
+  });
+
+  testWidgets('a stored 150% does not enlarge a mobile build', (tester) async {
+    _useWindow(tester);
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    late Size logicalSize;
+    await tester.pumpWidget(
+      _host(
+        percent: 150,
+        child: Builder(
+          builder: (context) {
+            logicalSize = MediaQuery.sizeOf(context);
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    );
+    // The layout keeps the whole window: mobile follows the system font size.
+    expect(logicalSize, const Size(1000, 700));
   });
 }

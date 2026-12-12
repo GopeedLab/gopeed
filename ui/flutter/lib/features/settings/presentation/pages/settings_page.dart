@@ -28,6 +28,7 @@ import '../../../../shared/widgets/app_number_input.dart';
 import '../../../../shared/widgets/app_path_picker_field.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
+import '../../../../shared/widgets/app_ui_scale.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/responsive_menu_layout.dart';
 import '../../../../l10n/l10n.dart';
@@ -344,9 +345,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       },
                     ),
                   ),
-                  // The scale is a desktop concern: the mobile builds already
-                  // follow the system font and display size.
-                  if (!Util.isMobile())
+                  // The scale is a native desktop concern: mobile follows the
+                  // system font and display size, and the web browser has its
+                  // own page zoom.
+                  if (AppUiScaleLevels.appliesToCurrentPlatform)
                     SettingsItem(
                       title: context.l10n.uiScale,
                       subtitle: context.l10n.uiScaleDescription,

@@ -86,7 +86,9 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
       child: GestureDetector(
         onTapUp: _handleTap,
         child: Container(
-          height: AppDesignTokens.taskRowHeight,
+          // A minimum, not a fixed height: a large system text size makes the
+          // name, the meta line and the actions taller than the row was drawn.
+          constraints: const BoxConstraints(minHeight: AppDesignTokens.taskRowHeight),
           decoration: BoxDecoration(
             borderRadius: radius,
             boxShadow: widget.selected
@@ -97,7 +99,9 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
             borderRadius: radius,
             clipBehavior: Clip.hardEdge,
             child: Stack(
-              fit: StackFit.expand,
+              // Passthrough, so the row grows with its content while the
+              // backgrounds still fill whatever height that is.
+              fit: StackFit.passthrough,
               children: [
                 ColoredBox(color: baseColor),
                 if (_hovered)
@@ -137,8 +141,10 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       TaskCardIcon(task: task, expanded: widget.expanded),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: SizedBox(
-                          height: task.status == TaskStatus.completed ? 46 : null,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: task.status == TaskStatus.completed ? 46 : 0,
+                          ),
                           child: task.status == TaskStatus.completed
                               ? _CompletedContent(
                                   task: task,
@@ -192,12 +198,12 @@ class _ProgressContent extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: TaskCardFooter.bottomPadding),
-        SizedBox(
-          height: 21,
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -206,7 +212,12 @@ class _ProgressContent extends StatelessWidget {
                   task.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: AppDensity.of(context).bodyFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -272,11 +283,11 @@ class _CompletedContent extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 21,
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -285,7 +296,12 @@ class _CompletedContent extends StatelessWidget {
                   task.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: AppDensity.of(context).bodyFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),

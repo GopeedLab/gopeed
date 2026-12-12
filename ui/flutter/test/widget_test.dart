@@ -3665,6 +3665,10 @@ void main() {
   });
 
   testWidgets('resolved file selector uses aligned tree header and sortable columns', (WidgetTester tester) async {
+    // The tree is drawn at the desktop row height on a mouse platform; a touch
+    // platform gets the taller row it needs.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _setTestSize(tester, const Size(760, 620));
     var selected = <int>[];
     await tester.pumpWidget(
@@ -5221,8 +5225,10 @@ void main() {
     );
 
     // A taller row is the point of the mobile density: the actions carry a
-    // 48 dp touch target instead of a 20 px button.
-    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(120));
+    // 48 dp touch target instead of a 20 px button. The meta line takes a
+    // second line here (size on its own, then the two speeds and the status),
+    // which still keeps the row compact.
+    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(140));
   });
 
   testWidgets('piece map stays within narrow layouts and exposes a tapped range', (WidgetTester tester) async {
