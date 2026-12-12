@@ -7,6 +7,7 @@ import 'package:win32_registry/win32_registry.dart';
 import '../../util.dart';
 import '../../win32.dart';
 import '../browser_extension_host.dart';
+import '../firefox_manifest_dir.dart';
 
 final _hostExecName = 'host${Platform.isWindows ? '.exe' : ''}';
 
@@ -243,7 +244,15 @@ Future<String?> _getManifestPath(Browser browser) async {
       case Browser.edge:
         return path.join(home, '.config', 'microsoft-edge', 'NativeMessagingHosts', manifestName);
       case Browser.firefox:
-        return path.join(home, '.mozilla', 'native-messaging-hosts', manifestName);
+        final legacyDir = Directory(path.join(home, '.mozilla'));
+        return path.join(
+          firefoxLinuxManifestDir(
+            home: home,
+            xdgConfigHome: Platform.environment['XDG_CONFIG_HOME'],
+            legacyDirExists: await legacyDir.exists(),
+          ),
+          manifestName,
+        );
     }
   }
   return null;
