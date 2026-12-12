@@ -284,6 +284,7 @@
   "completed": "تکمیل شده",
   "waiting": "انتظار",
   "taskFailed": "شکست در کار",
+  "downloadDiskFull": "فضای دیسک کافی نیست",
   "unknownSize": "اندازه ناشناخته",
   "secondsRemaining": "{count} ثانیه باقی‌مانده",
   "minutesRemaining": "{count} دقیقه باقی‌مانده",

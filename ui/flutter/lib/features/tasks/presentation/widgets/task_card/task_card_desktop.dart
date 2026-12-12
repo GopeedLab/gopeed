@@ -75,7 +75,6 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
     final palette = AppPalette.of(context);
     final task = widget.task;
     final isDark = shad.Theme.of(context).brightness == Brightness.dark;
-    final isError = task.status == TaskStatus.failed;
     final borderColor = isDark ? palette.border : palette.border.withValues(alpha: 0.6);
     final baseColor = isDark ? palette.cardBg : palette.cardBg.withValues(alpha: 0.92);
     final hoverColor = palette.taskCardHoverBg;
@@ -114,7 +113,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                  padding: const EdgeInsets.symmetric(horizontal: 17),
                   child: Row(
                     children: [
                       AnimatedContainer(
@@ -139,7 +138,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: SizedBox(
-                          height: 46,
+                          height: task.status == TaskStatus.completed ? 46 : null,
                           child: task.status == TaskStatus.completed
                               ? _CompletedContent(
                                   task: task,
@@ -151,7 +150,6 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                                 )
                               : _ProgressContent(
                                   task: task,
-                                  isError: isError,
                                   isDark: isDark,
                                   onPause: widget.onPause,
                                   onResume: widget.onResume,
@@ -175,7 +173,6 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
 class _ProgressContent extends StatelessWidget {
   const _ProgressContent({
     required this.task,
-    required this.isError,
     required this.isDark,
     this.onPause,
     this.onResume,
@@ -184,7 +181,6 @@ class _ProgressContent extends StatelessWidget {
   });
 
   final TaskRecord task;
-  final bool isError;
   final bool isDark;
   final VoidCallback? onPause;
   final VoidCallback? onResume;
@@ -199,6 +195,7 @@ class _ProgressContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SizedBox(height: TaskCardFooter.bottomPadding),
         SizedBox(
           height: 21,
           child: Row(
@@ -218,10 +215,7 @@ class _ProgressContent extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        TaskCardProgressBar(task: task),
-        const SizedBox(height: 6),
-        TaskCardFooter(task: task, isError: isError),
+        TaskCardFooter(task: task),
       ],
     );
   }

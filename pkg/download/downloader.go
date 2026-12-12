@@ -570,9 +570,7 @@ func (d *Downloader) saveTaskLocked(task *Task) error {
 			return err
 		}
 	}
-	task.statusLock.Lock()
 	snapshot := task.clone()
-	task.statusLock.Unlock()
 	if err := d.storage.Put(bucketTask, task.ID, snapshot); err != nil {
 		d.Logger.Error().Stack().Err(err).Msgf("persist task failed: %s", task.ID)
 		return err
@@ -1220,8 +1218,7 @@ func (d *Downloader) Continue(filter *TaskFilter) (err error) {
 			if len(realContinueTasks) < needRunningCount {
 				realContinueTasks = append(realContinueTasks, task)
 			} else {
-				task.Status = base.DownloadStatusWait
-				d.waitTasks = append(d.waitTasks, task)
+				d.queueTaskForContinue(task)
 			}
 		}
 	}()
@@ -1243,6 +1240,16 @@ func (d *Downloader) Continue(filter *TaskFilter) (err error) {
 	return
 }
 
+// queueTaskForContinue queues an existing task. The caller holds d.lock.
+func (d *Downloader) queueTaskForContinue(task *Task) {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.Status != base.DownloadStatusRunning && task.Status != base.DownloadStatusDone {
+		task.Status = base.DownloadStatusWait
+		d.waitTasks = append(d.waitTasks, task)
+	}
+}
+
 // continueAll continue all tasks but does not affect tasks already running
 func (d *Downloader) continueAll() (err error) {
 	continuedTasks := make([]*Task, 0)
@@ -1257,8 +1264,7 @@ func (d *Downloader) continueAll() (err error) {
 				if len(continuedTasks) < remainCount {
 					continuedTasks = append(continuedTasks, task)
 				} else {
-					task.Status = base.DownloadStatusWait
-					d.waitTasks = append(d.waitTasks, task)
+					d.queueTaskForContinue(task)
 				}
 			}
 		}
@@ -1654,7 +1660,7 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 			}
 			task.statusLock.Lock()
 			if pauseErr != nil {
-				task.updateStatus(base.DownloadStatusError)
+				task.fail(pauseErr)
 				err = errors.Join(err, pauseErr)
 			}
 			task.statusLock.Unlock()
@@ -2044,7 +2050,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 				var snapshot *Task
 				if current {
 					task.Uploading = false
-					snapshot = task.clone()
+					snapshot = task.cloneLocked()
 				}
 				task.statusLock.Unlock()
 				task.lock.Unlock()
@@ -2107,9 +2113,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 		if err := d.captureTaskStats(task, false, true); err != nil {
 			d.Logger.Error().Stack().Err(err).Msgf("persist completed task stats failed, task id: %s", task.ID)
 		}
-		task.statusLock.Lock()
 		snapshot := task.clone()
-		task.statusLock.Unlock()
 		d.putTaskRecord(task, snapshot)
 		d.emit(EventKeyDone, task)
 		d.emit(EventKeyFinally, task, err)
@@ -2230,7 +2234,7 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 		task.lock.Unlock()
 		return
 	}
-	if !d.markTaskError(task) {
+	if !d.markTaskError(task, err) {
 		task.lock.Unlock()
 		return
 	}
@@ -2263,11 +2267,15 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 	if statsErr := d.captureTaskStats(task, false, true); statsErr != nil {
 		d.Logger.Warn().Err(statsErr).Msgf("persist failed task stats failed, task id: %s", task.ID)
 	}
-	if d.taskStatus(task) == base.DownloadStatusError {
-		if persistErr := d.putTaskRecord(task, task.clone()); persistErr != nil {
+	task.lifetime.mu.Lock()
+	task.statusLock.Lock()
+	if !task.lifetime.deleted.Load() && task.Status == base.DownloadStatusError {
+		if persistErr := d.storage.Put(bucketTask, task.ID, task.cloneLocked()); persistErr != nil {
 			d.Logger.Error().Stack().Err(persistErr).Msgf("persist failed task failed, task id: %s", task.ID)
 		}
 	}
+	task.statusLock.Unlock()
+	task.lifetime.mu.Unlock()
 	task.lock.Unlock()
 	if d.taskStatus(task) == base.DownloadStatusError {
 		d.releaseBlobTask(task)
@@ -2863,7 +2871,7 @@ func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher
 	return true
 }
 
-func (d *Downloader) markTaskError(task *Task) bool {
+func (d *Downloader) markTaskError(task *Task, err error) bool {
 	if task == nil || task.statusLock == nil {
 		return false
 	}
@@ -2872,7 +2880,7 @@ func (d *Downloader) markTaskError(task *Task) bool {
 	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning {
 		return false
 	}
-	task.updateStatus(base.DownloadStatusError)
+	task.fail(err)
 	task.runGeneration++
 	return true
 }

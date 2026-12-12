@@ -284,6 +284,7 @@
   "completed": "Zakończono",
   "waiting": "Czekam",
   "taskFailed": "Zadanie nie powiodło się",
+  "downloadDiskFull": "Za mało miejsca na dysku",
   "unknownSize": "Nieznany rozmiar",
   "secondsRemaining": "Pozostały {count} sekundy",
   "minutesRemaining": "Pozostały {count} minuty",
