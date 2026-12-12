@@ -185,6 +185,9 @@ func TestValidateTorrentPaths(t *testing.T) {
 
 func TestValidateTorrentPathsUsesExistingAncestor(t *testing.T) {
 	baseDir := t.TempDir()
+	if _, unit := maxFilenameLength(baseDir); unit == "characters" {
+		t.Skip("APFS/HFS accepts this UTF-16 length")
+	}
 	nonExistent := filepath.Join(baseDir, "nested", "not-created-yet")
 
 	got := existingAncestorDir(nonExistent)
@@ -209,6 +212,9 @@ func TestValidateTorrentPathsUsesExistingAncestor(t *testing.T) {
 }
 
 func TestFetcherValidatePathAndStartRejectOverlongSubdir(t *testing.T) {
+	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
+		t.Skip("APFS/HFS accepts this UTF-16 length")
+	}
 	dir258 := strings.Repeat("界", 86)
 	_, dataURI := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",
@@ -245,7 +251,47 @@ func TestFetcherValidatePathAndStartRejectOverlongSubdir(t *testing.T) {
 	}
 }
 
+func TestFetcherValidatePathHonorsSelectedFiles(t *testing.T) {
+	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
+		t.Skip("temporary filesystem counts filename characters")
+	}
+	dir258 := strings.Repeat("界", 86)
+	_, dataURI := buildSyntheticTorrent(t, metainfo.Info{
+		Name: "bundle",
+		Files: []metainfo.FileInfo{
+			{Length: 10, Path: []string{"readme.txt"}},
+			{Length: 10, Path: []string{dir258, "video.mp4"}},
+		},
+	})
+	h := btDownloadFetcher(t, nil)
+	h.meta.Req = &base.Request{URL: dataURI}
+	dir := filepath.Join(t.TempDir(), "out")
+	for _, tc := range []struct {
+		name     string
+		selected []int
+		wantErr  bool
+	}{
+		{name: "readme", selected: []int{0}},
+		{name: "video", selected: []int{1}, wantErr: true},
+		{name: "all", wantErr: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h.meta.Opts = &base.Options{SelectFiles: tc.selected}
+			err := h.ValidatePath(dir)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("ValidatePath = %v, want error=%t", err, tc.wantErr)
+			}
+			if err != nil && !strings.Contains(err.Error(), dir258) {
+				t.Fatalf("ValidatePath error %q does not name offending segment", err)
+			}
+		})
+	}
+}
+
 func TestFetcherStartRejectsOverlongSubdirFromMagnet(t *testing.T) {
+	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
+		t.Skip("APFS/HFS accepts this UTF-16 length")
+	}
 	dir258 := strings.Repeat("界", 86)
 	mi, _ := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/GopeedLab/gopeed/internal/controller"
@@ -141,7 +142,7 @@ func (f *Fetcher) Start() (err error) {
 	}
 
 	path := f.meta.Opts.Path
-	if err := validateTorrentPaths(f.torrent.Info(), path); err != nil {
+	if err := validateTorrentPaths(f.torrent.Info(), path, f.meta.Opts.SelectFiles); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(path, 0755); err != nil {
@@ -589,12 +590,16 @@ func removeUnselectedFile(downloadDir, torrentRoot, torrentPath string) error {
 	}
 	for _, candidate := range []string{name, name + ".part"} {
 		if err := util.SafeRemove(candidate); err != nil {
+			// A name the filesystem cannot represent was never created.
+			if errors.Is(err, syscall.ENAMETOOLONG) {
+				continue
+			}
 			return fmt.Errorf("remove unselected torrent file %q: %w", candidate, err)
 		}
 	}
 	for dir := filepath.Dir(name); dir != root && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 		entries, err := os.ReadDir(dir)
-		if os.IsNotExist(err) {
+		if os.IsNotExist(err) || errors.Is(err, syscall.ENAMETOOLONG) {
 			continue
 		}
 		if err != nil {
@@ -811,6 +816,10 @@ func (f *Fetcher) ValidatePath(downloadDir string) error {
 	}
 	f.mu.Lock()
 	var info *metainfo.Info
+	var selected []int
+	if f.meta.Opts != nil {
+		selected = f.meta.Opts.SelectFiles
+	}
 	if f.torrent != nil {
 		info = f.torrent.Info()
 	}
@@ -828,7 +837,7 @@ func (f *Fetcher) ValidatePath(downloadDir string) error {
 		}
 		info = &parsed
 	}
-	return validateTorrentPaths(info, downloadDir)
+	return validateTorrentPaths(info, downloadDir, selected)
 }
 
 func loadTorrentMetaInfo(req *base.Request) (*metainfo.MetaInfo, metainfo.Info, error) {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf16"
 
 	"github.com/anacrolix/torrent/metainfo"
 )
@@ -39,24 +40,50 @@ func existingAncestorDir(dir string) string {
 	}
 }
 
-func validateTorrentPaths(info *metainfo.Info, downloadDir string) error {
+func validateTorrentPaths(info *metainfo.Info, downloadDir string, selected ...[]int) error {
 	if info == nil || downloadDir == "" {
 		return nil
 	}
 	maxLen, unit := lookupMaxFilenameLength(downloadDir)
-	return validateTorrentPathsWithLimit(info, maxLen, unit)
+	var selection []int
+	if len(selected) > 0 {
+		selection = selected[0]
+	}
+	return validateTorrentPathsWithSelection(info, maxLen, unit, selection)
+}
+
+func utf16ComponentLength(name string) int { return len(utf16.Encode([]rune(name))) }
+
+func validateTorrentPathsWithSelection(info *metainfo.Info, maxLen int, unit string, selected []int) error {
+	return validateTorrentPathsSelected(info, maxLen, unit, selected)
 }
 
 func validateTorrentPathsWithLimit(info *metainfo.Info, maxLen int, unit string) error {
+	return validateTorrentPathsSelected(info, maxLen, unit, nil)
+}
+
+func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, selected []int) error {
 	if info == nil || maxLen <= 0 {
 		return nil
 	}
-	for _, file := range info.UpvertedFiles() {
+	files := info.UpvertedFiles()
+	selectionSet := make(map[int]bool)
+	if len(selected) > 0 {
+		for _, idx := range selected {
+			if idx >= 0 && idx < len(files) {
+				selectionSet[idx] = true
+			}
+		}
+	}
+	for fileIndex, file := range files {
+		if len(selected) > 0 && !selectionSet[fileIndex] {
+			continue
+		}
 		_, relPath := torrentFileLayout(info, file)
 		segments := splitPathSegments(relPath)
 		for i, seg := range segments {
 			isFile := i == len(segments)-1
-			segLen := filenameComponentLength(seg)
+			segLen := filenameComponentLengthForUnit(seg, unit)
 			if !isFile {
 				if segLen > maxLen {
 					return fmt.Errorf("torrent directory name %q exceeds filesystem limit (%d > %d %s)", seg, segLen, maxLen, unit)
@@ -67,7 +94,7 @@ func validateTorrentPathsWithLimit(info *metainfo.Info, maxLen int, unit string)
 				return fmt.Errorf("torrent file name %q exceeds filesystem limit (%d > %d %s)", seg, segLen, maxLen, unit)
 			}
 			if file.Length > 0 {
-				partLen := filenameComponentLength(seg + partFileSuffix)
+				partLen := filenameComponentLengthForUnit(seg+partFileSuffix, unit)
 				if partLen > maxLen {
 					return fmt.Errorf("torrent file name %q exceeds filesystem limit with %s suffix (%d > %d %s)", seg, partFileSuffix, partLen, maxLen, unit)
 				}
@@ -75,6 +102,13 @@ func validateTorrentPathsWithLimit(info *metainfo.Info, maxLen int, unit string)
 		}
 	}
 	return nil
+}
+
+func filenameComponentLengthForUnit(name, unit string) int {
+	if unit == "characters" || unit == "UTF-16 code units" {
+		return utf16ComponentLength(name)
+	}
+	return filenameComponentLength(name)
 }
 
 func splitPathSegments(relPath string) []string {
