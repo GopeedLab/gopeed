@@ -10,6 +10,8 @@ on:
       - "internal/**"
       - "pkg/**"
       - "ui/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/scripts/package_cli.sh"
       - ".github/workflows/test.yml"
       - "go.mod"
       - "go.sum"
@@ -22,6 +24,8 @@ on:
       - "internal/**"
       - "pkg/**"
       - "ui/**"
+      - ".github/workflows/build.yml"
+      - ".github/workflows/scripts/package_cli.sh"
       - ".github/workflows/test.yml"
       - "go.mod"
       - "go.sum"
@@ -365,3 +369,24 @@ jobs:
           rm -rf cmd/web/dist
           cp -r ui/flutter/build/web cmd/web/dist
           docker build -t gopeed .
+
+  build-cli:
+    name: Build CLI check
+    runs-on: ubuntu-latest
+    needs: [ test ]
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: Build and verify six CLI archives
+        run: bash .github/workflows/scripts/package_cli.sh 0.0.0-pr
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-dist
+          path: dist/cli/*.zip
+          if-no-files-found: error
