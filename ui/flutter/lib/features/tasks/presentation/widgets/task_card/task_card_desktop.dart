@@ -7,6 +7,7 @@ import '../../../../../core/window/app_window_chrome.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../domain/task_record.dart';
+import '../task_failure_indicator.dart';
 import 'task_card_parts.dart';
 
 class TaskCardDesktop extends StatefulWidget {
@@ -135,7 +136,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                             : const SizedBox.shrink(),
                       ),
                       TaskCardIcon(task: task, expanded: widget.expanded),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: SizedBox(
                           height: 46,
@@ -210,6 +211,7 @@ class _ProgressContent extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               if (listeningForUpdate) ...[const TaskUpdateListeningIndicator(), const SizedBox(width: 8)],
+              if (task.status == TaskStatus.failed) TaskFailureIndicator(task: task, size: 21),
               Row(mainAxisSize: MainAxisSize.min, children: _buildActionButtons(task, palette, isDark)),
             ],
           ),

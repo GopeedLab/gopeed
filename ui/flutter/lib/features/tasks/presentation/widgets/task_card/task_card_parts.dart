@@ -7,7 +7,6 @@ import '../../../../../shared/theme/app_palette.dart';
 import '../../../../../shared/widgets/app_tooltip.dart';
 import '../../../../../l10n/l10n.dart';
 import '../../task_record_localizations.dart';
-import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
@@ -59,22 +58,6 @@ class TaskCardIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    // Use the gap before the filename as part of the icon's touch target.
-    final fileIcon = SizedBox.square(
-      dimension: 44,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Container(
-          width: 32,
-          height: 32,
-          decoration: BoxDecoration(
-            color: palette.taskCardIconBg,
-            borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
-          ),
-          child: Icon(task.icon, size: 20, color: palette.textSecondary),
-        ),
-      ),
-    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -83,7 +66,18 @@ class TaskCardIcon extends StatelessWidget {
           Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 18, color: palette.textSecondary),
           const SizedBox(width: AppDesignTokens.space4),
         ],
-        if (task.status == TaskStatus.failed) TaskFailureIndicator(task: task, fileIcon: fileIcon) else fileIcon,
+        SizedBox(
+          width: 32,
+          height: 32,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
+            clipBehavior: Clip.hardEdge,
+            child: ColoredBox(
+              color: palette.taskCardIconBg,
+              child: Center(child: Icon(task.icon, size: 20, color: palette.textSecondary)),
+            ),
+          ),
+        ),
       ],
     );
   }

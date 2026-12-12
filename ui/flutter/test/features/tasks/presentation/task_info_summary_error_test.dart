@@ -6,10 +6,11 @@ import 'package:gopeed/features/tasks/presentation/task_record_localizations.dar
 import 'package:gopeed/features/tasks/presentation/widgets/task_info_summary.dart';
 import 'package:gopeed/l10n/l10n.dart';
 import 'package:gopeed/shared/theme/app_theme.dart';
+import 'package:gopeed/shared/widgets/app_copy_icon_button.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
-TaskRecord _task({TaskError? error, TaskStatus status = TaskStatus.failed}) => TaskRecord(
-  id: 'task-1',
+TaskRecord _task({String id = 'task-1', TaskError? error, TaskStatus status = TaskStatus.failed}) => TaskRecord(
+  id: id,
   name: 'ubuntu.iso',
   status: status,
   error: error,
@@ -38,12 +39,44 @@ Future<void> _pump(WidgetTester tester, TaskRecord task) async {
 void main() {
   const forbidden = TaskError(code: 'http_403', detail: 'request to upstream failed with status 403');
 
-  testWidgets('a failed task shows a short localized reason', (tester) async {
+  testWidgets('a failed task shows the HTTP code and expands its copyable detail on demand', (tester) async {
     await _pump(tester, _task(error: forbidden));
 
     expect(find.text('Error'), findsOneWidget);
-    expect(find.text('Access denied'), findsOneWidget);
+    expect(find.text('HTTP 403'), findsOneWidget);
     expect(find.text(forbidden.detail), findsNothing);
+    await tester.tap(find.text('HTTP 403'));
+    await tester.pumpAndSettle();
+    expect(find.text(forbidden.detail), findsOneWidget);
+    expect(tester.widget<AppCopyIconButton>(find.byType(AppCopyIconButton)).text, forbidden.detail);
+    await tester.tap(find.text('HTTP 403'));
+    await tester.pumpAndSettle();
+    expect(find.text(forbidden.detail), findsNothing);
+  });
+
+  testWidgets('a failed task keeps detail open across polling but not across tasks', (tester) async {
+    TaskRecord refreshed(String id) => _task(
+      id: id,
+      error: TaskError(code: 'unknown', detail: '530 Login incorrect'),
+    );
+    await _pump(tester, refreshed('one'));
+    await tester.tap(find.text('Task failed'));
+    await tester.pumpAndSettle();
+    await _pump(tester, refreshed('one'));
+    expect(find.text('530 Login incorrect'), findsOneWidget);
+    await _pump(tester, refreshed('two'));
+    expect(find.text('530 Login incorrect'), findsNothing);
+  });
+
+  testWidgets('a failed task without detail has no disclosure button', (tester) async {
+    await _pump(
+      tester,
+      _task(
+        error: const TaskError(code: 'http_404', detail: '   '),
+      ),
+    );
+    expect(find.text('HTTP 404'), findsOneWidget);
+    expect(find.byIcon(shad.LucideIcons.chevronDown), findsNothing);
   });
 
   testWidgets('a failed task shows a short network message', (tester) async {
@@ -57,11 +90,13 @@ void main() {
   test('failure codes are localized in Chinese', () {
     const messages = {
       'network_error': '连接失败',
-      'http_403': '访问被拒绝',
-      'http_404': '资源不存在',
-      'http_500': '服务器异常',
+      'http_403': 'HTTP 403',
+      'http_404': 'HTTP 404',
+      'http_500': 'HTTP 500',
       'http_418': 'HTTP 418',
       'disk_full': '磁盘空间不足',
+      'unknown': '任务失败',
+      'http_404x': '任务失败',
       'future_code': '任务失败',
     };
     final l10n = lookupAppLocalizations(const Locale('zh'));
@@ -84,7 +119,7 @@ void main() {
       await _pump(tester, _task(error: forbidden, status: status));
 
       expect(find.text('Error'), findsNothing);
-      expect(find.text('Access denied'), findsNothing);
+      expect(find.textContaining('HTTP 403'), findsNothing);
     });
   }
 }

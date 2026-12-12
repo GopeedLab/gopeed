@@ -4299,7 +4299,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task badges reveal the reason on hover or touch without opening the card', (tester) async {
+  testWidgets('failed task icons align with actions and reveal the reason on hover or touch', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4337,8 +4337,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final badge = find.byIcon(Icons.error_rounded);
-      expect(badge, findsOneWidget);
+      final indicator = find.byIcon(Icons.error_outline_rounded);
+      expect(indicator, findsOneWidget);
+      final errorCenter = tester.getCenter(indicator);
+      final retryCenter = tester.getCenter(find.byIcon(Icons.refresh));
+      final deleteCenter = tester.getCenter(find.byIcon(Icons.delete_outline));
+      expect(errorCenter.dy, retryCenter.dy);
+      expect(errorCenter.dy, deleteCenter.dy);
+      expect(retryCenter.dx - errorCenter.dx, deleteCenter.dx - retryCenter.dx);
       expect(find.text('Failed'), findsNothing);
       expect(find.text('Connection failed'), findsNothing);
       expect(find.text('Connection refused'), findsNothing);
@@ -4348,9 +4354,9 @@ void main() {
       if (width == 1024) {
         mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer();
-        await mouse.moveTo(tester.getCenter(badge));
+        await mouse.moveTo(errorCenter);
       } else {
-        await tester.tap(badge);
+        await tester.tap(indicator);
       }
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
@@ -6061,7 +6067,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Error'), findsOneWidget);
-    expect(find.text('Resource not found'), findsOneWidget);
+    expect(find.text('HTTP 404'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
