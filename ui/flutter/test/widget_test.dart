@@ -4299,8 +4299,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task cards show the shared failed label without an error reason', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(1024, 220));
+  testWidgets('failed task badges reveal the reason on hover or touch without opening the card', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4316,29 +4315,53 @@ void main() {
       error: api_task.TaskError(code: 'network_error', detail: 'Connection refused'),
     );
 
-    await tester.pumpWidget(
-      shad.ShadcnApp(
-        theme: AppTheme.light(),
-        materialTheme: AppTheme.materialLight(),
-        home: Padding(
-          padding: const EdgeInsets.all(24),
-          child: TaskCard(
-            task: task,
-            selected: false,
-            batchMode: false,
-            selectedInBatch: false,
-            onPressed: () {},
-            onToggleBatch: () {},
+    for (final width in [1024.0, 768.0, 390.0]) {
+      var opened = 0;
+      await _setTestSize(tester, Size(width, 220));
+      await tester.pumpWidget(
+        shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: Padding(
+            padding: const EdgeInsets.all(24),
+            child: TaskCard(
+              task: task,
+              selected: false,
+              batchMode: false,
+              selectedInBatch: false,
+              onPressed: () => opened++,
+              onToggleBatch: () {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('Connection refused'), findsNothing);
-    expect(find.text('10 B/s'), findsOneWidget);
-    expect(tester.getRect(find.text('50 B / 100 B')).left, lessThan(tester.getRect(find.text('Failed')).left));
+      final badge = find.byIcon(Icons.error_rounded);
+      expect(badge, findsOneWidget);
+      expect(find.text('Failed'), findsNothing);
+      expect(find.text('Connection failed'), findsNothing);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(find.text('10 B/s'), findsOneWidget);
+      expect(find.text('50 B / 100 B'), findsOneWidget);
+      TestGesture? mouse;
+      if (width == 1024) {
+        mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(tester.getCenter(badge));
+      } else {
+        await tester.tap(badge);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Connection failed'), findsOneWidget);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(opened, 0);
+      await mouse?.removePointer();
+      await tester.tap(find.text(task.name));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    }
   });
 
   testWidgets('speed monitor displays supplied task totals without simulated updates', (WidgetTester tester) async {
@@ -4902,9 +4925,7 @@ void main() {
 
     await tester.ensureVisible(openAction);
     await tester.pumpAndSettle();
-    tester
-        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
-        .onPressed!();
+    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
     await tester.pumpAndSettle();
     expect(openedStorage, isTrue);
     expect(clipboardText, isNull);
@@ -5009,7 +5030,9 @@ void main() {
     final openAction = find.byKey(const ValueKey('task-details-open-storage'));
     await tester.ensureVisible(openAction);
     await tester.pumpAndSettle();
-    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
+    tester
+        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+        .onPressed!();
     await tester.pumpAndSettle();
 
     expect(openedStorage, isTrue);

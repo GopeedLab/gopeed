@@ -94,7 +94,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -118,7 +118,6 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                                 : const SizedBox.shrink(),
                           ),
                           TaskCardIcon(task: task, expanded: widget.expanded),
-                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               task.name,
@@ -140,11 +139,11 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                           if (!widget.batchMode) ..._buildActionButtons(task, palette, isDark),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 2),
                       if (task.status != TaskStatus.completed) ...[
                         TaskCardProgressBar(task: task),
                         const SizedBox(height: 6),
-                        TaskCardFooter(task: task, isError: task.status == TaskStatus.failed),
+                        TaskCardFooter(task: task),
                       ] else ...[
                         TaskCardCompletedMeta(task: task),
                       ],

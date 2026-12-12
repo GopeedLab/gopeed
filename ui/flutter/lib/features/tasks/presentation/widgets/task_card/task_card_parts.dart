@@ -7,6 +7,7 @@ import '../../../../../shared/theme/app_palette.dart';
 import '../../../../../shared/widgets/app_tooltip.dart';
 import '../../../../../l10n/l10n.dart';
 import '../../task_record_localizations.dart';
+import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
@@ -58,6 +59,22 @@ class TaskCardIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    // Use the gap before the filename as part of the icon's touch target.
+    final fileIcon = SizedBox.square(
+      dimension: 44,
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: palette.taskCardIconBg,
+            borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
+          ),
+          child: Icon(task.icon, size: 20, color: palette.textSecondary),
+        ),
+      ),
+    );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -66,40 +83,26 @@ class TaskCardIcon extends StatelessWidget {
           Icon(expanded ? Icons.expand_more : Icons.chevron_right, size: 18, color: palette.textSecondary),
           const SizedBox(width: AppDesignTokens.space4),
         ],
-        SizedBox(
-          width: 32,
-          height: 32,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
-            clipBehavior: Clip.hardEdge,
-            child: ColoredBox(
-              color: palette.taskCardIconBg,
-              child: Center(child: Icon(task.icon, size: 20, color: palette.textSecondary)),
-            ),
-          ),
-        ),
+        if (task.status == TaskStatus.failed) TaskFailureIndicator(task: task, fileIcon: fileIcon) else fileIcon,
       ],
     );
   }
 }
 
 class TaskCardFooter extends StatelessWidget {
-  const TaskCardFooter({super.key, required this.task, required this.isError});
+  const TaskCardFooter({super.key, required this.task});
 
   final TaskRecord task;
-  final bool isError;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final metaColor = palette.taskMeta;
-    final leftColor = isError ? palette.error : metaColor;
-    final rightColor = isError ? palette.taskErrorMeta : metaColor;
     final statusText = switch (task.status) {
       TaskStatus.downloading => task.localizedRemaining(context.l10n) ?? context.l10n.downloading,
       TaskStatus.paused => task.localizedRemaining(context.l10n) ?? context.l10n.pause,
       TaskStatus.completed => context.l10n.completed,
-      TaskStatus.failed => context.l10n.failed,
+      TaskStatus.failed => null,
     };
 
     return SizedBox(
@@ -116,28 +119,29 @@ class TaskCardFooter extends StatelessWidget {
                   : task.downloaded,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: leftColor, fontSize: 10, height: 1),
+              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
             ),
           ),
           const SizedBox(width: 12),
-          if (task.speed != null) ...[
-            _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
+          if (task.speed != null) _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
+          if (task.speed != null && (task.uploading || statusText != null)) ...[
             const SizedBox(width: 8),
             TickDivider(color: palette.progressTrack),
             const SizedBox(width: 8),
           ],
-          if (task.uploading) ...[
-            _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
+          if (task.uploading) _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
+          if (task.uploading && statusText != null) ...[
             const SizedBox(width: 8),
             TickDivider(color: palette.progressTrack),
             const SizedBox(width: 8),
           ],
-          Text(
-            statusText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: rightColor, fontSize: 10, height: 1),
-          ),
+          if (statusText != null)
+            Text(
+              statusText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
+            ),
         ],
       ),
     );

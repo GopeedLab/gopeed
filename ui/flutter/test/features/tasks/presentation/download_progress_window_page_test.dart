@@ -20,6 +20,7 @@ import 'package:gopeed/features/tasks/application/task_stats_provider.dart';
 import 'package:gopeed/features/tasks/domain/task_record.dart';
 import 'package:gopeed/features/tasks/presentation/pages/download_progress_window_page.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/download_progress_connections.dart';
+import 'package:gopeed/features/tasks/presentation/widgets/task_failure_indicator.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/task_progress_bar.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/task_info_row.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/task_statistics/task_statistics_tab.dart';
@@ -272,10 +273,23 @@ void main() {
     await tester.pump();
     expect(tester.widget<TaskProgressBar>(find.byType(TaskProgressBar)).indeterminate, isTrue);
     expect(find.text('25.0%'), findsNothing);
-    tasks.emit(TaskStatus.failed, error: const TaskError(code: 'network_error', detail: 'Connection lost'));
+    tasks.emit(
+      TaskStatus.failed,
+      error: const TaskError(code: 'network_error', detail: 'Connection lost'),
+    );
     await tester.pump();
+    expect(find.text('Connection failed'), findsNothing);
+    expect(find.text('Error'), findsNothing);
+    await tester.tap(find.byType(TaskFailureIndicator));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Connection failed'), findsOneWidget);
     expect(find.byKey(const ValueKey('download-progress-resume')), findsOneWidget);
+    tasks.emit(TaskStatus.downloading);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(TaskFailureIndicator), findsNothing);
+    expect(find.text('Connection failed'), findsNothing);
     tasks.pollFailure();
     await tester.pump();
     expect(find.textContaining('offline'), findsOneWidget);
