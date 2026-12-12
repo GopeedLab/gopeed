@@ -287,7 +287,7 @@ gopeed.events.onResolve(async (ctx) => {
 | `res.files[].options` | `Setting[]`，可选 | 声明该文件有哪些设置以及真实可用值。文件须提供独立的 `req`。 |
 | `res.files[].name` | `string`，必填 | 沿用现有的默认文件名。已勾选文件可随画质选择使用候选项的 `fileName`。 |
 | `res.files[].title` | `string`，可选 | 浏览器文件树的显示标题，如分 P 名。未填时直接展示文件名。标题不参与保存路径或文件命名。 |
-| `res.files[].thumbnail` | `{ url: string }`，可选 | 文件行的缩略图地址。 |
+| `res.files[].thumbnail` | `string`，可选 | 文件行的[封面预览](#封面预览)，可以用 HTTPS 地址或完整的图片 Data URL。 |
 | `res.files[].req.extensionOptions` | `Record<string, string \| number \| boolean \| string[] \| number[]>`，可选 | 解析时携带默认选值，确认时携带最终选值。数组元素必须同类型，且不能重复。 |
 
 复用扩展 manifest 里的 `Setting` 和 `Option` 定义。Go 在 `pkg/base` 定义共享类型，现有扩展类型通过别名引用。Flutter 复用 `Setting` 的序列化，单次解析的选择由 `PendingDownload` 单独保存，关闭预览后丢弃。 [现有 Setting 定义](../pkg/download/extension.go#L650) · [Flutter 设置组件](../ui/flutter/lib/features/extensions/presentation/widgets/extension_setting_field.dart#L8)
@@ -341,7 +341,7 @@ B 站扩展在两端都返回实际可选轨道。网页预览把 Blob 注册推
 
 ### 播放列表的批量画质
 
-下面的通用示例直接用分辨率表示画质。用户看到的标签保留 `p`。以下是扩展侧构造返回值的示意，`requests` 是扩展已经解析出的独立请求。
+下面的通用示例直接用分辨率表示画质。用户看到的标签保留 `p`。以下是扩展侧构造返回值的示意，`requests` 是扩展已经解析出的独立请求。`coverBase64` 是扩展对已取得的 WebP 缩略图字节做 Base64 编码后的字符串。
 
 ```js
 const quality = (available, value) => ({
@@ -360,8 +360,9 @@ ctx.res = {
   options: [quality([1080, 720, 480])],
   files: [
     file('01 清晨出发.mp4', requests[0], [1080, 720, 480], 1080,
-      { url: `data:image/webp;base64,${coverBase64}` }),
-    file('02 林间小径.mp4', requests[1], [1080, 720], 1080),
+      `data:image/webp;base64,${coverBase64}`),
+    file('02 林间小径.mp4', requests[1], [1080, 720], 1080,
+      'https://example.org/covers/02.jpg'),
     file('03 山顶日落.mp4', requests[2], [480], 480),
   ],
 }
@@ -440,9 +441,13 @@ gopeed.events.onStart(async ({ task }) => {
 
 ## 封面预览
 
-`thumbnail.url` 支持 HTTPS 或 `data:image/jpeg;base64,...`、`data:image/png;base64,...`、`data:image/webp;base64,...`。Base64 方案适合扩展已经拿到缩略图，或前端无法直接访问图片站点的场景。客户端按可视行懒加载或解码，缓存行内小图，失败时用文件类型图标填充同一个位置。HTTPS 请求使用客户端图片加载能力，扩展 Cookie 和下载请求 headers 保留在下载链路内。需要鉴权的封面可以由扩展返回小尺寸 Data URL。
+`files[].thumbnail` 是可选字符串。浏览器和原生文件树读取同一个值。
 
-建议初始预算为单张内嵌图解码后最多 128 KiB，单次解析合计最多 2 MiB。宿主在解码前检查编码长度，并在解码后检查长度与图像类型。客户端按显示尺寸解码并复用缩略图，超预算时降级到普通图标。封面原图仍可作为独立的可下载文件列出。
+- **可直接显示的缩略图**用 HTTPS 地址，例如 `https://example.org/covers/02.jpg`。长列表优先用这种方式，避免在解析时下载和编码所有图片。
+- **限制外链的缩略图**由有权读取图片的 Gopeed 下载扩展处理。扩展在 `onResolve` 里取得小图字节，按实际图片类型编码成完整的 Data URL。例如用 `base64-js` 的 `fromByteArray` 对 PNG 的 `Uint8Array` 编码，返回 `'data:image/png;base64,' + fromByteArray(bytes)`。客户端直接显示内嵌数据，无需再次向图片站点发请求。不要把下载请求头或凭据放进封面字段。
+- **无法取得封面**时省略 `thumbnail`。客户端遇到图片加载失败时显示文件图标，文件仍可勾选和下载。客户端不会在图片加载失败后要求扩展重新解析。
+
+内嵌图片支持 JPEG、PNG 和 WebP。内核按 Base64 解码后的字节数限制大小，单张最多 128 KiB，每次解析合计最多 2 MiB。内核检查编码长度、实际大小和图片类型，只丢弃不符合要求的封面。需要下载的封面原图可以作为独立文件列出。
 
 ## 验证范围
 
@@ -455,6 +460,7 @@ gopeed.events.onStart(async ({ task }) => {
 | 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「下载视频 · 由 哔哩哔哩 提供」，站点的举报、笔记和更多菜单正常加载。 |
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
+| 封面显示与失败处理 | B 站实页解析出 42 个分 P，首屏前五张封面均通过 HTTPS 加载成功。Chromium 测试页同时展示 HTTPS 图片与扩展从测试图片字节编码的 PNG Data URL。模拟图片服务器返回 403 时，该行恢复文件图标，三项下载均完成。Flutter 组件测试覆盖字符串传递、内嵌图片和损坏的封面。 |
 | 选择与取消 | 只勾选前两集，批量选 360P，第二集单独选 480P。两行文件名和计数同步变化。关闭面板后没有创建任务。 |
 | 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
 | 多扩展和动态页面 | 测试页验证了延迟出现、替换、移除后再插入、同位置两个提供方、按提供方解析、列表链接和路由切换清理。 |
