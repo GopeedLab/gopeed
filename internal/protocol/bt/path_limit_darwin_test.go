@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/GopeedLab/gopeed/pkg/util"
 	"github.com/anacrolix/torrent/metainfo"
 	"golang.org/x/sys/unix"
 )
@@ -26,9 +27,12 @@ func TestValidateTorrentPathsMatchesAPFSCreation(t *testing.T) {
 	if fs != "apfs" {
 		t.Skipf("temporary filesystem is %s, not APFS", fs)
 	}
-	limit, unit := maxFilenameLength(root)
+	limit := util.FilenameLimitForDir(root)
 	for _, kind := range []string{"ascii", "cjk", "supplementary"} {
 		lengths := []int{255, 256}
+		if kind == "supplementary" {
+			lengths = []int{125, 126, 127, 128}
+		}
 		if kind == "cjk" {
 			lengths = []int{85, 86, 112, 255, 256}
 		}
@@ -70,7 +74,7 @@ func TestValidateTorrentPathsMatchesAPFSCreation(t *testing.T) {
 				} else {
 					info = &metainfo.Info{Name: "bundle", Files: []metainfo.FileInfo{{Length: 1, Path: []string{name, "x"}}}}
 				}
-				gotErr := validateTorrentPathsSelected(info, limit, unit, nil)
+				gotErr := validateTorrentPathsWithLimit(info, limit, nil)
 				if (gotErr == nil) != (createErr == nil) {
 					t.Errorf("%s n=%d file=%t: validator err=%v, creation err=%v", kind, n, isFile, gotErr, createErr)
 				}

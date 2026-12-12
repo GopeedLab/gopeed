@@ -805,7 +805,8 @@ func (f *Fetcher) merge(run *hlsRun) error {
 	if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
 		return err
 	}
-	partPath := target + tempDirPrefix + run.stagingID + ".part"
+	// The output basename may already use the full volume limit.
+	partPath := filepath.Join(filepath.Dir(target), tempDirPrefix+run.stagingID+".part")
 	out, err := os.Create(partPath)
 	if err != nil {
 		return err

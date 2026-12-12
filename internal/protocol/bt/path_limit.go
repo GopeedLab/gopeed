@@ -2,67 +2,24 @@ package bt
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf16"
 
+	"github.com/GopeedLab/gopeed/pkg/util"
 	"github.com/anacrolix/torrent/metainfo"
 )
 
-const (
-	defaultMaxFilenameLength = 255
-	partFileSuffix           = ".part"
-)
+const partFileSuffix = ".part"
 
-var lookupMaxFilenameLength = maxFilenameLength
-
-func existingAncestorDir(dir string) string {
-	if dir == "" {
-		return ""
-	}
-	cur := filepath.Clean(dir)
-	if abs, err := filepath.Abs(cur); err == nil {
-		cur = abs
-	}
-	for {
-		if fi, err := os.Stat(cur); err == nil {
-			if fi.IsDir() {
-				return cur
-			}
-			return filepath.Dir(cur)
-		}
-		parent := filepath.Dir(cur)
-		if parent == cur {
-			return cur
-		}
-		cur = parent
-	}
-}
-
-func validateTorrentPaths(info *metainfo.Info, downloadDir string, selected ...[]int) error {
+func validateTorrentPaths(info *metainfo.Info, downloadDir string, selected []int) error {
 	if info == nil || downloadDir == "" {
 		return nil
 	}
-	maxLen, unit := lookupMaxFilenameLength(downloadDir)
-	var selection []int
-	if len(selected) > 0 {
-		selection = selected[0]
-	}
-	return validateTorrentPathsWithSelection(info, maxLen, unit, selection)
+	return validateTorrentPathsWithLimit(info, util.FilenameLimitForDir(downloadDir), selected)
 }
 
-func utf16ComponentLength(name string) int { return len(utf16.Encode([]rune(name))) }
-
-func validateTorrentPathsWithSelection(info *metainfo.Info, maxLen int, unit string, selected []int) error {
-	return validateTorrentPathsSelected(info, maxLen, unit, selected)
-}
-
-func validateTorrentPathsWithLimit(info *metainfo.Info, maxLen int, unit string) error {
-	return validateTorrentPathsSelected(info, maxLen, unit, nil)
-}
-
-func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, selected []int) error {
+func validateTorrentPathsWithLimit(info *metainfo.Info, limit util.FilenameLimit, selected []int) error {
+	maxLen, unit := limit.Max, limit.Unit()
 	if info == nil || maxLen <= 0 {
 		return nil
 	}
@@ -116,7 +73,7 @@ func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, 
 		segments := splitPathSegments(relPath)
 		for i, seg := range segments {
 			isFile := i == len(segments)-1
-			segLen := filenameComponentLengthForUnit(seg, unit)
+			segLen := limit.Len(seg)
 			if !isFile {
 				if segLen > maxLen {
 					return fmt.Errorf("torrent directory name %q exceeds filesystem limit (%d > %d %s)", seg, segLen, maxLen, unit)
@@ -127,7 +84,7 @@ func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, 
 				return fmt.Errorf("torrent file name %q exceeds filesystem limit (%d > %d %s)", seg, segLen, maxLen, unit)
 			}
 			if file.Length > 0 {
-				partLen := filenameComponentLengthForUnit(seg+partFileSuffix, unit)
+				partLen := segLen + len(partFileSuffix)
 				if partLen > maxLen {
 					return fmt.Errorf("torrent file name %q exceeds filesystem limit with %s suffix (%d > %d %s)", seg, partFileSuffix, partLen, maxLen, unit)
 				}
@@ -143,13 +100,6 @@ func filePieceBounds(file *metainfo.FileInfo, pieceLength int64) (first, last in
 		return 0, 0, false
 	}
 	return file.BeginPieceIndex(pieceLength), file.EndPieceIndex(pieceLength) - 1, true
-}
-
-func filenameComponentLengthForUnit(name, unit string) int {
-	if unit == "characters" || unit == "UTF-16 code units" {
-		return utf16ComponentLength(name)
-	}
-	return filenameComponentLength(name)
 }
 
 func splitPathSegments(relPath string) []string {

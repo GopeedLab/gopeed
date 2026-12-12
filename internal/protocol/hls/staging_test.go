@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/util"
 )
 
 func TestFetcherE2E_SameURLTwoTasks(t *testing.T) {
@@ -186,6 +187,8 @@ func TestFetcherE2E_MergeFailurePreservesStaging(t *testing.T) {
 	if err := f.Resolve(&base.Request{URL: server.URL + "/video.m3u8"}); err != nil {
 		t.Fatal(err)
 	}
+	// A full-length output name must still leave room for the staging file.
+	f.Meta().Opts.Name = strings.Repeat("a", util.FilenameLimitForDir(f.Meta().Opts.Path).Max-3) + ".ts"
 	run := &hlsRun{
 		ctx:        context.Background(),
 		cancel:     func() {},

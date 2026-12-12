@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/util"
 	"github.com/anacrolix/torrent"
 	"github.com/anacrolix/torrent/bencode"
 	"github.com/anacrolix/torrent/metainfo"
@@ -27,7 +28,8 @@ func buildSyntheticTorrent(t *testing.T, info metainfo.Info) (*metainfo.MetaInfo
 	}
 	if len(info.Pieces) == 0 {
 		sum := sha1.Sum([]byte("test"))
-		info.Pieces = sum[:]
+		count := (info.TotalLength() + info.PieceLength - 1) / info.PieceLength
+		info.Pieces = bytes.Repeat(sum[:], int(count))
 	}
 	private := true
 	info.Private = &private
@@ -167,7 +169,7 @@ func TestValidateTorrentPaths(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateTorrentPathsWithLimit(&tc.info, tc.limit, "bytes")
+			err := validateTorrentPathsWithLimit(&tc.info, util.FilenameLimit{Max: tc.limit}, nil)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got nil")
@@ -186,24 +188,16 @@ func TestValidateTorrentPaths(t *testing.T) {
 
 func TestValidateTorrentPathsUsesExistingAncestor(t *testing.T) {
 	baseDir := t.TempDir()
-	if _, unit := maxFilenameLength(baseDir); unit == "characters" {
-		t.Skip("APFS/HFS accepts this UTF-16 length")
-	}
 	nonExistent := filepath.Join(baseDir, "nested", "not-created-yet")
 
-	got := existingAncestorDir(nonExistent)
-	if got != baseDir {
-		t.Fatalf("existingAncestorDir(%q) = %q, want %q", nonExistent, got, baseDir)
-	}
-
-	dir258 := strings.Repeat("界", 86)
+	dir258 := strings.Repeat("x", 258)
 	info := &metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
 			{Length: 10, Path: []string{dir258, "a.txt"}},
 		},
 	}
-	err := validateTorrentPaths(info, nonExistent)
+	err := validateTorrentPaths(info, nonExistent, nil)
 	if err == nil {
 		t.Fatal("expected error for 258-byte directory on non-existent target dir")
 	}
@@ -213,10 +207,7 @@ func TestValidateTorrentPathsUsesExistingAncestor(t *testing.T) {
 }
 
 func TestFetcherValidatePathAndStartRejectOverlongSubdir(t *testing.T) {
-	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
-		t.Skip("APFS/HFS accepts this UTF-16 length")
-	}
-	dir258 := strings.Repeat("界", 86)
+	dir258 := strings.Repeat("x", 258)
 	_, dataURI := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
@@ -253,10 +244,7 @@ func TestFetcherValidatePathAndStartRejectOverlongSubdir(t *testing.T) {
 }
 
 func TestFetcherValidatePathHonorsSelectedFiles(t *testing.T) {
-	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
-		t.Skip("temporary filesystem counts filename characters")
-	}
-	dir258 := strings.Repeat("界", 86)
+	dir258 := strings.Repeat("x", 258)
 	_, dataURI := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
@@ -290,10 +278,7 @@ func TestFetcherValidatePathHonorsSelectedFiles(t *testing.T) {
 }
 
 func TestFetcherStartRejectsOverlongSubdirFromMagnet(t *testing.T) {
-	if _, unit := maxFilenameLength(t.TempDir()); unit == "characters" {
-		t.Skip("APFS/HFS accepts this UTF-16 length")
-	}
-	dir258 := strings.Repeat("界", 86)
+	dir258 := strings.Repeat("x", 258)
 	mi, _ := buildSyntheticTorrent(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
@@ -384,7 +369,7 @@ func TestValidateTorrentPathsPieceSharingUsesOriginalSelection(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			info := files(tc.b, tc.c)
 			infoPtr := &info
-			err := validateTorrentPathsSelected(infoPtr, limit, "bytes", tc.selected)
+			err := validateTorrentPathsWithLimit(infoPtr, util.FilenameLimit{Max: limit}, tc.selected)
 			if tc.wantSeg == "" {
 				if err != nil {
 					t.Fatalf("unexpected error: %v", err)
@@ -414,10 +399,10 @@ func TestValidateTorrentPathsAlwaysChecksZeroLengthFiles(t *testing.T) {
 	}
 	// An unselected empty file under an overlong directory is rejected even
 	// though it shares no piece with the selection.
-	if err := validateTorrentPathsSelected(info(long), 10, "bytes", []int{0}); err == nil || !strings.Contains(err.Error(), long) {
+	if err := validateTorrentPathsWithLimit(info(long), util.FilenameLimit{Max: 10}, []int{0}); err == nil || !strings.Contains(err.Error(), long) {
 		t.Fatalf("error = %v, want one naming %q", err, long)
 	}
-	if err := validateTorrentPathsSelected(info("e"), 10, "bytes", []int{0}); err != nil {
+	if err := validateTorrentPathsWithLimit(info("e"), util.FilenameLimit{Max: 10}, []int{0}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	// Empty files are not written as .part files, so a name that fits only
@@ -427,11 +412,11 @@ func TestValidateTorrentPathsAlwaysChecksZeroLengthFiles(t *testing.T) {
 		{Length: pieceLen, Path: []string{"a.bin"}},
 		{Length: 0, Path: []string{exact}},
 	}}
-	if err := validateTorrentPathsSelected(empty, 10, "bytes", []int{0}); err != nil {
+	if err := validateTorrentPathsWithLimit(empty, util.FilenameLimit{Max: 10}, []int{0}); err != nil {
 		t.Fatalf("empty file without .part suffix rejected: %v", err)
 	}
 	empty.Files[1].Length = 1
-	if err := validateTorrentPathsSelected(empty, 10, "bytes", nil); err == nil {
+	if err := validateTorrentPathsWithLimit(empty, util.FilenameLimit{Max: 10}, nil); err == nil {
 		t.Fatal("non-empty file needing a .part suffix accepted")
 	}
 }
@@ -458,7 +443,7 @@ func BenchmarkValidateTorrentPathsPartialSelection(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				if err := validateTorrentPathsSelected(info, 255, "bytes", []int{0, 4}); err != nil {
+				if err := validateTorrentPathsWithLimit(info, util.FilenameLimit{Max: 255}, []int{0, 4}); err != nil {
 					b.Fatal(err)
 				}
 			}
