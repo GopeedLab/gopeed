@@ -38,7 +38,55 @@ async function listFiles(parentId) {
 | 子项有 `name` 和 `loadFiles` | 显示可展开的目录。 |
 | 子项有 `name` 和独立的 `req` | 复用文件节点和 `FileInfo.options`，相对路径由父目录逐层生成。 |
 
-草案建议根资源在 `files` 和 `loadFiles` 中二选一。每次 `loadFiles()` 返回一个 Promise，结果是当前层的文件和目录数组。只有子目录的一层也有效，空数组表示空目录，抛出异常表示本次获取失败。目录名和文件名各占一个路径段。
+每次 `loadFiles()` 返回一个 Promise，结果是当前层的文件和目录数组。只有子目录的一层也有效，空数组表示空目录，抛出异常表示本次获取失败。目录名和文件名各占一个路径段。
+
+## 互斥类型
+
+**设置 `ctx.res` 时，`files` 和 `loadFiles` 必须二选一。** 扩展不处理当前请求时，仍可省略整个 `ctx.res`。
+
+建议将扩展 SDK 的 `OnResolveContext.res` 声明为 `res?: ResolveResource`。沿用 #1723 的 `Resource`，其中 `files: FileInfo[]` 必填。回调只出现在扩展侧的类型中，REST 响应仍然只包含可序列化的数据。
+
+```ts
+import type { FileInfo, Request, Resource } from '@gopeed/types'
+
+type ResolveResource =
+  | (Resource & { loadFiles?: never })
+  | (LazyDirectory & Pick<Resource, 'options'>)
+
+type LazyDirectory = {
+  name: string
+  files?: never
+  loadFiles: () => Promise<(LazyDirectory | FileEntry)[]>
+  req?: never
+}
+
+type FileEntry = Omit<FileInfo, 'path' | 'size'> & {
+  size?: number
+  req: Request
+  files?: never
+  loadFiles?: never
+}
+```
+
+完整列表分支保留 `Resource` 的必填字段。懒加载分支需要目录名和回调，根目录也可以声明批量选项。子目录递归使用同一类型，文件由独立的 `req` 标识。
+
+```ts
+declare const resource: Resource
+declare const loadFiles: LazyDirectory['loadFiles']
+
+const eager: ResolveResource = resource
+const lazy: ResolveResource = { name: 'src', loadFiles }
+
+// @ts-expect-error 展开已有资源会同时带上 files 和 loadFiles
+const both: ResolveResource = { ...resource, loadFiles }
+
+// @ts-expect-error files 和 loadFiles 都未提供
+const neither: ResolveResource = { name: 'src', size: 0, range: false }
+```
+
+`?: never` 也能拦住通过变量或对象展开传入的冲突值。开启 `exactOptionalPropertyTypes` 后，显式传入 `undefined` 也会报错。扩展应直接省略未使用的字段。
+
+为覆盖纯 JS 扩展，内核应在读取原始解析结果时校验字段是否存在及其类型。两个字段同时出现、都缺失或值的类型不对时，返回明确错误。即使 `files` 是空数组，也不能同时提供 `loadFiles`。
 
 ## 文件树交互
 
