@@ -1,0 +1,25 @@
+{
+  "player_id": "e7620c75",
+  "url": "https://www.youtube.com/s/player/e7620c75/player_es6.vflset/en_US/base.js",
+  "bytes": 2755659,
+  "sha256": "d72048e77889067b8badf9ed22c48198536acb5222c0f02973ad322da9f57bbc",
+  "fetched_date": "2026-12-02",
+  "iframe_sha256": "f8806d7c6a3d6ebeae5256c66de37875abe8901640912742f4d8584ee5a0319f",
+  "extension_repo": "monkeyWie/gopeed-extension-youtube",
+  "extension_commit": "eeb78d168e053e9a2aad1dbaa309fc11f6992f7c",
+  "extension_lock_sha256": "08ca571c98423c8bf28565f1a1b45d0d0456db29d07fa0ebda1c300386f5900f",
+  "packages": {
+    "youtubei.js": {
+      "version": "18.0.0",
+      "integrity": "sha512-7Tztl5QzNL4nIhiAxa4P/0C8cDDsUe0j4iaUeNiaA+ZfSe/l+HkHxXyoWlQXNW7IPi2n6AW23ysVMJLDh+AwWQ=="
+    },
+    "meriyah": {
+      "version": "7.3.3",
+      "integrity": "sha512-uE5cnoNj+UYhoMdZDuymCzr5TzEuE3ZF2C4kn6Z76rLhkwnvZ/+6dUZnM41T3fifyuhW0+n8vK7eq6DKJxUfPA=="
+    },
+    "@ungap/structured-clone": {
+      "version": "1.4.0",
+      "integrity": "sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ=="
+    }
+  }
+}

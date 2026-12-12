@@ -1,0 +1,6042 @@
+
+V8/Richards/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	      27	  10753816 ns/op
+PASS
+
+V8/Richards/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     147	   2029065 ns/op
+PASS
+
+V8/Richards/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     193	   1542097 ns/op
+PASS
+
+V8/DeltaBlue/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      79	   3906881 ns/op
+PASS
+
+V8/DeltaBlue/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	     100	   2516066 ns/op
+PASS
+
+V8/DeltaBlue/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      16	  17692365 ns/op
+PASS
+
+V8/Encrypt/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	     122	   2328442 ns/op
+PASS
+
+V8/Encrypt/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	       9	  32947917 ns/op
+PASS
+
+V8/Encrypt/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	      73	   3931219 ns/op
+PASS
+
+V8/Decrypt/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       1	 594526208 ns/op
+PASS
+
+V8/Decrypt/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       4	  72241583 ns/op
+PASS
+
+V8/Decrypt/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       6	  44246549 ns/op
+PASS
+
+V8/RayTrace/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      18	  19264444 ns/op
+PASS
+
+V8/RayTrace/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      27	  11674576 ns/op
+PASS
+
+V8/RayTrace/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	       2	 173703896 ns/op
+PASS
+
+V8/Earley/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   2774449 ns/op
+PASS
+
+V8/Earley/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	      12	  22273288 ns/op
+PASS
+
+V8/Earley/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   3016608 ns/op
+PASS
+
+V8/Boyer/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       1	 436745875 ns/op
+PASS
+
+V8/Boyer/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       5	  50051583 ns/op
+PASS
+
+V8/Boyer/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       7	  39551089 ns/op
+PASS
+
+V8/RegExp/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       9	  29027917 ns/op
+PASS
+
+V8/RegExp/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	      18	  15933963 ns/op
+PASS
+
+V8/RegExp/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       1	 301244583 ns/op
+PASS
+
+V8/Splay/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     330	   1243926 ns/op
+PASS
+
+V8/Splay/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	      57	   4915160 ns/op
+PASS
+
+V8/Splay/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     236	   1307564 ns/op
+PASS
+
+V8/NavierStokes/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       1	 499254833 ns/op
+PASS
+
+V8/NavierStokes/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       8	  31394359 ns/op
+PASS
+
+V8/NavierStokes/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       9	  28643218 ns/op
+PASS
+
+V8/Richards/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     147	   2031336 ns/op
+PASS
+
+V8/Richards/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     200	   1544286 ns/op
+PASS
+
+V8/Richards/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	      26	  10941250 ns/op
+PASS
+
+V8/DeltaBlue/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	     123	   2383816 ns/op
+PASS
+
+V8/DeltaBlue/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      18	  17762535 ns/op
+PASS
+
+V8/DeltaBlue/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      74	   4101549 ns/op
+PASS
+
+V8/Encrypt/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	       9	  31137847 ns/op
+PASS
+
+V8/Encrypt/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	      76	   3844835 ns/op
+PASS
+
+V8/Encrypt/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	     122	   2429665 ns/op
+PASS
+
+V8/Decrypt/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       4	  71882104 ns/op
+PASS
+
+V8/Decrypt/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       6	  44324410 ns/op
+PASS
+
+V8/Decrypt/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       1	 623458709 ns/op
+PASS
+
+V8/RayTrace/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      27	  13352849 ns/op
+PASS
+
+V8/RayTrace/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	       2	 164324334 ns/op
+PASS
+
+V8/RayTrace/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      16	  19451638 ns/op
+PASS
+
+V8/Earley/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	      13	  20008535 ns/op
+PASS
+
+V8/Earley/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   2952943 ns/op
+PASS
+
+V8/Earley/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   2802915 ns/op
+PASS
+
+V8/Boyer/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       5	  51322058 ns/op
+PASS
+
+V8/Boyer/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       7	  39996619 ns/op
+PASS
+
+V8/Boyer/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       1	 456905750 ns/op
+PASS
+
+V8/RegExp/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	      18	  15412268 ns/op
+PASS
+
+V8/RegExp/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       1	 307539667 ns/op
+PASS
+
+V8/RegExp/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       9	  29407782 ns/op
+PASS
+
+V8/Splay/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	      52	   5194801 ns/op
+PASS
+
+V8/Splay/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     237	   1372559 ns/op
+PASS
+
+V8/Splay/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     321	   1236248 ns/op
+PASS
+
+V8/NavierStokes/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       8	  32440136 ns/op
+PASS
+
+V8/NavierStokes/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       9	  28622264 ns/op
+PASS
+
+V8/NavierStokes/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       1	 505374667 ns/op
+PASS
+
+V8/Richards/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     198	   1501909 ns/op
+PASS
+
+V8/Richards/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	      26	  10920569 ns/op
+PASS
+
+V8/Richards/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Richards         	     147	   2041276 ns/op
+PASS
+
+V8/DeltaBlue/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      16	  16909576 ns/op
+PASS
+
+V8/DeltaBlue/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	      73	   4064220 ns/op
+PASS
+
+V8/DeltaBlue/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/DeltaBlue         	     100	   2529058 ns/op
+PASS
+
+V8/Encrypt/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	      73	   3927537 ns/op
+PASS
+
+V8/Encrypt/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	     123	   2339569 ns/op
+PASS
+
+V8/Encrypt/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Encrypt         	       9	  32792042 ns/op
+PASS
+
+V8/Decrypt/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       6	  44314930 ns/op
+PASS
+
+V8/Decrypt/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       1	 588494791 ns/op
+PASS
+
+V8/Decrypt/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Decrypt         	       3	  86707417 ns/op
+PASS
+
+V8/RayTrace/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	       2	 166456146 ns/op
+PASS
+
+V8/RayTrace/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      16	  18435867 ns/op
+PASS
+
+V8/RayTrace/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RayTrace         	      28	  12080423 ns/op
+PASS
+
+V8/Earley/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   3076372 ns/op
+PASS
+
+V8/Earley/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	     100	   2835269 ns/op
+PASS
+
+V8/Earley/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Earley         	      13	  22129599 ns/op
+PASS
+
+V8/Boyer/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       7	  41576065 ns/op
+PASS
+
+V8/Boyer/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       1	 428353000 ns/op
+PASS
+
+V8/Boyer/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Boyer         	       5	  51458533 ns/op
+PASS
+
+V8/RegExp/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       1	 300387792 ns/op
+PASS
+
+V8/RegExp/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	       9	  29872602 ns/op
+PASS
+
+V8/RegExp/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/RegExp         	      18	  15396058 ns/op
+PASS
+
+V8/Splay/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     235	   1309367 ns/op
+PASS
+
+V8/Splay/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	     314	   1268870 ns/op
+PASS
+
+V8/Splay/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/Splay         	      57	   4852904 ns/op
+PASS
+
+V8/NavierStokes/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       9	  28634028 ns/op
+PASS
+
+V8/NavierStokes/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       1	 502921709 ns/op
+PASS
+
+V8/NavierStokes/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardV8/NavierStokes         	       8	  32077797 ns/op
+PASS
+
+Micro/empty_loop/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	 2471319	        54.62 ns/op
+PASS
+
+Micro/empty_loop/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	21464984	         5.475 ns/op
+PASS
+
+Micro/empty_loop/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	30898632	         3.806 ns/op
+PASS
+
+Micro/empty_down_loop/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	22351395	         5.363 ns/op
+PASS
+
+Micro/empty_down_loop/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	32174462	         3.667 ns/op
+PASS
+
+Micro/empty_down_loop/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	 2455020	        52.74 ns/op
+PASS
+
+Micro/empty_down_loop2/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	32174454	         3.653 ns/op
+PASS
+
+Micro/empty_down_loop2/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	 1903819	        62.62 ns/op
+PASS
+
+Micro/empty_down_loop2/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	22497360	         5.327 ns/op
+PASS
+
+Micro/empty_do_loop/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	 2029935	        58.72 ns/op
+PASS
+
+Micro/empty_do_loop/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	21914137	         5.388 ns/op
+PASS
+
+Micro/empty_do_loop/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	32638255	         3.670 ns/op
+PASS
+
+Micro/date_now/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2772261	        43.21 ns/op
+PASS
+
+Micro/date_now/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2617196	        45.15 ns/op
+PASS
+
+Micro/date_now/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	  825546	       146.3 ns/op
+PASS
+
+Micro/date_parse/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   70915	      1871 ns/op
+PASS
+
+Micro/date_parse/goja round=1 status=ok
+--- FAIL: BenchmarkStandardMicro/date_parse
+    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))
+--- FAIL: BenchmarkStandardMicro
+FAIL
+
+Micro/date_parse/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   44683	      2699 ns/op
+PASS
+
+Micro/prop_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	  514212	       269.2 ns/op
+PASS
+
+Micro/prop_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 5484982	        21.96 ns/op
+PASS
+
+Micro/prop_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 6615867	        18.11 ns/op
+PASS
+
+Micro/prop_write/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	 9851440	        12.33 ns/op
+PASS
+
+Micro/prop_write/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	10355466	        11.62 ns/op
+PASS
+
+Micro/prop_write/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	  666204	       179.4 ns/op
+PASS
+
+Micro/prop_update/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 5775234	        20.71 ns/op
+PASS
+
+Micro/prop_update/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	  359284	       331.8 ns/op
+PASS
+
+Micro/prop_update/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 3370387	        35.54 ns/op
+PASS
+
+Micro/prop_create/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	   44748	      3249 ns/op
+PASS
+
+Micro/prop_create/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  189810	       724.5 ns/op
+PASS
+
+Micro/prop_create/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  409771	       361.4 ns/op
+PASS
+
+Micro/prop_clone/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  593508	       249.9 ns/op
+PASS
+
+Micro/prop_clone/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  898678	       182.9 ns/op
+PASS
+
+Micro/prop_clone/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	   25932	      5105 ns/op
+PASS
+
+Micro/prop_delete/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	  253938	       610.9 ns/op
+PASS
+
+Micro/prop_delete/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   16484	      7611 ns/op
+PASS
+
+Micro/prop_delete/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   95133	      1378 ns/op
+PASS
+
+Micro/array_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	  246528	       505.2 ns/op
+PASS
+
+Micro/array_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2414518	        58.19 ns/op
+PASS
+
+Micro/array_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2737701	        43.81 ns/op
+PASS
+
+Micro/array_write/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 3751968	        32.15 ns/op
+PASS
+
+Micro/array_write/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 4025809	        29.63 ns/op
+PASS
+
+Micro/array_write/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	  422516	       286.3 ns/op
+PASS
+
+Micro/array_update/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 2562393	        46.84 ns/op
+PASS
+
+Micro/array_update/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	  172262	       713.5 ns/op
+PASS
+
+Micro/array_update/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 1229865	        97.42 ns/op
+PASS
+
+Micro/array_prop_create/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	     872	    144046 ns/op
+PASS
+
+Micro/array_prop_create/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	    4705	     27954 ns/op
+PASS
+
+Micro/array_prop_create/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	   12942	      9217 ns/op
+PASS
+
+Micro/array_slice/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	   46713	      2541 ns/op
+PASS
+
+Micro/array_slice/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	  188925	       632.1 ns/op
+PASS
+
+Micro/array_slice/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	    2092	     61701 ns/op
+PASS
+
+Micro/array_length_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 7731834	        16.01 ns/op
+PASS
+
+Micro/array_length_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	  516036	       244.9 ns/op
+PASS
+
+Micro/array_length_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 5828967	        20.66 ns/op
+PASS
+
+Micro/array_length_decr/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	     840	    160480 ns/op
+PASS
+
+Micro/array_length_decr/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	    1514	     80202 ns/op
+PASS
+
+Micro/array_length_decr/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	   13216	      8835 ns/op
+PASS
+
+Micro/array_hole_length_decr/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    1514	     79584 ns/op
+PASS
+
+Micro/array_hole_length_decr/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    6338	     20789 ns/op
+PASS
+
+Micro/array_hole_length_decr/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	     786	    164453 ns/op
+PASS
+
+Micro/array_push/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	   10000	     12747 ns/op
+PASS
+
+Micro/array_push/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    1077	    116884 ns/op
+PASS
+
+Micro/array_push/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    7827	     17306 ns/op
+PASS
+
+Micro/array_pop/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    1314	    109750 ns/op
+PASS
+
+Micro/array_pop/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    3378	     38646 ns/op
+PASS
+
+Micro/array_pop/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	   14220	      8819 ns/op
+PASS
+
+Micro/typed_array_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1000000	       101.0 ns/op
+PASS
+
+Micro/typed_array_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1699605	        71.37 ns/op
+PASS
+
+Micro/typed_array_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	  241640	       529.7 ns/op
+PASS
+
+Micro/typed_array_write/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 3456440	        33.79 ns/op
+PASS
+
+Micro/typed_array_write/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	  264148	       489.9 ns/op
+PASS
+
+Micro/typed_array_write/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 1000000	       113.4 ns/op
+PASS
+
+Micro/arguments_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	   25975	      4789 ns/op
+PASS
+
+Micro/arguments_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  482970	       255.0 ns/op
+PASS
+
+Micro/arguments_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  671970	       177.3 ns/op
+PASS
+
+Micro/arguments_strict_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  449486	       255.2 ns/op
+PASS
+
+Micro/arguments_strict_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  635480	       184.7 ns/op
+PASS
+
+Micro/arguments_strict_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	   26952	      4750 ns/op
+PASS
+
+Micro/global_read/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 6906043	        17.42 ns/op
+PASS
+
+Micro/global_read/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	  573088	       211.6 ns/op
+PASS
+
+Micro/global_read/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 5455216	        21.91 ns/op
+PASS
+
+Micro/global_write/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	  438088	       305.6 ns/op
+PASS
+
+Micro/global_write/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	 6238802	        19.27 ns/op
+PASS
+
+Micro/global_write/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	10971846	        10.77 ns/op
+PASS
+
+Micro/global_write_strict/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	 6235695	        19.31 ns/op
+PASS
+
+Micro/global_write_strict/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	11159632	        10.58 ns/op
+PASS
+
+Micro/global_write_strict/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	  256656	       495.0 ns/op
+PASS
+
+Micro/local_destruct/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	 1000000	       110.8 ns/op
+PASS
+
+Micro/local_destruct/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	   43792	      2766 ns/op
+PASS
+
+Micro/local_destruct/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	  854522	       164.9 ns/op
+PASS
+
+Micro/global_destruct/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	   33956	      3519 ns/op
+PASS
+
+Micro/global_destruct/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	  959679	       151.6 ns/op
+PASS
+
+Micro/global_destruct/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	 1000000	       142.4 ns/op
+PASS
+
+Micro/global_destruct_strict/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	  992076	       136.1 ns/op
+PASS
+
+Micro/global_destruct_strict/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	 1000000	       123.6 ns/op
+PASS
+
+Micro/global_destruct_strict/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	   31425	      3736 ns/op
+PASS
+
+Micro/global_func_call/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 3013276	        39.84 ns/op
+PASS
+
+Micro/global_func_call/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	  316953	       374.7 ns/op
+PASS
+
+Micro/global_func_call/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 1432938	        83.47 ns/op
+PASS
+
+Micro/func_call/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	  379056	       318.0 ns/op
+PASS
+
+Micro/func_call/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 1509806	        78.96 ns/op
+PASS
+
+Micro/func_call/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 3458869	        34.63 ns/op
+PASS
+
+Micro/func_closure_call/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 1397133	        82.22 ns/op
+PASS
+
+Micro/func_closure_call/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 3496711	        34.01 ns/op
+PASS
+
+Micro/func_closure_call/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	  374838	       313.4 ns/op
+PASS
+
+Micro/int_arith/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   20808	      5766 ns/op
+PASS
+
+Micro/int_arith/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	    1202	    109536 ns/op
+PASS
+
+Micro/int_arith/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   12936	      9438 ns/op
+PASS
+
+Micro/float_arith/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	     769	    170448 ns/op
+PASS
+
+Micro/float_arith/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   10000	     11498 ns/op
+PASS
+
+Micro/float_arith/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   13303	      9004 ns/op
+PASS
+
+Micro/map_set_string/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1070	    118708 ns/op
+PASS
+
+Micro/map_set_string/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1112	    117688 ns/op
+PASS
+
+Micro/map_set_string/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	     219	    543382 ns/op
+PASS
+
+Micro/map_set_int/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1612	     84505 ns/op
+PASS
+
+Micro/map_set_int/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	     380	    364388 ns/op
+PASS
+
+Micro/map_set_int/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1394	     92892 ns/op
+PASS
+
+Micro/map_set_bigint/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     182	    624233 ns/op
+PASS
+
+Micro/map_set_bigint/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     753	    174397 ns/op
+PASS
+
+Micro/map_set_bigint/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	    1192	    111902 ns/op
+PASS
+
+Micro/map_delete/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	    1021	    132029 ns/op
+PASS
+
+Micro/map_delete/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     818	    163089 ns/op
+PASS
+
+Micro/map_delete/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     211	    553748 ns/op
+PASS
+
+Micro/weak_map_set/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	    1880	     72746 ns/op
+PASS
+
+Micro/weak_map_set/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     626	    275458 ns/op
+PASS
+
+Micro/weak_map_set/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     247	   1152046 ns/op
+PASS
+
+Micro/weak_map_delete/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     128	    908548 ns/op
+PASS
+
+Micro/weak_map_delete/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     630	    194538 ns/op
+PASS
+
+Micro/weak_map_delete/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     958	    161906 ns/op
+PASS
+
+Micro/array_for/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  117950	      1028 ns/op
+PASS
+
+Micro/array_for/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  167089	       707.9 ns/op
+PASS
+
+Micro/array_for/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	   13724	      8641 ns/op
+PASS
+
+Micro/array_for_in/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   68403	      1772 ns/op
+PASS
+
+Micro/array_for_in/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	    4470	     29922 ns/op
+PASS
+
+Micro/array_for_in/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   30333	      4054 ns/op
+PASS
+
+Micro/array_for_of/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	    3253	     40993 ns/op
+PASS
+
+Micro/array_for_of/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  123928	       966.5 ns/op
+PASS
+
+Micro/array_for_of/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  127340	       959.4 ns/op
+PASS
+
+Micro/math_min/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    4069	     28937 ns/op
+PASS
+
+Micro/math_min/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    7017	     17292 ns/op
+PASS
+
+Micro/math_min/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	     896	    135168 ns/op
+PASS
+
+Micro/regexp_ascii/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     987	    132088 ns/op
+PASS
+
+Micro/regexp_ascii/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     100	   1072343 ns/op
+PASS
+
+Micro/regexp_ascii/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     535	    242899 ns/op
+PASS
+
+Micro/regexp_utf16/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	      88	   1677709 ns/op
+PASS
+
+Micro/regexp_utf16/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	     450	    283885 ns/op
+PASS
+
+Micro/regexp_utf16/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	     984	    132693 ns/op
+PASS
+
+Micro/regexp_replace/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     344	    353053 ns/op
+PASS
+
+Micro/regexp_replace/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     889	    146293 ns/op
+PASS
+
+Micro/regexp_replace/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     100	   1067887 ns/op
+PASS
+
+Micro/string_length/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 6644410	        17.93 ns/op
+PASS
+
+Micro/string_length/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	  305203	       420.3 ns/op
+PASS
+
+Micro/string_length/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 5830702	        20.64 ns/op
+PASS
+
+Micro/string_build1/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	     607	    192600 ns/op
+PASS
+
+Micro/string_build1/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	    3902	     36122 ns/op
+PASS
+
+Micro/string_build1/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	   13719	      9382 ns/op
+PASS
+
+Micro/string_build1x/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	    3945	     36548 ns/op
+PASS
+
+Micro/string_build1x/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	   12974	      9558 ns/op
+PASS
+
+Micro/string_build1x/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	     601	    194281 ns/op
+PASS
+
+Micro/string_build2c/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	   10000	     10819 ns/op
+PASS
+
+Micro/string_build2c/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	     469	    238274 ns/op
+PASS
+
+Micro/string_build2c/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	    3801	     37128 ns/op
+PASS
+
+Micro/string_build2/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	     646	    195122 ns/op
+PASS
+
+Micro/string_build2/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	    4009	     35009 ns/op
+PASS
+
+Micro/string_build2/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	   13257	      9237 ns/op
+PASS
+
+Micro/string_build3/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	    4814	     31495 ns/op
+PASS
+
+Micro/string_build3/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	   12079	      9803 ns/op
+PASS
+
+Micro/string_build3/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	     603	    193568 ns/op
+PASS
+
+Micro/string_build4/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    5505	     39165 ns/op
+PASS
+
+Micro/string_build4/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	     633	    204550 ns/op
+PASS
+
+Micro/string_build4/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    3652	     39328 ns/op
+PASS
+
+Micro/string_build_large1/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	       2	  89800146 ns/op
+PASS
+
+Micro/string_build_large1/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     169	    676779 ns/op
+PASS
+
+Micro/string_build_large1/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     488	    246084 ns/op
+PASS
+
+Micro/string_build_large2/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     200	    607418 ns/op
+PASS
+
+Micro/string_build_large2/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     463	    265909 ns/op
+PASS
+
+Micro/string_build_large2/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	       2	  90799604 ns/op
+PASS
+
+Micro/string_concat/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	  430351	       300.6 ns/op
+PASS
+
+Micro/string_concat/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   53169	      2259 ns/op
+PASS
+
+Micro/string_concat/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   57121	      2063 ns/op
+PASS
+
+Micro/string_array_join/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	   68233	      1871 ns/op
+PASS
+
+Micro/string_array_join/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  184593	       657.6 ns/op
+PASS
+
+Micro/string_array_join/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  401953	       316.0 ns/op
+PASS
+
+Micro/string_template/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	   82036	      1674 ns/op
+PASS
+
+Micro/string_template/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  527424	       224.4 ns/op
+PASS
+
+Micro/string_template/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  145204	       870.3 ns/op
+PASS
+
+Micro/int_to_string/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 2651352	        46.79 ns/op
+PASS
+
+Micro/int_to_string/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	  452652	       296.0 ns/op
+PASS
+
+Micro/int_to_string/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 1255461	        99.50 ns/op
+PASS
+
+Micro/int_toString/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	  272910	       439.5 ns/op
+PASS
+
+Micro/int_toString/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1000000	       135.4 ns/op
+PASS
+
+Micro/int_toString/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1921696	        63.30 ns/op
+PASS
+
+Micro/float_to_string/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  431156	       301.1 ns/op
+PASS
+
+Micro/float_to_string/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  759172	       170.4 ns/op
+PASS
+
+Micro/float_to_string/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  207462	       618.3 ns/op
+PASS
+
+Micro/float_toString/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  723199	       184.1 ns/op
+PASS
+
+Micro/float_toString/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  215028	       625.8 ns/op
+PASS
+
+Micro/float_toString/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  417142	       340.6 ns/op
+PASS
+
+Micro/float_toFixed/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	   68450	      2014 ns/op
+PASS
+
+Micro/float_toFixed/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  266473	       557.8 ns/op
+PASS
+
+Micro/float_toFixed/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  486272	       256.4 ns/op
+PASS
+
+Micro/float_toPrecision/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	   62245	      1935 ns/op
+PASS
+
+Micro/float_toPrecision/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  482629	       261.0 ns/op
+PASS
+
+Micro/float_toPrecision/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  170488	       767.9 ns/op
+PASS
+
+Micro/float_toExponential/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  466993	       261.4 ns/op
+PASS
+
+Micro/float_toExponential/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  177828	       739.5 ns/op
+PASS
+
+Micro/float_toExponential/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	   64844	      1964 ns/op
+PASS
+
+Micro/string_to_int/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	  833356	       151.4 ns/op
+PASS
+
+Micro/string_to_int/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	 1991714	        60.32 ns/op
+PASS
+
+Micro/string_to_int/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	14220044	         8.310 ns/op
+PASS
+
+Micro/string_to_float/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 1994467	        58.63 ns/op
+PASS
+
+Micro/string_to_float/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 8654652	        13.61 ns/op
+PASS
+
+Micro/string_to_float/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	  645956	       197.2 ns/op
+PASS
+
+Micro/bigint32_arith/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	   10000	     10094 ns/op
+PASS
+
+Micro/bigint32_arith/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     478	    251352 ns/op
+PASS
+
+Micro/bigint32_arith/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     981	    140934 ns/op
+PASS
+
+Micro/bigint64_arith/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     477	    262420 ns/op
+PASS
+
+Micro/bigint64_arith/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     993	    136483 ns/op
+PASS
+
+Micro/bigint64_arith/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	    4002	     29234 ns/op
+PASS
+
+Micro/bigint256_arith/moejs round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     753	    154696 ns/op
+PASS
+
+Micro/bigint256_arith/ekuma round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	    2011	     59496 ns/op
+PASS
+
+Micro/bigint256_arith/goja round=1 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     475	    284917 ns/op
+PASS
+
+Micro/empty_loop/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	22103517	         5.468 ns/op
+PASS
+
+Micro/empty_loop/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	30817629	         3.809 ns/op
+PASS
+
+Micro/empty_loop/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	 2459142	        52.05 ns/op
+PASS
+
+Micro/empty_down_loop/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	33614226	         3.671 ns/op
+PASS
+
+Micro/empty_down_loop/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	 2454637	        51.20 ns/op
+PASS
+
+Micro/empty_down_loop/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	22007244	         5.388 ns/op
+PASS
+
+Micro/empty_down_loop2/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	 1894329	        62.83 ns/op
+PASS
+
+Micro/empty_down_loop2/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	22478750	         5.326 ns/op
+PASS
+
+Micro/empty_down_loop2/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	32048431	         3.662 ns/op
+PASS
+
+Micro/empty_do_loop/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	21867717	         5.389 ns/op
+PASS
+
+Micro/empty_do_loop/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	33164443	         3.674 ns/op
+PASS
+
+Micro/empty_do_loop/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	 2031129	        56.32 ns/op
+PASS
+
+Micro/date_now/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2636224	        45.25 ns/op
+PASS
+
+Micro/date_now/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	  817437	       147.6 ns/op
+PASS
+
+Micro/date_now/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2779015	        43.00 ns/op
+PASS
+
+Micro/date_parse/goja round=2 status=ok
+--- FAIL: BenchmarkStandardMicro/date_parse
+    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))
+--- FAIL: BenchmarkStandardMicro
+FAIL
+
+Micro/date_parse/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   45042	      2667 ns/op
+PASS
+
+Micro/date_parse/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   70290	      1828 ns/op
+PASS
+
+Micro/prop_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 5450725	        21.91 ns/op
+PASS
+
+Micro/prop_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 6610492	        18.08 ns/op
+PASS
+
+Micro/prop_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	  485436	       246.6 ns/op
+PASS
+
+Micro/prop_write/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	 9616604	        12.48 ns/op
+PASS
+
+Micro/prop_write/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	  631578	       180.3 ns/op
+PASS
+
+Micro/prop_write/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	 9767281	        12.33 ns/op
+PASS
+
+Micro/prop_update/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	  351128	       332.6 ns/op
+PASS
+
+Micro/prop_update/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 3373878	        35.49 ns/op
+PASS
+
+Micro/prop_update/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 5633978	        20.85 ns/op
+PASS
+
+Micro/prop_create/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  179486	       718.8 ns/op
+PASS
+
+Micro/prop_create/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  416118	       365.4 ns/op
+PASS
+
+Micro/prop_create/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	   38182	      3392 ns/op
+PASS
+
+Micro/prop_clone/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  972348	       174.5 ns/op
+PASS
+
+Micro/prop_clone/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	   23791	      5135 ns/op
+PASS
+
+Micro/prop_clone/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  556671	       253.6 ns/op
+PASS
+
+Micro/prop_delete/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   18193	      7189 ns/op
+PASS
+
+Micro/prop_delete/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   92100	      1404 ns/op
+PASS
+
+Micro/prop_delete/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	  265738	       621.5 ns/op
+PASS
+
+Micro/array_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2322795	        52.04 ns/op
+PASS
+
+Micro/array_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2748799	        43.81 ns/op
+PASS
+
+Micro/array_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	  245348	       512.7 ns/op
+PASS
+
+Micro/array_write/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 4028106	        29.61 ns/op
+PASS
+
+Micro/array_write/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	  428730	       278.3 ns/op
+PASS
+
+Micro/array_write/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 3747740	        32.16 ns/op
+PASS
+
+Micro/array_update/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	  168217	       715.3 ns/op
+PASS
+
+Micro/array_update/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 1235685	        97.47 ns/op
+PASS
+
+Micro/array_update/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 2574088	        46.85 ns/op
+PASS
+
+Micro/array_prop_create/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	    4785	     28613 ns/op
+PASS
+
+Micro/array_prop_create/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	   12964	      9204 ns/op
+PASS
+
+Micro/array_prop_create/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	     843	    150484 ns/op
+PASS
+
+Micro/array_slice/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	  174522	       629.3 ns/op
+PASS
+
+Micro/array_slice/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	    2109	     58189 ns/op
+PASS
+
+Micro/array_slice/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	   47157	      2526 ns/op
+PASS
+
+Micro/array_length_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	  507926	       238.9 ns/op
+PASS
+
+Micro/array_length_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 5834493	        20.64 ns/op
+PASS
+
+Micro/array_length_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 7440532	        16.27 ns/op
+PASS
+
+Micro/array_length_decr/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	    1608	     79983 ns/op
+PASS
+
+Micro/array_length_decr/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	   13298	      8857 ns/op
+PASS
+
+Micro/array_length_decr/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	     831	    157207 ns/op
+PASS
+
+Micro/array_hole_length_decr/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    6315	     20476 ns/op
+PASS
+
+Micro/array_hole_length_decr/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	     806	    161107 ns/op
+PASS
+
+Micro/array_hole_length_decr/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    1534	     81607 ns/op
+PASS
+
+Micro/array_push/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    1111	    114048 ns/op
+PASS
+
+Micro/array_push/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    8262	     17954 ns/op
+PASS
+
+Micro/array_push/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	   10000	     13482 ns/op
+PASS
+
+Micro/array_pop/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    3583	     34714 ns/op
+PASS
+
+Micro/array_pop/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	   14481	      8509 ns/op
+PASS
+
+Micro/array_pop/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    1272	    110242 ns/op
+PASS
+
+Micro/typed_array_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1709653	        69.50 ns/op
+PASS
+
+Micro/typed_array_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	  243268	       576.6 ns/op
+PASS
+
+Micro/typed_array_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1202773	       100.4 ns/op
+PASS
+
+Micro/typed_array_write/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	  257518	       500.9 ns/op
+PASS
+
+Micro/typed_array_write/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 1000000	       113.4 ns/op
+PASS
+
+Micro/typed_array_write/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 3397708	        35.25 ns/op
+PASS
+
+Micro/arguments_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  512865	       252.8 ns/op
+PASS
+
+Micro/arguments_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  632563	       185.8 ns/op
+PASS
+
+Micro/arguments_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	   26104	      4957 ns/op
+PASS
+
+Micro/arguments_strict_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  630513	       186.1 ns/op
+PASS
+
+Micro/arguments_strict_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	   27202	      4592 ns/op
+PASS
+
+Micro/arguments_strict_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  487045	       249.6 ns/op
+PASS
+
+Micro/global_read/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	  563931	       216.0 ns/op
+PASS
+
+Micro/global_read/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 5482580	        21.96 ns/op
+PASS
+
+Micro/global_read/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 6882888	        17.43 ns/op
+PASS
+
+Micro/global_write/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	 6214999	        19.25 ns/op
+PASS
+
+Micro/global_write/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	11417878	        10.72 ns/op
+PASS
+
+Micro/global_write/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	  463939	       307.6 ns/op
+PASS
+
+Micro/global_write_strict/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	11310040	        10.59 ns/op
+PASS
+
+Micro/global_write_strict/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	  314313	       413.8 ns/op
+PASS
+
+Micro/global_write_strict/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	 6496758	        18.48 ns/op
+PASS
+
+Micro/local_destruct/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	   41325	      3060 ns/op
+PASS
+
+Micro/local_destruct/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	  857448	       162.0 ns/op
+PASS
+
+Micro/local_destruct/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	 1000000	       113.6 ns/op
+PASS
+
+Micro/global_destruct/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	  970676	       145.6 ns/op
+PASS
+
+Micro/global_destruct/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	 1000000	       128.2 ns/op
+PASS
+
+Micro/global_destruct/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	   37572	      3485 ns/op
+PASS
+
+Micro/global_destruct_strict/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	 1000000	       132.3 ns/op
+PASS
+
+Micro/global_destruct_strict/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	   31695	      3679 ns/op
+PASS
+
+Micro/global_destruct_strict/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	  948459	       151.6 ns/op
+PASS
+
+Micro/global_func_call/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	  329108	       377.5 ns/op
+PASS
+
+Micro/global_func_call/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 1444262	        83.47 ns/op
+PASS
+
+Micro/global_func_call/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 3012312	        39.92 ns/op
+PASS
+
+Micro/func_call/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 1502812	        79.26 ns/op
+PASS
+
+Micro/func_call/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 3630258	        33.04 ns/op
+PASS
+
+Micro/func_call/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	  396349	       314.4 ns/op
+PASS
+
+Micro/func_closure_call/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 3530190	        34.09 ns/op
+PASS
+
+Micro/func_closure_call/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	  383948	       313.0 ns/op
+PASS
+
+Micro/func_closure_call/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 1369166	        88.00 ns/op
+PASS
+
+Micro/int_arith/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	    1230	     96909 ns/op
+PASS
+
+Micro/int_arith/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   12397	      9689 ns/op
+PASS
+
+Micro/int_arith/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   20799	      5769 ns/op
+PASS
+
+Micro/float_arith/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   10000	     11491 ns/op
+PASS
+
+Micro/float_arith/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   13324	      9008 ns/op
+PASS
+
+Micro/float_arith/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	     804	    159765 ns/op
+PASS
+
+Micro/map_set_string/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1087	    124165 ns/op
+PASS
+
+Micro/map_set_string/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	     230	    545609 ns/op
+PASS
+
+Micro/map_set_string/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1083	    118689 ns/op
+PASS
+
+Micro/map_set_int/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	     385	    351550 ns/op
+PASS
+
+Micro/map_set_int/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1395	     94670 ns/op
+PASS
+
+Micro/map_set_int/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1706	     85593 ns/op
+PASS
+
+Micro/map_set_bigint/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     752	    172007 ns/op
+PASS
+
+Micro/map_set_bigint/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	    1154	    118937 ns/op
+PASS
+
+Micro/map_set_bigint/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     212	    590188 ns/op
+PASS
+
+Micro/map_delete/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     771	    178185 ns/op
+PASS
+
+Micro/map_delete/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     202	    585395 ns/op
+PASS
+
+Micro/map_delete/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	    1044	    131412 ns/op
+PASS
+
+Micro/weak_map_set/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     620	    265209 ns/op
+PASS
+
+Micro/weak_map_set/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     246	   1148639 ns/op
+PASS
+
+Micro/weak_map_set/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	    1894	     68619 ns/op
+PASS
+
+Micro/weak_map_delete/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     714	    186251 ns/op
+PASS
+
+Micro/weak_map_delete/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     981	    161414 ns/op
+PASS
+
+Micro/weak_map_delete/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     140	    927691 ns/op
+PASS
+
+Micro/array_for/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  170022	       709.1 ns/op
+PASS
+
+Micro/array_for/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	   13333	      8952 ns/op
+PASS
+
+Micro/array_for/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  117771	      1029 ns/op
+PASS
+
+Micro/array_for_in/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	    4113	     34110 ns/op
+PASS
+
+Micro/array_for_in/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   29701	      4236 ns/op
+PASS
+
+Micro/array_for_in/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   66769	      1790 ns/op
+PASS
+
+Micro/array_for_of/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  119382	      1012 ns/op
+PASS
+
+Micro/array_for_of/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  126666	       959.2 ns/op
+PASS
+
+Micro/array_for_of/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	    3566	     40524 ns/op
+PASS
+
+Micro/math_min/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    6750	     17385 ns/op
+PASS
+
+Micro/math_min/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	     897	    134956 ns/op
+PASS
+
+Micro/math_min/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    4068	     28958 ns/op
+PASS
+
+Micro/regexp_ascii/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     100	   1081235 ns/op
+PASS
+
+Micro/regexp_ascii/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     561	    224001 ns/op
+PASS
+
+Micro/regexp_ascii/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	    1009	    131706 ns/op
+PASS
+
+Micro/regexp_utf16/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	     465	    289855 ns/op
+PASS
+
+Micro/regexp_utf16/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	    1003	    136374 ns/op
+PASS
+
+Micro/regexp_utf16/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	      82	   1665931 ns/op
+PASS
+
+Micro/regexp_replace/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     897	    149494 ns/op
+PASS
+
+Micro/regexp_replace/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     100	   1119914 ns/op
+PASS
+
+Micro/regexp_replace/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     350	    351496 ns/op
+PASS
+
+Micro/string_length/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	  303595	       409.4 ns/op
+PASS
+
+Micro/string_length/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 5824522	        20.60 ns/op
+PASS
+
+Micro/string_length/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 6695229	        17.92 ns/op
+PASS
+
+Micro/string_build1/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	    3868	     35587 ns/op
+PASS
+
+Micro/string_build1/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	   13093	      9718 ns/op
+PASS
+
+Micro/string_build1/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	     616	    195858 ns/op
+PASS
+
+Micro/string_build1x/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	   12973	     10369 ns/op
+PASS
+
+Micro/string_build1x/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	     646	    184426 ns/op
+PASS
+
+Micro/string_build1x/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	    3939	     36677 ns/op
+PASS
+
+Micro/string_build2c/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	     470	    237844 ns/op
+PASS
+
+Micro/string_build2c/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	    3871	     35225 ns/op
+PASS
+
+Micro/string_build2c/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	   10000	     10848 ns/op
+PASS
+
+Micro/string_build2/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	    4106	     34918 ns/op
+PASS
+
+Micro/string_build2/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	   12684	     10238 ns/op
+PASS
+
+Micro/string_build2/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	     604	    196089 ns/op
+PASS
+
+Micro/string_build3/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	   12328	      9874 ns/op
+PASS
+
+Micro/string_build3/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	     643	    193905 ns/op
+PASS
+
+Micro/string_build3/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	    4833	     31411 ns/op
+PASS
+
+Micro/string_build4/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	     567	    207980 ns/op
+PASS
+
+Micro/string_build4/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    3640	     38344 ns/op
+PASS
+
+Micro/string_build4/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    5148	     35661 ns/op
+PASS
+
+Micro/string_build_large1/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     174	    670455 ns/op
+PASS
+
+Micro/string_build_large1/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     456	    259402 ns/op
+PASS
+
+Micro/string_build_large1/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	       2	  89927730 ns/op
+PASS
+
+Micro/string_build_large2/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     476	    268333 ns/op
+PASS
+
+Micro/string_build_large2/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	       2	  91505250 ns/op
+PASS
+
+Micro/string_build_large2/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     200	    613608 ns/op
+PASS
+
+Micro/string_concat/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   54836	      2437 ns/op
+PASS
+
+Micro/string_concat/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   57573	      2087 ns/op
+PASS
+
+Micro/string_concat/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	  432120	       303.3 ns/op
+PASS
+
+Micro/string_array_join/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  185875	       645.3 ns/op
+PASS
+
+Micro/string_array_join/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  400354	       311.8 ns/op
+PASS
+
+Micro/string_array_join/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	   72190	      2073 ns/op
+PASS
+
+Micro/string_template/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  537834	       223.7 ns/op
+PASS
+
+Micro/string_template/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  145351	       926.9 ns/op
+PASS
+
+Micro/string_template/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	   77178	      1708 ns/op
+PASS
+
+Micro/int_to_string/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	  459212	       315.0 ns/op
+PASS
+
+Micro/int_to_string/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 1268412	        98.82 ns/op
+PASS
+
+Micro/int_to_string/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 2657860	        46.86 ns/op
+PASS
+
+Micro/int_toString/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1000000	       131.6 ns/op
+PASS
+
+Micro/int_toString/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1920429	        63.12 ns/op
+PASS
+
+Micro/int_toString/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	  289126	       443.2 ns/op
+PASS
+
+Micro/float_to_string/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  779325	       170.3 ns/op
+PASS
+
+Micro/float_to_string/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  205425	       609.0 ns/op
+PASS
+
+Micro/float_to_string/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  403728	       311.3 ns/op
+PASS
+
+Micro/float_toString/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  216321	       596.8 ns/op
+PASS
+
+Micro/float_toString/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  400633	       323.2 ns/op
+PASS
+
+Micro/float_toString/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  675896	       183.8 ns/op
+PASS
+
+Micro/float_toFixed/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  265842	       546.4 ns/op
+PASS
+
+Micro/float_toFixed/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  509004	       264.8 ns/op
+PASS
+
+Micro/float_toFixed/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	   67656	      2047 ns/op
+PASS
+
+Micro/float_toPrecision/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  534619	       255.1 ns/op
+PASS
+
+Micro/float_toPrecision/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  168478	       752.9 ns/op
+PASS
+
+Micro/float_toPrecision/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	   62096	      1967 ns/op
+PASS
+
+Micro/float_toExponential/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  177328	       735.5 ns/op
+PASS
+
+Micro/float_toExponential/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	   59858	      1973 ns/op
+PASS
+
+Micro/float_toExponential/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  463528	       266.0 ns/op
+PASS
+
+Micro/string_to_int/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	 1993442	        60.07 ns/op
+PASS
+
+Micro/string_to_int/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	14317956	         8.310 ns/op
+PASS
+
+Micro/string_to_int/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	  892053	       141.4 ns/op
+PASS
+
+Micro/string_to_float/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 9207837	        13.03 ns/op
+PASS
+
+Micro/string_to_float/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	  675436	       203.9 ns/op
+PASS
+
+Micro/string_to_float/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 1990963	        60.06 ns/op
+PASS
+
+Micro/bigint32_arith/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     530	    263283 ns/op
+PASS
+
+Micro/bigint32_arith/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     916	    144573 ns/op
+PASS
+
+Micro/bigint32_arith/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	   12373	     10139 ns/op
+PASS
+
+Micro/bigint64_arith/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     978	    141131 ns/op
+PASS
+
+Micro/bigint64_arith/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	    3994	     29283 ns/op
+PASS
+
+Micro/bigint64_arith/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     498	    255179 ns/op
+PASS
+
+Micro/bigint256_arith/ekuma round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	    1975	     62028 ns/op
+PASS
+
+Micro/bigint256_arith/goja round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     493	    274143 ns/op
+PASS
+
+Micro/bigint256_arith/moejs round=2 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     766	    159186 ns/op
+PASS
+
+Micro/empty_loop/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	31098822	         3.805 ns/op
+PASS
+
+Micro/empty_loop/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	 2460373	        49.87 ns/op
+PASS
+
+Micro/empty_loop/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_loop         	22374316	         5.289 ns/op
+PASS
+
+Micro/empty_down_loop/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	 2453882	        54.21 ns/op
+PASS
+
+Micro/empty_down_loop/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	22077422	         5.383 ns/op
+PASS
+
+Micro/empty_down_loop/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop         	31919137	         3.660 ns/op
+PASS
+
+Micro/empty_down_loop2/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	21566732	         5.535 ns/op
+PASS
+
+Micro/empty_down_loop2/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	33277869	         3.507 ns/op
+PASS
+
+Micro/empty_down_loop2/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_down_loop2         	 1898230	        62.85 ns/op
+PASS
+
+Micro/empty_do_loop/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	33177040	         3.670 ns/op
+PASS
+
+Micro/empty_do_loop/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	 2038610	        58.78 ns/op
+PASS
+
+Micro/empty_do_loop/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/empty_do_loop         	21885328	         5.390 ns/op
+PASS
+
+Micro/date_now/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	  848830	       144.5 ns/op
+PASS
+
+Micro/date_now/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2796585	        43.05 ns/op
+PASS
+
+Micro/date_now/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_now         	 2670355	        45.26 ns/op
+PASS
+
+Micro/date_parse/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   44997	      2736 ns/op
+PASS
+
+Micro/date_parse/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/date_parse         	   71454	      1797 ns/op
+PASS
+
+Micro/date_parse/goja round=3 status=ok
+--- FAIL: BenchmarkStandardMicro/date_parse
+    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))
+--- FAIL: BenchmarkStandardMicro
+FAIL
+
+Micro/prop_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 6633361	        18.32 ns/op
+PASS
+
+Micro/prop_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	  485386	       263.3 ns/op
+PASS
+
+Micro/prop_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_read         	 5455062	        21.92 ns/op
+PASS
+
+Micro/prop_write/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	  686106	       180.3 ns/op
+PASS
+
+Micro/prop_write/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	 9590121	        12.34 ns/op
+PASS
+
+Micro/prop_write/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_write         	 9925694	        12.13 ns/op
+PASS
+
+Micro/prop_update/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 3373233	        35.54 ns/op
+PASS
+
+Micro/prop_update/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	 5754819	        20.80 ns/op
+PASS
+
+Micro/prop_update/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_update         	  380358	       316.8 ns/op
+PASS
+
+Micro/prop_create/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  404300	       358.6 ns/op
+PASS
+
+Micro/prop_create/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	   38364	      3548 ns/op
+PASS
+
+Micro/prop_create/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_create         	  199197	       711.3 ns/op
+PASS
+
+Micro/prop_clone/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	   23991	      5395 ns/op
+PASS
+
+Micro/prop_clone/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  608442	       244.0 ns/op
+PASS
+
+Micro/prop_clone/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_clone         	  974782	       181.7 ns/op
+PASS
+
+Micro/prop_delete/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   92774	      1330 ns/op
+PASS
+
+Micro/prop_delete/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	  259209	       674.2 ns/op
+PASS
+
+Micro/prop_delete/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/prop_delete         	   16896	      7472 ns/op
+PASS
+
+Micro/array_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2859216	        43.93 ns/op
+PASS
+
+Micro/array_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	  247372	       496.6 ns/op
+PASS
+
+Micro/array_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_read         	 2290987	        54.28 ns/op
+PASS
+
+Micro/array_write/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	  395848	       307.7 ns/op
+PASS
+
+Micro/array_write/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 3749101	        31.10 ns/op
+PASS
+
+Micro/array_write/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_write         	 4049562	        29.67 ns/op
+PASS
+
+Micro/array_update/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 1212162	        97.58 ns/op
+PASS
+
+Micro/array_update/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	 2566389	        46.68 ns/op
+PASS
+
+Micro/array_update/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_update         	  162744	       714.3 ns/op
+PASS
+
+Micro/array_prop_create/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	   13576	      8720 ns/op
+PASS
+
+Micro/array_prop_create/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	     876	    146450 ns/op
+PASS
+
+Micro/array_prop_create/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_prop_create         	    4396	     28183 ns/op
+PASS
+
+Micro/array_slice/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	    2126	     62042 ns/op
+PASS
+
+Micro/array_slice/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	   46040	      2522 ns/op
+PASS
+
+Micro/array_slice/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_slice         	  202122	       605.1 ns/op
+PASS
+
+Micro/array_length_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 5831505	        20.68 ns/op
+PASS
+
+Micro/array_length_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	 7420404	        16.22 ns/op
+PASS
+
+Micro/array_length_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_read         	  514818	       236.1 ns/op
+PASS
+
+Micro/array_length_decr/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	   13342	      8543 ns/op
+PASS
+
+Micro/array_length_decr/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	     846	    150230 ns/op
+PASS
+
+Micro/array_length_decr/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_length_decr         	    1530	     79016 ns/op
+PASS
+
+Micro/array_hole_length_decr/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	     801	    159044 ns/op
+PASS
+
+Micro/array_hole_length_decr/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    1584	     81696 ns/op
+PASS
+
+Micro/array_hole_length_decr/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_hole_length_decr         	    6404	     19677 ns/op
+PASS
+
+Micro/array_push/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    8026	     17216 ns/op
+PASS
+
+Micro/array_push/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	   10000	     12939 ns/op
+PASS
+
+Micro/array_push/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_push         	    1105	    112263 ns/op
+PASS
+
+Micro/array_pop/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	   14396	      8779 ns/op
+PASS
+
+Micro/array_pop/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    1360	    105864 ns/op
+PASS
+
+Micro/array_pop/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_pop         	    3349	     35598 ns/op
+PASS
+
+Micro/typed_array_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	  247328	       525.2 ns/op
+PASS
+
+Micro/typed_array_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1202841	       100.3 ns/op
+PASS
+
+Micro/typed_array_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_read         	 1695386	        69.93 ns/op
+PASS
+
+Micro/typed_array_write/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 1000000	       112.8 ns/op
+PASS
+
+Micro/typed_array_write/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	 3404415	        35.37 ns/op
+PASS
+
+Micro/typed_array_write/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/typed_array_write         	  268005	       518.3 ns/op
+PASS
+
+Micro/arguments_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  655752	       184.6 ns/op
+PASS
+
+Micro/arguments_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	   26043	      4595 ns/op
+PASS
+
+Micro/arguments_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_read         	  447086	       254.4 ns/op
+PASS
+
+Micro/arguments_strict_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	   26923	      4798 ns/op
+PASS
+
+Micro/arguments_strict_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  499210	       252.5 ns/op
+PASS
+
+Micro/arguments_strict_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/arguments_strict_read         	  635593	       186.0 ns/op
+PASS
+
+Micro/global_read/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 5709232	        21.04 ns/op
+PASS
+
+Micro/global_read/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	 6915446	        17.47 ns/op
+PASS
+
+Micro/global_read/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_read         	  556027	       216.8 ns/op
+PASS
+
+Micro/global_write/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	10913140	        10.92 ns/op
+PASS
+
+Micro/global_write/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	  448968	       311.3 ns/op
+PASS
+
+Micro/global_write/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write         	 6496171	        18.89 ns/op
+PASS
+
+Micro/global_write_strict/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	  336778	       391.8 ns/op
+PASS
+
+Micro/global_write_strict/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	 6234129	        19.27 ns/op
+PASS
+
+Micro/global_write_strict/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_write_strict         	11340501	        10.61 ns/op
+PASS
+
+Micro/local_destruct/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	  834540	       162.6 ns/op
+PASS
+
+Micro/local_destruct/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	 1000000	       122.1 ns/op
+PASS
+
+Micro/local_destruct/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/local_destruct         	   41598	      3022 ns/op
+PASS
+
+Micro/global_destruct/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	 1000000	       129.2 ns/op
+PASS
+
+Micro/global_destruct/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	   34006	      3461 ns/op
+PASS
+
+Micro/global_destruct/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct         	 1000000	       144.3 ns/op
+PASS
+
+Micro/global_destruct_strict/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	   31464	      3663 ns/op
+PASS
+
+Micro/global_destruct_strict/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	  962695	       148.4 ns/op
+PASS
+
+Micro/global_destruct_strict/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_destruct_strict         	 1000000	       128.4 ns/op
+PASS
+
+Micro/global_func_call/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 1428926	        83.64 ns/op
+PASS
+
+Micro/global_func_call/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	 3138772	        38.24 ns/op
+PASS
+
+Micro/global_func_call/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/global_func_call         	  317746	       374.2 ns/op
+PASS
+
+Micro/func_call/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 3481974	        34.47 ns/op
+PASS
+
+Micro/func_call/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	  371722	       316.4 ns/op
+PASS
+
+Micro/func_call/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_call         	 1518847	        77.96 ns/op
+PASS
+
+Micro/func_closure_call/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	  402043	       314.1 ns/op
+PASS
+
+Micro/func_closure_call/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 1363546	        87.87 ns/op
+PASS
+
+Micro/func_closure_call/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/func_closure_call         	 3524910	        34.02 ns/op
+PASS
+
+Micro/int_arith/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   12412	      9654 ns/op
+PASS
+
+Micro/int_arith/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	   21709	      5533 ns/op
+PASS
+
+Micro/int_arith/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_arith         	    1221	    110289 ns/op
+PASS
+
+Micro/float_arith/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   13339	      8995 ns/op
+PASS
+
+Micro/float_arith/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	     766	    167205 ns/op
+PASS
+
+Micro/float_arith/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_arith         	   10000	     11474 ns/op
+PASS
+
+Micro/map_set_string/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	     244	    539204 ns/op
+PASS
+
+Micro/map_set_string/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1093	    119521 ns/op
+PASS
+
+Micro/map_set_string/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_string         	    1114	    113608 ns/op
+PASS
+
+Micro/map_set_int/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1400	     94131 ns/op
+PASS
+
+Micro/map_set_int/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	    1726	     84677 ns/op
+PASS
+
+Micro/map_set_int/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_int         	     399	    358433 ns/op
+PASS
+
+Micro/map_set_bigint/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	    1248	    108400 ns/op
+PASS
+
+Micro/map_set_bigint/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     207	    575095 ns/op
+PASS
+
+Micro/map_set_bigint/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_set_bigint         	     758	    171960 ns/op
+PASS
+
+Micro/map_delete/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     213	    572742 ns/op
+PASS
+
+Micro/map_delete/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	    1004	    135284 ns/op
+PASS
+
+Micro/map_delete/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/map_delete         	     817	    155466 ns/op
+PASS
+
+Micro/weak_map_set/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     248	   1155803 ns/op
+PASS
+
+Micro/weak_map_set/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	    1868	     71581 ns/op
+PASS
+
+Micro/weak_map_set/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_set         	     664	    257966 ns/op
+PASS
+
+Micro/weak_map_delete/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     963	    160102 ns/op
+PASS
+
+Micro/weak_map_delete/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     135	    922325 ns/op
+PASS
+
+Micro/weak_map_delete/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/weak_map_delete         	     663	    181648 ns/op
+PASS
+
+Micro/array_for/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	   13281	      8851 ns/op
+PASS
+
+Micro/array_for/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  121713	      1028 ns/op
+PASS
+
+Micro/array_for/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for         	  165640	       709.0 ns/op
+PASS
+
+Micro/array_for_in/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   29437	      4297 ns/op
+PASS
+
+Micro/array_for_in/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	   66806	      1804 ns/op
+PASS
+
+Micro/array_for_in/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_in         	    4627	     29698 ns/op
+PASS
+
+Micro/array_for_of/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  126687	       962.1 ns/op
+PASS
+
+Micro/array_for_of/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	    3385	     42234 ns/op
+PASS
+
+Micro/array_for_of/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/array_for_of         	  120824	      1012 ns/op
+PASS
+
+Micro/math_min/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	     882	    134954 ns/op
+PASS
+
+Micro/math_min/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    4238	     27749 ns/op
+PASS
+
+Micro/math_min/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/math_min         	    6708	     17285 ns/op
+PASS
+
+Micro/regexp_ascii/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     544	    239321 ns/op
+PASS
+
+Micro/regexp_ascii/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	    1000	    130715 ns/op
+PASS
+
+Micro/regexp_ascii/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_ascii         	     100	   1093391 ns/op
+PASS
+
+Micro/regexp_utf16/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	    1059	    131351 ns/op
+PASS
+
+Micro/regexp_utf16/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	      86	   1629121 ns/op
+PASS
+
+Micro/regexp_utf16/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_utf16         	     450	    287909 ns/op
+PASS
+
+Micro/regexp_replace/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     100	   1105504 ns/op
+PASS
+
+Micro/regexp_replace/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     340	    370605 ns/op
+PASS
+
+Micro/regexp_replace/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/regexp_replace         	     908	    140341 ns/op
+PASS
+
+Micro/string_length/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 5826480	        20.66 ns/op
+PASS
+
+Micro/string_length/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	 6418756	        18.70 ns/op
+PASS
+
+Micro/string_length/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_length         	  318249	       409.0 ns/op
+PASS
+
+Micro/string_build1/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	   13137	      9858 ns/op
+PASS
+
+Micro/string_build1/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	     690	    187162 ns/op
+PASS
+
+Micro/string_build1/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1         	    4095	     36960 ns/op
+PASS
+
+Micro/string_build1x/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	     602	    193837 ns/op
+PASS
+
+Micro/string_build1x/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	    3765	     36075 ns/op
+PASS
+
+Micro/string_build1x/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build1x         	   13164	      9583 ns/op
+PASS
+
+Micro/string_build2c/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	    3880	     36285 ns/op
+PASS
+
+Micro/string_build2c/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	   10000	     10873 ns/op
+PASS
+
+Micro/string_build2c/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2c         	     466	    237885 ns/op
+PASS
+
+Micro/string_build2/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	   12564	      9623 ns/op
+PASS
+
+Micro/string_build2/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	     603	    196010 ns/op
+PASS
+
+Micro/string_build2/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build2         	    4070	     38041 ns/op
+PASS
+
+Micro/string_build3/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	     607	    192430 ns/op
+PASS
+
+Micro/string_build3/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	    4848	     30643 ns/op
+PASS
+
+Micro/string_build3/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build3         	   12270	     10009 ns/op
+PASS
+
+Micro/string_build4/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    3571	     38989 ns/op
+PASS
+
+Micro/string_build4/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	    5649	     37173 ns/op
+PASS
+
+Micro/string_build4/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build4         	     571	    207011 ns/op
+PASS
+
+Micro/string_build_large1/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     457	    255731 ns/op
+PASS
+
+Micro/string_build_large1/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	       2	  90466104 ns/op
+PASS
+
+Micro/string_build_large1/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large1         	     176	    697371 ns/op
+PASS
+
+Micro/string_build_large2/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	       2	  90540646 ns/op
+PASS
+
+Micro/string_build_large2/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     196	    619973 ns/op
+PASS
+
+Micro/string_build_large2/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_build_large2         	     468	    272035 ns/op
+PASS
+
+Micro/string_concat/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   57313	      2049 ns/op
+PASS
+
+Micro/string_concat/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	  405627	       305.1 ns/op
+PASS
+
+Micro/string_concat/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_concat         	   55166	      2420 ns/op
+PASS
+
+Micro/string_array_join/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  402424	       317.8 ns/op
+PASS
+
+Micro/string_array_join/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	   67650	      1987 ns/op
+PASS
+
+Micro/string_array_join/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_array_join         	  176875	       653.4 ns/op
+PASS
+
+Micro/string_template/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  144441	       914.6 ns/op
+PASS
+
+Micro/string_template/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	   78345	      1658 ns/op
+PASS
+
+Micro/string_template/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_template         	  521218	       223.8 ns/op
+PASS
+
+Micro/int_to_string/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 1000000	       100.0 ns/op
+PASS
+
+Micro/int_to_string/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	 2649757	        46.75 ns/op
+PASS
+
+Micro/int_to_string/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_to_string         	  444842	       295.9 ns/op
+PASS
+
+Micro/int_toString/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1917607	        63.29 ns/op
+PASS
+
+Micro/int_toString/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	  275835	       439.8 ns/op
+PASS
+
+Micro/int_toString/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/int_toString         	 1000000	       134.9 ns/op
+PASS
+
+Micro/float_to_string/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  205305	       605.5 ns/op
+PASS
+
+Micro/float_to_string/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  431622	       301.7 ns/op
+PASS
+
+Micro/float_to_string/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_to_string         	  803773	       170.4 ns/op
+PASS
+
+Micro/float_toString/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  394158	       343.4 ns/op
+PASS
+
+Micro/float_toString/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  727566	       182.5 ns/op
+PASS
+
+Micro/float_toString/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toString         	  213876	       575.9 ns/op
+PASS
+
+Micro/float_toFixed/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  507094	       247.8 ns/op
+PASS
+
+Micro/float_toFixed/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	   68491	      2057 ns/op
+PASS
+
+Micro/float_toFixed/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toFixed         	  263682	       565.3 ns/op
+PASS
+
+Micro/float_toPrecision/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  170558	       747.2 ns/op
+PASS
+
+Micro/float_toPrecision/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	   63594	      1985 ns/op
+PASS
+
+Micro/float_toPrecision/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toPrecision         	  507658	       255.3 ns/op
+PASS
+
+Micro/float_toExponential/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	   60946	      2022 ns/op
+PASS
+
+Micro/float_toExponential/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  486798	       261.8 ns/op
+PASS
+
+Micro/float_toExponential/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/float_toExponential         	  172371	       718.7 ns/op
+PASS
+
+Micro/string_to_int/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	14170786	         8.260 ns/op
+PASS
+
+Micro/string_to_int/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	  885716	       145.0 ns/op
+PASS
+
+Micro/string_to_int/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_int         	 1997970	        60.04 ns/op
+PASS
+
+Micro/string_to_float/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	  678285	       198.6 ns/op
+PASS
+
+Micro/string_to_float/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 1997827	        60.04 ns/op
+PASS
+
+Micro/string_to_float/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/string_to_float         	 9183789	        13.04 ns/op
+PASS
+
+Micro/bigint32_arith/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     928	    147840 ns/op
+PASS
+
+Micro/bigint32_arith/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	   10000	     10122 ns/op
+PASS
+
+Micro/bigint32_arith/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint32_arith         	     475	    250937 ns/op
+PASS
+
+Micro/bigint64_arith/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	    4158	     29227 ns/op
+PASS
+
+Micro/bigint64_arith/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     543	    256055 ns/op
+PASS
+
+Micro/bigint64_arith/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint64_arith         	     984	    136770 ns/op
+PASS
+
+Micro/bigint256_arith/goja round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     476	    276824 ns/op
+PASS
+
+Micro/bigint256_arith/moejs round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	     750	    159637 ns/op
+PASS
+
+Micro/bigint256_arith/ekuma round=3 status=ok
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkStandardMicro/bigint256_arith         	    1976	     62094 ns/op
+PASS

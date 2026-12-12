@@ -1,0 +1,1229 @@
+{
+  "aggregate": [
+    {
+      "suite": "V8",
+      "paired_cases": 10,
+      "total_cases": 10,
+      "geomean_relative_time_to_ekuma": {
+        "goja": 10.419882936487864,
+        "moejs": 1.391863531038273,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "paired_cases": 73,
+      "total_cases": 74,
+      "geomean_relative_time_to_ekuma": {
+        "goja": 12.624937992997406,
+        "moejs": 2.184564971348556,
+        "ekuma": 1.0
+      }
+    }
+  ],
+  "cases": [
+    {
+      "suite": "V8",
+      "case": "Richards",
+      "median_ns": {
+        "goja": 10920569.0,
+        "moejs": 2031336.0,
+        "ekuma": 1542097.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.084989438484841,
+        "moejs": 1.315782989007825,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "DeltaBlue",
+      "median_ns": {
+        "goja": 17692365.0,
+        "moejs": 4064220.0,
+        "ekuma": 2516066.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.031757116069293,
+        "moejs": 1.6070094082460742,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "Encrypt",
+      "median_ns": {
+        "goja": 32792042.0,
+        "moejs": 3927537.0,
+        "ekuma": 2339569.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.016274792493832,
+        "moejs": 1.6787438199087097,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "Decrypt",
+      "median_ns": {
+        "goja": 594526208.0,
+        "moejs": 72241583.0,
+        "ekuma": 44314930.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 13.43666842808464,
+        "moejs": 1.6327054794714047,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "RayTrace",
+      "median_ns": {
+        "goja": 166456146.0,
+        "moejs": 19264444.0,
+        "ekuma": 12080423.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 13.778999791646369,
+        "moejs": 1.5260944918898949,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "Earley",
+      "median_ns": {
+        "goja": 22129599.0,
+        "moejs": 3016608.0,
+        "ekuma": 2802915.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.805114435349873,
+        "moejs": 1.0850370811376275,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "Boyer",
+      "median_ns": {
+        "goja": 436745875.0,
+        "moejs": 51322058.0,
+        "ekuma": 39996619.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 11.042575212025135,
+        "moejs": 1.265491905924512,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "RegExp",
+      "median_ns": {
+        "goja": 301244583.0,
+        "moejs": 29407782.0,
+        "ekuma": 15412268.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 19.510695010372135,
+        "moejs": 1.9080762156484692,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "Splay",
+      "median_ns": {
+        "goja": 4915160.0,
+        "moejs": 1309367.0,
+        "ekuma": 1243926.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.9513282944483836,
+        "moejs": 1.0511589917728226,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "V8",
+      "case": "NavierStokes",
+      "median_ns": {
+        "goja": 502921709.0,
+        "moejs": 32077797.0,
+        "ekuma": 28634028.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 17.563777928833485,
+        "moejs": 1.1202684093205468,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "empty_loop",
+      "median_ns": {
+        "goja": 52.05,
+        "moejs": 5.468,
+        "ekuma": 3.806
+      },
+      "relative_time_to_ekuma": {
+        "goja": 13.66500393804148,
+        "moejs": 1.4355473877658178,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "empty_down_loop",
+      "median_ns": {
+        "goja": 52.74,
+        "moejs": 5.383,
+        "ekuma": 3.667
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.382328879192801,
+        "moejs": 1.4677199673113595,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "empty_down_loop2",
+      "median_ns": {
+        "goja": 62.83,
+        "moejs": 5.327,
+        "ekuma": 3.653
+      },
+      "relative_time_to_ekuma": {
+        "goja": 17.157291097760787,
+        "moejs": 1.45825349028196,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "empty_do_loop",
+      "median_ns": {
+        "goja": 58.72,
+        "moejs": 5.389,
+        "ekuma": 3.67
+      },
+      "relative_time_to_ekuma": {
+        "goja": 16.0,
+        "moejs": 1.4681198910081743,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "date_now",
+      "median_ns": {
+        "goja": 146.3,
+        "moejs": 43.05,
+        "ekuma": 45.25
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.2403100775193803,
+        "moejs": 0.9511710119310649,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_read",
+      "median_ns": {
+        "goja": 263.3,
+        "moejs": 21.92,
+        "ekuma": 18.11
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.37227074235808,
+        "moejs": 1.211836283185841,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_write",
+      "median_ns": {
+        "goja": 180.3,
+        "moejs": 12.33,
+        "ekuma": 12.13
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.863973619126133,
+        "moejs": 1.0173124484748557,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_update",
+      "median_ns": {
+        "goja": 331.8,
+        "moejs": 35.54,
+        "ekuma": 20.8
+      },
+      "relative_time_to_ekuma": {
+        "goja": 15.952038369304557,
+        "moejs": 1.708653846153846,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_create",
+      "median_ns": {
+        "goja": 3392.0,
+        "moejs": 718.8,
+        "ekuma": 361.4
+      },
+      "relative_time_to_ekuma": {
+        "goja": 9.282977558839628,
+        "moejs": 1.9835471277189065,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_clone",
+      "median_ns": {
+        "goja": 5135.0,
+        "moejs": 249.9,
+        "ekuma": 181.7
+      },
+      "relative_time_to_ekuma": {
+        "goja": 29.426934097421203,
+        "moejs": 1.3663203936577364,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "prop_delete",
+      "median_ns": {
+        "goja": 7472.0,
+        "moejs": 1378.0,
+        "ekuma": 621.5
+      },
+      "relative_time_to_ekuma": {
+        "goja": 11.567176186645213,
+        "moejs": 2.2556883286953675,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_read",
+      "median_ns": {
+        "goja": 505.2,
+        "moejs": 54.28,
+        "ekuma": 43.81
+      },
+      "relative_time_to_ekuma": {
+        "goja": 11.531613786806664,
+        "moejs": 1.2356020942408377,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_write",
+      "median_ns": {
+        "goja": 286.3,
+        "moejs": 32.15,
+        "ekuma": 29.63
+      },
+      "relative_time_to_ekuma": {
+        "goja": 9.662504218697267,
+        "moejs": 1.085048936888289,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_update",
+      "median_ns": {
+        "goja": 714.3,
+        "moejs": 97.47,
+        "ekuma": 46.84
+      },
+      "relative_time_to_ekuma": {
+        "goja": 15.26787620064034,
+        "moejs": 2.0804695837780147,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_prop_create",
+      "median_ns": {
+        "goja": 146450.0,
+        "moejs": 28183.0,
+        "ekuma": 9204.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 16.349847892220772,
+        "moejs": 3.1087570621468927,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_slice",
+      "median_ns": {
+        "goja": 61701.0,
+        "moejs": 2526.0,
+        "ekuma": 629.3
+      },
+      "relative_time_to_ekuma": {
+        "goja": 97.61271950640722,
+        "moejs": 4.019933554817276,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_length_read",
+      "median_ns": {
+        "goja": 238.9,
+        "moejs": 20.66,
+        "ekuma": 16.22
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.683466502765828,
+        "moejs": 1.2749691738594329,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_length_decr",
+      "median_ns": {
+        "goja": 157207.0,
+        "moejs": 79983.0,
+        "ekuma": 8835.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 17.749463701027437,
+        "moejs": 9.077758913412564,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_hole_length_decr",
+      "median_ns": {
+        "goja": 161107.0,
+        "moejs": 81607.0,
+        "ekuma": 20476.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.91057770936553,
+        "moejs": 3.9854952139089668,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_push",
+      "median_ns": {
+        "goja": 114048.0,
+        "moejs": 17306.0,
+        "ekuma": 12939.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 8.676327382332483,
+        "moejs": 1.3317015279632103,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_pop",
+      "median_ns": {
+        "goja": 109750.0,
+        "moejs": 35598.0,
+        "ekuma": 8779.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 12.444721623766867,
+        "moejs": 4.079680338465154,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "typed_array_read",
+      "median_ns": {
+        "goja": 529.7,
+        "moejs": 100.4,
+        "ekuma": 69.93
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.5103675103675105,
+        "moejs": 1.4342914342914341,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "typed_array_write",
+      "median_ns": {
+        "goja": 500.9,
+        "moejs": 113.4,
+        "ekuma": 35.25
+      },
+      "relative_time_to_ekuma": {
+        "goja": 14.498372299496893,
+        "moejs": 3.217021276595745,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "arguments_read",
+      "median_ns": {
+        "goja": 4789.0,
+        "moejs": 254.4,
+        "ekuma": 184.6
+      },
+      "relative_time_to_ekuma": {
+        "goja": 26.67922497308934,
+        "moejs": 1.3781148429035754,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "arguments_strict_read",
+      "median_ns": {
+        "goja": 4750.0,
+        "moejs": 252.5,
+        "ekuma": 186.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 25.71737953438008,
+        "moejs": 1.35752688172043,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_read",
+      "median_ns": {
+        "goja": 216.0,
+        "moejs": 21.91,
+        "ekuma": 17.43
+      },
+      "relative_time_to_ekuma": {
+        "goja": 12.392426850258175,
+        "moejs": 1.2577497129735935,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_write",
+      "median_ns": {
+        "goja": 307.6,
+        "moejs": 19.25,
+        "ekuma": 10.77
+      },
+      "relative_time_to_ekuma": {
+        "goja": 28.507326007326007,
+        "moejs": 1.7892293407613742,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_write_strict",
+      "median_ns": {
+        "goja": 413.8,
+        "moejs": 19.27,
+        "ekuma": 10.59
+      },
+      "relative_time_to_ekuma": {
+        "goja": 39.07459867799811,
+        "moejs": 1.816211121583412,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "local_destruct",
+      "median_ns": {
+        "goja": 3022.0,
+        "moejs": 162.6,
+        "ekuma": 113.6
+      },
+      "relative_time_to_ekuma": {
+        "goja": 24.96389891696751,
+        "moejs": 1.426056338028169,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_destruct",
+      "median_ns": {
+        "goja": 3485.0,
+        "moejs": 145.6,
+        "ekuma": 129.2
+      },
+      "relative_time_to_ekuma": {
+        "goja": 26.787925696594428,
+        "moejs": 1.1168730650154801,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_destruct_strict",
+      "median_ns": {
+        "goja": 3679.0,
+        "moejs": 148.4,
+        "ekuma": 128.4
+      },
+      "relative_time_to_ekuma": {
+        "goja": 28.52803738317757,
+        "moejs": 1.1458805744520029,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "global_func_call",
+      "median_ns": {
+        "goja": 374.7,
+        "moejs": 83.47,
+        "ekuma": 39.84
+      },
+      "relative_time_to_ekuma": {
+        "goja": 9.456412825651302,
+        "moejs": 2.095130522088353,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "func_call",
+      "median_ns": {
+        "goja": 316.4,
+        "moejs": 78.96,
+        "ekuma": 34.47
+      },
+      "relative_time_to_ekuma": {
+        "goja": 9.182789488882472,
+        "moejs": 2.280103956107421,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "func_closure_call",
+      "median_ns": {
+        "goja": 313.4,
+        "moejs": 87.87,
+        "ekuma": 34.02
+      },
+      "relative_time_to_ekuma": {
+        "goja": 9.214936783299029,
+        "moejs": 2.5814021707245525,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "int_arith",
+      "median_ns": {
+        "goja": 109536.0,
+        "moejs": 9654.0,
+        "ekuma": 5766.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 18.99687825182102,
+        "moejs": 1.6794938464205236,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_arith",
+      "median_ns": {
+        "goja": 167205.0,
+        "moejs": 11491.0,
+        "ekuma": 9004.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 18.588660366870485,
+        "moejs": 1.2756438721136767,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "map_set_string",
+      "median_ns": {
+        "goja": 543382.0,
+        "moejs": 118708.0,
+        "ekuma": 117688.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 4.617140235198151,
+        "moejs": 1.0086669838896065,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "map_set_int",
+      "median_ns": {
+        "goja": 358433.0,
+        "moejs": 94131.0,
+        "ekuma": 84677.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 4.232944010770339,
+        "moejs": 1.1060483918077413,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "map_set_bigint",
+      "median_ns": {
+        "goja": 590188.0,
+        "moejs": 172007.0,
+        "ekuma": 111902.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 5.3053044280442805,
+        "moejs": 1.5584797412021232,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "map_delete",
+      "median_ns": {
+        "goja": 572742.0,
+        "moejs": 132029.0,
+        "ekuma": 163089.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.3953730785031486,
+        "moejs": 0.8095518397929965,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "weak_map_set",
+      "median_ns": {
+        "goja": 265209.0,
+        "moejs": 1152046.0,
+        "ekuma": 71581.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.78657245759217,
+        "moejs": 16.146784761319346,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "weak_map_delete",
+      "median_ns": {
+        "goja": 922325.0,
+        "moejs": 186251.0,
+        "ekuma": 161414.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 5.7472771878523545,
+        "moejs": 1.1538714114017372,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_for",
+      "median_ns": {
+        "goja": 8851.0,
+        "moejs": 1028.0,
+        "ekuma": 709.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 12.483779971791256,
+        "moejs": 1.4511352418558736,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_for_in",
+      "median_ns": {
+        "goja": 29922.0,
+        "moejs": 4236.0,
+        "ekuma": 1790.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 16.886004514672685,
+        "moejs": 2.3664804469273744,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "array_for_of",
+      "median_ns": {
+        "goja": 40993.0,
+        "moejs": 1012.0,
+        "ekuma": 959.4
+      },
+      "relative_time_to_ekuma": {
+        "goja": 42.72774650823431,
+        "moejs": 1.0518657104251117,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "math_min",
+      "median_ns": {
+        "goja": 134956.0,
+        "moejs": 28937.0,
+        "ekuma": 17292.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.807578825571305,
+        "moejs": 1.6656888121944204,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "regexp_ascii",
+      "median_ns": {
+        "goja": 1081235.0,
+        "moejs": 239321.0,
+        "ekuma": 131706.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 8.209458946441316,
+        "moejs": 1.8308610335462647,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "regexp_utf16",
+      "median_ns": {
+        "goja": 1665931.0,
+        "moejs": 287909.0,
+        "ekuma": 132693.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 12.402806221498123,
+        "moejs": 2.1394120262560947,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "regexp_replace",
+      "median_ns": {
+        "goja": 1105504.0,
+        "moejs": 353053.0,
+        "ekuma": 146293.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.491364201907769,
+        "moejs": 2.413328047138277,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_length",
+      "median_ns": {
+        "goja": 409.4,
+        "moejs": 20.64,
+        "ekuma": 17.93
+      },
+      "relative_time_to_ekuma": {
+        "goja": 22.84598214285714,
+        "moejs": 1.1495535714285714,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build1",
+      "median_ns": {
+        "goja": 192600.0,
+        "moejs": 36122.0,
+        "ekuma": 9718.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 20.1541469438156,
+        "moejs": 3.7492391965916005,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build1x",
+      "median_ns": {
+        "goja": 193837.0,
+        "moejs": 36548.0,
+        "ekuma": 9583.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 20.22717311906501,
+        "moejs": 3.7644787644787643,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build2c",
+      "median_ns": {
+        "goja": 237885.0,
+        "moejs": 36285.0,
+        "ekuma": 10848.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 21.925147492625367,
+        "moejs": 3.3371654557159935,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build2",
+      "median_ns": {
+        "goja": 196010.0,
+        "moejs": 35009.0,
+        "ekuma": 9623.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 20.368907825002598,
+        "moejs": 3.790083360398398,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build3",
+      "median_ns": {
+        "goja": 193568.0,
+        "moejs": 31411.0,
+        "ekuma": 9874.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 19.637938019039904,
+        "moejs": 3.181182904597934,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build4",
+      "median_ns": {
+        "goja": 207011.0,
+        "moejs": 38989.0,
+        "ekuma": 37173.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 5.568853737928066,
+        "moejs": 1.048852661878245,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build_large1",
+      "median_ns": {
+        "goja": 89927730.0,
+        "moejs": 676779.0,
+        "ekuma": 255731.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 353.7549378057412,
+        "moejs": 2.7269709186606237,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_build_large2",
+      "median_ns": {
+        "goja": 90799604.0,
+        "moejs": 613608.0,
+        "ekuma": 268333.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 341.01377765686664,
+        "moejs": 2.284307789506937,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_concat",
+      "median_ns": {
+        "goja": 2420.0,
+        "moejs": 2063.0,
+        "ekuma": 303.3
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.931825630940675,
+        "moejs": 6.862940785096473,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_array_join",
+      "median_ns": {
+        "goja": 1987.0,
+        "moejs": 653.4,
+        "ekuma": 316.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 6.252359974826935,
+        "moejs": 2.0695958948043613,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_template",
+      "median_ns": {
+        "goja": 914.6,
+        "moejs": 1674.0,
+        "ekuma": 223.8
+      },
+      "relative_time_to_ekuma": {
+        "goja": 4.086684539767649,
+        "moejs": 7.459893048128342,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "int_to_string",
+      "median_ns": {
+        "goja": 296.0,
+        "moejs": 99.5,
+        "ekuma": 46.79
+      },
+      "relative_time_to_ekuma": {
+        "goja": 6.329411764705882,
+        "moejs": 2.1265227612737765,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "int_toString",
+      "median_ns": {
+        "goja": 439.8,
+        "moejs": 134.9,
+        "ekuma": 63.29
+      },
+      "relative_time_to_ekuma": {
+        "goja": 6.948965081371465,
+        "moejs": 2.131458366250593,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_to_string",
+      "median_ns": {
+        "goja": 609.0,
+        "moejs": 301.7,
+        "ekuma": 170.4
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.576042278332354,
+        "moejs": 1.7705399061032863,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_toString",
+      "median_ns": {
+        "goja": 596.8,
+        "moejs": 340.6,
+        "ekuma": 183.8
+      },
+      "relative_time_to_ekuma": {
+        "goja": 3.2470076169749724,
+        "moejs": 1.8500814774579035,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_toFixed",
+      "median_ns": {
+        "goja": 2047.0,
+        "moejs": 557.8,
+        "ekuma": 256.4
+      },
+      "relative_time_to_ekuma": {
+        "goja": 7.854914196567863,
+        "moejs": 2.1755070202808113,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_toPrecision",
+      "median_ns": {
+        "goja": 752.9,
+        "moejs": 1967.0,
+        "ekuma": 255.3
+      },
+      "relative_time_to_ekuma": {
+        "goja": 2.9421455938697316,
+        "moejs": 7.710701685613485,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "float_toExponential",
+      "median_ns": {
+        "goja": 735.5,
+        "moejs": 1973.0,
+        "ekuma": 261.8
+      },
+      "relative_time_to_ekuma": {
+        "goja": 2.7650375939849625,
+        "moejs": 7.513389441469013,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_to_int",
+      "median_ns": {
+        "goja": 145.0,
+        "moejs": 60.07,
+        "ekuma": 8.31
+      },
+      "relative_time_to_ekuma": {
+        "goja": 17.5544794188862,
+        "moejs": 7.2587244283995185,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "string_to_float",
+      "median_ns": {
+        "goja": 198.6,
+        "moejs": 60.04,
+        "ekuma": 13.04
+      },
+      "relative_time_to_ekuma": {
+        "goja": 15.230061349693251,
+        "moejs": 4.604294478527607,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "bigint32_arith",
+      "median_ns": {
+        "goja": 251352.0,
+        "moejs": 144573.0,
+        "ekuma": 10122.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 24.90112938379235,
+        "moejs": 14.259098530427064,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "bigint64_arith",
+      "median_ns": {
+        "goja": 256055.0,
+        "moejs": 136770.0,
+        "ekuma": 29234.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 8.76090601156465,
+        "moejs": 4.679577103363329,
+        "ekuma": 1.0
+      }
+    },
+    {
+      "suite": "Micro",
+      "case": "bigint256_arith",
+      "median_ns": {
+        "goja": 276824.0,
+        "moejs": 159186.0,
+        "ekuma": 62028.0
+      },
+      "relative_time_to_ekuma": {
+        "goja": 4.458144104100235,
+        "moejs": 2.5708925177956004,
+        "ekuma": 1.0
+      }
+    }
+  ],
+  "moejs_ekuma_pairwise": [
+    {
+      "suite": "V8",
+      "paired_cases": 10,
+      "moejs_time_over_ekuma": 1.391863531038273
+    },
+    {
+      "suite": "Micro",
+      "paired_cases": 74,
+      "moejs_time_over_ekuma": 2.172680174875546
+    }
+  ],
+  "failures": [
+    {
+      "suite": "Micro",
+      "case": "date_parse",
+      "engine": "goja",
+      "round": 1,
+      "status": "failed",
+      "peak_rss_bytes": 0,
+      "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+    },
+    {
+      "suite": "Micro",
+      "case": "date_parse",
+      "engine": "goja",
+      "round": 2,
+      "status": "failed",
+      "peak_rss_bytes": 0,
+      "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+    },
+    {
+      "suite": "Micro",
+      "case": "date_parse",
+      "engine": "goja",
+      "round": 3,
+      "status": "failed",
+      "peak_rss_bytes": 0,
+      "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+    }
+  ]
+}
