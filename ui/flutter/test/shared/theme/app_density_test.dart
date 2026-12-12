@@ -25,10 +25,16 @@ void main() {
     // 12 sp is the smallest readable secondary line.
     expect(AppDensity.mobile.metaFontSize, greaterThanOrEqualTo(12));
     expect(AppDensity.mobile.bodyFontSize, greaterThanOrEqualTo(14));
+    // The 48 dp touch area around a 32 px icon already supplies 8 px on each
+    // side, so the card must not add its own 16 px padding on top of it.
+    expect(AppDensity.mobile.cardPadding.left, lessThanOrEqualTo(8));
+    expect(AppDensity.mobile.cardPadding.right, lessThanOrEqualTo(8));
   });
 
   test('a desktop window at 100% is readable without the interface scale', () {
-    expect(AppDensity.desktop.bodyFontSize, 14);
+    // The review asked for a 15 px task name on both phones and desktops.
+    expect(AppDensity.desktop.bodyFontSize, 15);
+    expect(AppDensity.mobile.bodyFontSize, 15);
     expect(AppDensity.desktop.metaFontSize, 12);
     expect(AppDensity.desktop.metaIconSize, greaterThanOrEqualTo(12));
     expect(AppDensity.desktop.labelFontSize, 14);

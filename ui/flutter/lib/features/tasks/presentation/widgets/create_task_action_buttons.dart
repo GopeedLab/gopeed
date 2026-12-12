@@ -26,8 +26,13 @@ class CreateTaskActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return flutter.Row(
-      mainAxisSize: MainAxisSize.min,
+    return flutter.Wrap(
+      // A wrap, not a row: at a large system text size the two buttons are
+      // wider than a narrow window and have to move to a second line instead of
+      // painting outside it.
+      alignment: flutter.WrapAlignment.end,
+      spacing: AppDesignTokens.space12,
+      runSpacing: AppDesignTokens.space8,
       children: [
         SecondaryButton(
           key: cancelButtonKey,
@@ -37,7 +42,6 @@ class CreateTaskActionButtons extends StatelessWidget {
             child: Center(child: Text(cancelLabel)),
           ),
         ),
-        const SizedBox(width: AppDesignTokens.space12),
         AppLoadingButton(
           key: submitButtonKey,
           onPressed: onSubmit,

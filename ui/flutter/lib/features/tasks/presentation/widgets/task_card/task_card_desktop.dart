@@ -99,20 +99,21 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
             borderRadius: radius,
             clipBehavior: Clip.hardEdge,
             child: Stack(
-              // Passthrough, so the row grows with its content while the
-              // backgrounds still fill whatever height that is.
-              fit: StackFit.passthrough,
               children: [
-                ColoredBox(color: baseColor),
+                Positioned.fill(child: ColoredBox(color: baseColor)),
                 if (_hovered)
-                  IgnorePointer(
-                    child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                    ),
                   ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(color: _hovered ? palette.border : borderColor),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(color: _hovered ? palette.border : borderColor),
+                      ),
                     ),
                   ),
                 ),
@@ -142,9 +143,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: task.status == TaskStatus.completed ? 46 : 0,
-                          ),
+                          constraints: BoxConstraints(minHeight: task.status == TaskStatus.completed ? 46 : 0),
                           child: task.status == TaskStatus.completed
                               ? _CompletedContent(
                                   task: task,
@@ -201,7 +200,9 @@ class _ProgressContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: TaskCardFooter.bottomPadding),
+        // 6 above, 10 below: with the 28 px action row and the footer's own
+        // gaps this lands on the 72 px row at the default text size.
+        const SizedBox(height: 6),
         ConstrainedBox(
           constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(

@@ -514,7 +514,7 @@ void main() {
     expect(systemPopCalls, 1);
     await tester.pump(const Duration(seconds: 6));
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('task search uses a specific empty result message', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 768));
@@ -3198,7 +3198,7 @@ void main() {
     expect(systemPopCalls, 1);
     await tester.pump(const Duration(seconds: 6));
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('light task card hover uses a distinct semantic surface', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(760, 220));
@@ -3810,7 +3810,7 @@ void main() {
       greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('resolve-tree-selected-count'))).bottom),
     );
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('file type filters support multiple selection and toggling off', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(760, 620));
@@ -4888,7 +4888,7 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Save'), findsNothing);
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('mobile task details open or copy the storage path', (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -4954,7 +4954,7 @@ void main() {
       'Copied',
     );
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final kind in ['folder', 'group']) {
     testWidgets('a $kind task opens the in-app browser from its details storage row', (WidgetTester tester) async {
@@ -5012,7 +5012,7 @@ void main() {
       expect(find.text('files:mobile-$kind'), findsOneWidget);
       expect(tester.takeException(), isNull);
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
   testWidgets('a folder task on desktop still reveals its folder from the details row', (WidgetTester tester) async {
@@ -5048,7 +5048,7 @@ void main() {
     expect(openedStorage, isTrue);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('task drawer hides URL editing for non-HTTP tasks', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(900, 700));
