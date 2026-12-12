@@ -467,7 +467,8 @@ func (f *Fetcher) updateMaxConnTime(d time.Duration) {
 	}
 }
 
-func (f *Fetcher) Resolve(req *base.Request) error {
+func (f *Fetcher) Resolve(req *base.Request) (resultErr error) {
+	defer func() { resultErr = fetcher.WithCommonErrorCode(resultErr) }()
 	if err := base.ParseReqExtra[fhttp.ReqExtra](req); err != nil {
 		return err
 	}
@@ -895,7 +896,8 @@ func (f *Fetcher) initOptions() error {
 	return nil
 }
 
-func (f *Fetcher) Start() error {
+func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	if err := f.initOptions(); err != nil {
 		return err
 	}
@@ -2427,10 +2429,8 @@ func (f *Fetcher) onDownloadComplete() {
 	if finalErr == nil && !downloadComplete && !allChunksComplete {
 		for _, conn := range f.connections {
 			if conn.State == connFailed && conn.failed {
-				if re := extractRequestError(conn.lastErr); re != nil {
-					finalErr = fmt.Errorf("connection %d failed: retries=%d, status=%d", conn.ID, conn.retryTimes, re.Code)
-				} else if conn.lastErr != nil {
-					finalErr = fmt.Errorf("connection %d failed: retries=%d, err=%v", conn.ID, conn.retryTimes, conn.lastErr)
+				if conn.lastErr != nil {
+					finalErr = fmt.Errorf("connection %d failed: retries=%d, err=%w", conn.ID, conn.retryTimes, conn.lastErr)
 				} else {
 					finalErr = fmt.Errorf("connection %d failed: retries=%d", conn.ID, conn.retryTimes)
 				}
@@ -2783,7 +2783,7 @@ func (f *Fetcher) Progress() fetcher.Progress {
 }
 
 func (f *Fetcher) Wait() error {
-	return <-f.doneCh
+	return fetcher.WithCommonErrorCode(<-f.doneCh)
 }
 
 // Generated output can pause while its producer waits for processing capacity.

@@ -109,7 +109,8 @@ func (f *Fetcher) addTorrentSpec(spec *torrent.TorrentSpec) (*torrent.Torrent, b
 	return client.AddTorrentSpec(spec)
 }
 
-func (f *Fetcher) Resolve(req *base.Request) error {
+func (f *Fetcher) Resolve(req *base.Request) (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.torrent != nil {
@@ -127,6 +128,7 @@ func (f *Fetcher) Resolve(req *base.Request) error {
 }
 
 func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.meta.Opts == nil || f.meta.Opts.Path == "" {
@@ -527,7 +529,7 @@ func (f *Fetcher) Wait() error {
 		case <-ticker.C:
 			done, err := f.finishDownload()
 			if done || err != nil {
-				return err
+				return fetcher.WithCommonErrorCode(err)
 			}
 		}
 	}

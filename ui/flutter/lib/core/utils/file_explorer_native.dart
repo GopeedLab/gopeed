@@ -42,3 +42,10 @@ Future<bool> reveal(String filePath) async {
     return false;
   }
 }
+
+Future<bool> openOrReveal(String filePath) async {
+  if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
+    return reveal(filePath);
+  }
+  return open(filePath);
+}

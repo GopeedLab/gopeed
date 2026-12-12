@@ -284,6 +284,7 @@
   "completed": "Tamamlandı",
   "waiting": "Beklen",
   "taskFailed": "Görev başarısız oldu",
+  "downloadDiskFull": "Yetersiz disk alanı",
   "unknownSize": "Bilinmeyen boyut",
   "secondsRemaining": "{count} saniye kaldı",
   "minutesRemaining": "{count} dakika kaldı",

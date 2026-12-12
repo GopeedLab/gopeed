@@ -901,7 +901,7 @@ func cloneExtensionTask(task *Task) *Task {
 		task.statusLock.Lock()
 		defer task.statusLock.Unlock()
 	}
-	newTask := task.clone()
+	newTask := task.cloneLocked()
 	newTask.Meta.Req = task.Meta.Req
 	return newTask
 }

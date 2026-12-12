@@ -286,6 +286,7 @@
   "completed": "Slutfört",
   "waiting": "Väntar",
   "taskFailed": "Uppgiften misslyckades",
+  "downloadDiskFull": "Otillräckligt diskutrymme",
   "unknownSize": "Okänd storlek",
   "secondsRemaining": "{count, plural, =1{1 sekund kvar} other{{count} sekunder kvar}}",
   "minutesRemaining": "{count, plural, =1{1 minut kvar} other{{count} minuter kvar}}",

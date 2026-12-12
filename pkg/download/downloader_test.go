@@ -24,6 +24,7 @@ import (
 	internalblob "github.com/GopeedLab/gopeed/internal/blob"
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/internal/fetcher"
+	"github.com/GopeedLab/gopeed/internal/httpclient"
 	"github.com/GopeedLab/gopeed/internal/test"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/protocol/http"
@@ -2032,7 +2033,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	}
 	waitForTaskStatus(t, downloader, taskID, base.DownloadStatusRunning, 2*time.Second)
 
-	wantErr := errors.New("download failed before restart")
+	wantErr := fmt.Errorf("initial request: %w", &httpclient.StatusError{Code: gohttp.StatusNotFound})
+	wantFailure := TaskError{Code: "http_404", Detail: wantErr.Error()}
 	downloader.GetTask(taskID).fetcher.(*generationTestFetcher).done <- wantErr
 	select {
 	case got := <-errorEvent:
@@ -2049,8 +2051,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !exists || stored.Status != base.DownloadStatusError {
-		t.Fatalf("persisted task status = %s, exists = %t; want error", stored.Status, exists)
+	if !exists || stored.Status != base.DownloadStatusError || (stored.Error == nil || *stored.Error != wantFailure) {
+		t.Fatalf("persisted task status = %s, error = %+v, exists = %t", stored.Status, stored.Error, exists)
 	}
 	if err := downloader.Close(); err != nil {
 		t.Fatal(err)
@@ -2064,8 +2066,49 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer downloader.Clear()
-	if got := downloader.GetTask(taskID).Status; got != base.DownloadStatusError {
-		t.Fatalf("restored task status = %s, want error", got)
+	restored := downloader.GetTask(taskID)
+	if restored == nil || restored.Status != base.DownloadStatusError || restored.Error == nil || *restored.Error != wantFailure {
+		t.Fatalf("restored task = %+v, want a failed task with reason %q", restored, wantErr)
+	}
+
+	restarted := make(chan struct{}, 1)
+	downloader.Listener(func(event *Event) {
+		if event.Task.ID != taskID {
+			return
+		}
+		switch event.Key {
+		case EventKeyStart:
+			restarted <- struct{}{}
+		case EventKeyError:
+			errorEvent <- event.Err
+		}
+	})
+	if err := downloader.Continue(&TaskFilter{IDs: []string{taskID}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the task to restart")
+	}
+	if got := restored.clone(); got.Status != base.DownloadStatusRunning || (got.Error == nil || *got.Error != wantFailure) {
+		t.Fatalf("retried task status = %s, error = %+v", got.Status, got.Error)
+	}
+	nextErr := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	restored.fetcher.(*generationTestFetcher).done <- fetcher.WithCommonErrorCode(nextErr)
+	select {
+	case got := <-errorEvent:
+		if !errors.Is(got, nextErr) {
+			t.Fatalf("retry error event = %v, want %v", got, nextErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for retry failure")
+	}
+	stored = Task{}
+	exists, err = downloader.storage.Get(bucketTask, taskID, &stored)
+	wantFailure = TaskError{Code: fetcher.ErrorCodeNetwork, Detail: nextErr.Error()}
+	if err != nil || !exists || stored.Status != base.DownloadStatusError || stored.Error == nil || *stored.Error != wantFailure {
+		t.Fatalf("persisted retry status = %s, error = %+v, exists = %t, read error = %v", stored.Status, stored.Error, exists, err)
 	}
 }
 
@@ -2582,6 +2625,98 @@ func TestDownloader_AutoExtractWithDeleteAfterExtract(t *testing.T) {
 	extractedFile := downloadDir + "/test_0.txt"
 	if _, err := os.Stat(extractedFile); os.IsNotExist(err) {
 		t.Error("Expected extracted file to exist")
+	}
+}
+
+// TestDownloader_GlobalDeleteAfterExtract tests that the global delete-after-extract
+// setting applies to tasks following the global archive settings, but not to
+// tasks that set auto-extract explicitly.
+func TestDownloader_GlobalDeleteAfterExtract(t *testing.T) {
+	tests := []struct {
+		name        string
+		autoExtract *bool
+		wantDeleted bool
+	}{
+		{"follows global settings", nil, true},
+		{"explicit auto-extract keeps archive", util.BoolPtr(true), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tempDir, err := os.MkdirTemp("", "global_delete_extract_test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.RemoveAll(tempDir)
+
+			zipPath := tempDir + "/archive.zip"
+			if err := createTestArchiveWithMultipleFiles(zipPath, 2); err != nil {
+				t.Fatal(err)
+			}
+			server := startTestArchiveServer(zipPath)
+			defer server.Close()
+
+			downloader := NewDownloader(nil)
+			if err := downloader.Setup(); err != nil {
+				t.Fatal(err)
+			}
+			defer downloader.Clear()
+
+			cfg, err := downloader.GetConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Archive = &base.ArchiveConfig{AutoExtract: true, DeleteAfterExtract: true}
+			if err := downloader.PutConfig(cfg); err != nil {
+				t.Fatal(err)
+			}
+
+			extractDoneCh := make(chan ExtractStatus, 1)
+			var extractDoneOnce sync.Once
+			downloader.Listener(func(event *Event) {
+				if event.Key == EventKeyProgress && event.Task != nil && event.Task.Progress != nil {
+					status := event.Task.Progress.ExtractStatus
+					if status == ExtractStatusDone || status == ExtractStatusError {
+						extractDoneOnce.Do(func() { extractDoneCh <- status })
+					}
+				}
+			})
+
+			downloadDir := tempDir + "/downloads"
+			_, err = downloader.CreateDirect(&base.Request{
+				URL: "http://" + server.Addr().String() + "/archive.zip",
+			}, &base.Options{
+				Path: downloadDir,
+				Name: "archive.zip",
+				Extra: http.OptsExtra{
+					Connections: 1,
+					AutoExtract: tt.autoExtract,
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			select {
+			case status := <-extractDoneCh:
+				if status != ExtractStatusDone {
+					t.Fatalf("extract status = %v, want %v", status, ExtractStatusDone)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("Extraction timed out")
+			}
+			time.Sleep(200 * time.Millisecond)
+
+			_, err = os.Stat(downloadDir + "/archive.zip")
+			if tt.wantDeleted && !os.IsNotExist(err) {
+				t.Errorf("Expected archive to be deleted after extraction, stat err: %v", err)
+			}
+			if !tt.wantDeleted && err != nil {
+				t.Errorf("Expected archive to be kept: %v", err)
+			}
+			if _, err := os.Stat(downloadDir + "/test_0.txt"); err != nil {
+				t.Errorf("Expected extracted file to exist: %v", err)
+			}
+		})
 	}
 }
 
