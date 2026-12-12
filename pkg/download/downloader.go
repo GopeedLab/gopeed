@@ -2674,6 +2674,15 @@ func (d *Downloader) doStart(task *Task) (err error) {
 				return nil
 			}
 			task.Meta.Res = task.fetcher.Meta().Res
+		} else if loader, ok := task.fetcher.(fetcher.MetadataLoader); ok {
+			// A restored task is resolved but its fetcher may still need the
+			// metadata. Wait for it here, where a pause can cancel the wait.
+			if err := d.loadMetadata(task, generation, loader); err != nil {
+				return err
+			}
+			if !d.taskIsRunningGeneration(task, generation) {
+				return nil
+			}
 		}
 
 		if task.NeedsPreparation {
@@ -2805,6 +2814,29 @@ func (d *Downloader) clearResolving(task *Task, f fetcher.Fetcher) {
 	}
 }
 
+// loadMetadata runs the loader with a context that a pause cancels. It does
+// nothing when the task is no longer running that generation.
+func (d *Downloader) loadMetadata(task *Task, generation uint64, loader fetcher.MetadataLoader) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	task.statusLock.Lock()
+	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning || task.runGeneration != generation {
+		task.statusLock.Unlock()
+		return nil
+	}
+	task.cancelLoad = cancel
+	task.statusLock.Unlock()
+
+	// Only the holder of task.lock sets cancelLoad, so it is still ours.
+	defer func() {
+		task.statusLock.Lock()
+		task.cancelLoad = nil
+		task.statusLock.Unlock()
+	}()
+	return loader.LoadMetadata(ctx)
+}
+
 func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool, err error) {
 	var resolving fetcher.Fetcher
 	defer func() {
@@ -2827,6 +2859,9 @@ func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool,
 		task.runGeneration++
 		generation = task.runGeneration
 		task.timer.Pause()
+		if task.cancelLoad != nil {
+			task.cancelLoad()
+		}
 		if task.resolving != nil {
 			resolving = task.resolving
 			task.resolving = nil

@@ -120,11 +120,26 @@ func (f *Fetcher) Resolve(req *base.Request) (err error) {
 		f.torrentReady.Store(false)
 	}
 	f.meta.Req = req
-	if err := f.addTorrent(req); err != nil {
+	if err := f.addTorrent(context.Background(), req); err != nil {
 		return err
 	}
 	f.updateRes()
 	return nil
+}
+
+// LoadMetadata adds the torrent and waits for its metadata, so that Start does
+// not have to.
+func (f *Fetcher) LoadMetadata(ctx context.Context) (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := f.torrentDropCtx.Err(); err != nil {
+		return err
+	}
+	if f.torrentReady.Load() {
+		return nil
+	}
+	return f.addTorrent(ctx, f.meta.Req)
 }
 
 func (f *Fetcher) Start() (err error) {
@@ -138,7 +153,7 @@ func (f *Fetcher) Start() (err error) {
 		return err
 	}
 	if !f.torrentReady.Load() {
-		if err = f.addTorrent(f.meta.Req); err != nil {
+		if err = f.addTorrent(context.Background(), f.meta.Req); err != nil {
 			return
 		}
 	}
@@ -884,7 +899,7 @@ func loadTorrentMetaInfo(req *base.Request) (*metainfo.MetaInfo, metainfo.Info, 
 	return metaInfo, info, nil
 }
 
-func (f *Fetcher) addTorrent(req *base.Request) (err error) {
+func (f *Fetcher) addTorrent(ctx context.Context, req *base.Request) (err error) {
 	f.ctl.GetConfig(&f.config)
 	if err = base.ParseReqExtra[bt.ReqExtra](req); err != nil {
 		return
@@ -951,6 +966,11 @@ func (f *Fetcher) addTorrent(req *base.Request) (err error) {
 	// they may be the only way to discover a peer that can provide it.
 	select {
 	case <-f.torrent.GotInfo():
+	case <-ctx.Done():
+		f.safeDrop()
+		f.torrent = nil
+		f.storage = nil
+		return ctx.Err()
 	case <-f.torrentDropCtx.Done():
 		f.safeDrop()
 		return f.torrentDropCtx.Err()
