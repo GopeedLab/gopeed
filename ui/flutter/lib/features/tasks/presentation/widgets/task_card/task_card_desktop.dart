@@ -7,7 +7,6 @@ import '../../../../../core/window/app_window_chrome.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../domain/task_record.dart';
-import '../task_failure_indicator.dart';
 import 'task_card_parts.dart';
 
 class TaskCardDesktop extends StatefulWidget {
@@ -114,7 +113,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                  padding: const EdgeInsets.symmetric(horizontal: 17),
                   child: Row(
                     children: [
                       AnimatedContainer(
@@ -139,7 +138,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: SizedBox(
-                          height: 46,
+                          height: task.status == TaskStatus.completed ? 46 : null,
                           child: task.status == TaskStatus.completed
                               ? _CompletedContent(
                                   task: task,
@@ -196,6 +195,7 @@ class _ProgressContent extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const SizedBox(height: TaskCardFooter.bottomPadding),
         SizedBox(
           height: 21,
           child: Row(
@@ -211,14 +211,10 @@ class _ProgressContent extends StatelessWidget {
               ),
               const SizedBox(width: 16),
               if (listeningForUpdate) ...[const TaskUpdateListeningIndicator(), const SizedBox(width: 8)],
-              if (task.status == TaskStatus.failed) TaskFailureIndicator(task: task, size: 21),
               Row(mainAxisSize: MainAxisSize.min, children: _buildActionButtons(task, palette, isDark)),
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        TaskCardProgressBar(task: task),
-        const SizedBox(height: 6),
         TaskCardFooter(task: task),
       ],
     );

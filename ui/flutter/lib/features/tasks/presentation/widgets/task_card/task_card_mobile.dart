@@ -6,7 +6,6 @@ import '../../../../../core/window/app_window_chrome.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../domain/task_record.dart';
-import '../task_failure_indicator.dart';
 import 'task_card_parts.dart';
 
 class TaskCardMobile extends StatefulWidget {
@@ -95,7 +94,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -138,17 +137,15 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                             const TaskUpdateListeningIndicator(),
                             const SizedBox(width: 6),
                           ],
-                          if (task.status == TaskStatus.failed) TaskFailureIndicator(task: task, size: 32),
                           if (!widget.batchMode) ..._buildActionButtons(task, palette, isDark),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      if (task.status != TaskStatus.completed) ...[
-                        TaskCardProgressBar(task: task),
-                        const SizedBox(height: 6),
-                        TaskCardFooter(task: task),
-                      ] else ...[
+                      if (task.status != TaskStatus.completed)
+                        TaskCardFooter(task: task, progressGap: 8)
+                      else ...[
+                        const SizedBox(height: 8),
                         TaskCardCompletedMeta(task: task),
+                        const SizedBox(height: 10),
                       ],
                     ],
                   ),
@@ -195,8 +192,8 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
             color: palette.taskCardAction,
             onPressed: action.$2 ?? () {},
             hoverBackground: isDark ? palette.border : Colors.transparent,
-            buttonSize: task.status == TaskStatus.failed ? 32 : 20,
-            iconSize: task.status == TaskStatus.failed ? 16 : 13,
+            buttonSize: 20,
+            iconSize: 13,
           ),
         )
         .toList(growable: false);

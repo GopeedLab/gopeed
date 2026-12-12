@@ -4299,7 +4299,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task icons align with actions and reveal the reason on hover or touch', (tester) async {
+  testWidgets('failed task icons occupy the footer status slot and reveal the reason on hover or touch', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4340,11 +4340,10 @@ void main() {
       final indicator = find.byIcon(Icons.error_outline_rounded);
       expect(indicator, findsOneWidget);
       final errorCenter = tester.getCenter(indicator);
-      final retryCenter = tester.getCenter(find.byIcon(Icons.refresh));
-      final deleteCenter = tester.getCenter(find.byIcon(Icons.delete_outline));
-      expect(errorCenter.dy, retryCenter.dy);
-      expect(errorCenter.dy, deleteCenter.dy);
-      expect(retryCenter.dx - errorCenter.dx, deleteCenter.dx - retryCenter.dx);
+      expect(errorCenter.dy, tester.getCenter(find.text('50 B / 100 B')).dy);
+      expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
+      expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
       expect(find.text('Failed'), findsNothing);
       expect(find.text('Connection failed'), findsNothing);
       expect(find.text('Connection refused'), findsNothing);

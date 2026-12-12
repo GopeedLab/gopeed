@@ -7,6 +7,7 @@ import '../../../../../shared/theme/app_palette.dart';
 import '../../../../../shared/widgets/app_tooltip.dart';
 import '../../../../../l10n/l10n.dart';
 import '../../task_record_localizations.dart';
+import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
@@ -84,7 +85,43 @@ class TaskCardIcon extends StatelessWidget {
 }
 
 class TaskCardFooter extends StatelessWidget {
-  const TaskCardFooter({super.key, required this.task});
+  const TaskCardFooter({super.key, required this.task, this.progressGap = 6});
+
+  static const bottomPadding = 10.0;
+
+  final TaskRecord task;
+  final double progressGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = task.status == TaskStatus.failed;
+    // Include the space around the status line in the tap target without
+    // changing the card height or moving the progress bar on failure.
+    return Stack(
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: progressGap),
+            TaskCardProgressBar(task: task),
+            const SizedBox(height: 6),
+            Padding(
+              padding: EdgeInsetsDirectional.only(
+                end: failed ? TaskFailureIndicator.footerSize : 0,
+                bottom: bottomPadding,
+              ),
+              child: _TaskCardProgressMeta(task: task),
+            ),
+          ],
+        ),
+        if (failed) PositionedDirectional(end: 0, bottom: 0, child: TaskFailureIndicator(task: task, inFooter: true)),
+      ],
+    );
+  }
+}
+
+class _TaskCardProgressMeta extends StatelessWidget {
+  const _TaskCardProgressMeta({required this.task});
 
   final TaskRecord task;
 

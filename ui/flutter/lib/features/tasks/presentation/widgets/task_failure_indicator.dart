@@ -8,10 +8,11 @@ import '../../domain/task_record.dart';
 import '../task_record_localizations.dart';
 
 class TaskFailureIndicator extends StatelessWidget {
-  const TaskFailureIndicator({super.key, required this.task, this.size = 16});
+  const TaskFailureIndicator({super.key, required this.task, this.inFooter = false});
 
+  static const footerSize = 30.0;
   final TaskRecord task;
-  final double size;
+  final bool inFooter;
 
   @override
   Widget build(BuildContext context) {
@@ -20,11 +21,14 @@ class TaskFailureIndicator extends StatelessWidget {
     return AppTooltip(
       message: task.localizedFailure(l10n) ?? l10n.taskFailed,
       triggerMode: TooltipTriggerMode.tap,
-      preferBelow: false,
+      preferBelow: inFooter,
       focusable: true,
       child: SizedBox.square(
-        dimension: size,
-        child: Center(child: Icon(Icons.error_outline_rounded, size: 16, color: palette.error)),
+        dimension: inFooter ? footerSize : 16,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: inFooter ? 10 : 0),
+          child: Center(child: Icon(Icons.error_outline_rounded, size: 16, color: palette.error)),
+        ),
       ),
     );
   }
