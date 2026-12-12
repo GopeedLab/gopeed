@@ -1,16 +1,207 @@
-# 扩展解析结果的文件选项与批量设置
+# 浏览器锚点、扩展下载选项与批量设置
 
-状态为设计草案。示例使用 YouTube 播放列表，协议适用于返回独立文件请求的其他扩展。
+**设计草案** · 以 B 站分 P 视频为首个验证场景。本文同时定义网页上的下载入口，以及浏览器和 Gopeed 客户端共用的解析结果。PR 包含协议、原型和本地联调截图，跨仓库的实验代码另行维护。
+
+[浏览器体验](#浏览器体验) · [锚点声明](#锚点声明) · [浏览器与内核通信](#浏览器与内核通信) · [解析协议](#解析协议) · [批量规则](#批量和文件选择的规则) · [验证范围](#验证范围)
+
+## 浏览器体验
+
+以下三张截图记录了本地原型在 [B 站视频页](https://www.bilibili.com/video/BV1BJ4m1e7g8/) 上的实际表现。示例使用未登录的浏览器，画质候选取决于当时可用的轨道。
+
+安装并启用 B 站扩展后，**Gopeed 图标**出现在播放器下方的「稿件举报」左侧。鼠标悬停或键盘聚焦时显示「下载视频 · 由 哔哩哔哩 提供」。浏览器在本地完成匹配，此时还没有调用解析程序。
+
+![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
+
+**点击图标后**，浏览器打开通用面板，解析完成后显示 42 个分 P 的封面、文件名和可选画质。初次打开时全部勾选，批量栏为「使用各文件默认值」。此时还没有创建下载任务。
+
+![解析完成后的原始列表，42 个分 P 已选，底部显示下载 42](img/extension-browser-bilibili-list.png)
+
+**只勾选前两集**，批量选 360P，再把第二集改成 480P。两集都支持 360P，所以批量选项显示 `2/2`。其中一集跟随批量设置，另一集保留单独选择。文件名和按钮计数同步变化，点击「下载 (2)」才会创建任务。
+
+![第一集跟随批量画质 360P，第二集单独设为 480P，下载按钮显示两项](img/extension-browser-bilibili-parts.png)
+
+- 直接打开带 `?p=27` 的视频地址时，B 站扩展只返回第 27 P。面板省略批量栏，用户仍能修改本次的画质。[查看单集选择截图](img/extension-browser-bilibili-quality.png)
+- 两个扩展声明同一个挂载位置时，浏览器并排保留两个 Gopeed 按钮。每个按钮单独提示提供方，点击哪个就只调用哪个解析脚本。[查看两个测试扩展同时挂载的截图](img/extension-browser-two-providers.png)
+- 用户可以关闭面板或按 Esc 放弃本次选择。面板里的选择只影响本次创建的任务，扩展的长期设置保持不变。
 
 ## 背景
 
-YouTube 扩展 #23 在解析时读取全局画质、音轨、字幕和输出偏好，为每条视频生成一个主文件和所需的附件。它把偏好写入各文件请求的 labels，在下载启动时挑选实际媒体流。这个流程让用户配置一次就能自动下载。要为某一条视频临时换画质或音轨，目前需要先调整扩展设置再解析。Gopeed #1720 为这条链路提供媒体处理能力，可以作为本方案的背景。 [YouTube 需求 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) · [YouTube 扩展 #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23) · [Gopeed #1720](https://github.com/GopeedLab/gopeed/pull/1720)
+这份方案解决两个相连的问题。扩展作者需要指定用户从网页的哪个位置发起下载，下载面板需要知道每个文件有哪些可选项。前者由扩展的 `manifest.json` 声明，后者由 `onResolve` 根据当前资源返回。B 站的可用画质取决于视频、分 P 和账号能访问的轨道，不能直接把全局设置里的画质列表当作本次候选。
 
-Gopeed 的解析结果已经携带文件列表。扩展文件由各自的 `req` 创建，BT 等协议可以通过解析结果 ID 和文件索引创建。草案在前一条路径上增加封面预览、文件选项和批量设置，沿用现有创建请求及任务持久化。 [解析路径](../pkg/download/downloader.go#L650) · [逐文件建任务](../ui/flutter/lib/features/tasks/application/pending_download.dart#L92) · [批量 API](task-batch-api.md)
+最初的需求来自 [YouTube 需求 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)。该扩展基于全局偏好生成主文件和附件，启动时选流。用户临时换画质、音轨或字幕时需要修改扩展设置并重新解析。[Gopeed #1720](https://github.com/GopeedLab/gopeed/pull/1720) 提供了相关媒体处理能力。
 
-## 界面原型
+这里沿用每个扩展文件独立提供 `req` 的[任务创建路径](../ui/flutter/lib/features/tasks/application/pending_download.dart#L124)。从 Gopeed 客户端粘贴链接时继续走[普通解析](../pkg/download/downloader.go#L621)，从网页按钮发起时明确指定扩展和脚本。两者共用下文的文件选项与[批量创建协议](task-batch-api.md)。BT 等依靠 `rid` 和文件索引创建的任务保持原有流程。
 
-桌面端在文件树上方为当前解析结果提供批量设置。在下面的例子中，批量选择了 720p。第一条跟随批量值，第二条保留用户手动设定的 1080p，第三条只有 480p。
+## 锚点声明
+
+### 视频工具栏
+
+下面是 [B 站扩展](https://github.com/monkeyWie/gopeed-extension-bilibili) 的本地验证版本中与挂载和启动有关的 manifest 片段。入口放在对应 `onResolve` 脚本下，直接复用其 `match.urls`。扩展不声明 `anchors` 时，不会在网页上增加按钮。
+
+```json
+{
+  "name": "bilibili",
+  "author": "monkeyWie",
+  "title": "哔哩哔哩",
+  "scripts": [
+    {
+      "event": "onResolve",
+      "match": { "urls": ["*://*.bilibili.com/video/*", "*://b23.tv/*"] },
+      "entry": "dist/index.js",
+      "anchors": [
+        {
+          "id": "video",
+          "selectors": [
+            "#arc_toolbar_report .video-toolbar-right",
+            ".video-toolbar-container .video-toolbar-right"
+          ],
+          "placement": "left",
+          "label": "下载视频"
+        }
+      ]
+    },
+    {
+      "event": "onStart",
+      "match": { "labels": ["monkeyWie@bilibili"] },
+      "entry": "dist/index.js"
+    }
+  ]
+}
+```
+
+按钮浮在工具栏右侧操作组的左边。实测在 B 站初次加载时直接向操作组内部插入子元素，会干扰页面框架接管已有节点。使用 `left` 只读取目标的位置，保留站点原有的举报、笔记和更多菜单。
+
+### 字段和位置
+
+| 锚点字段 | 约定 |
+| --- | --- |
+| `id` | 必填，非空，在同一扩展的所有脚本中唯一。宿主以 `identity + anchorId` 定位解析脚本。 |
+| `urls`、`excludeUrls` | 可选的页面匹配与排除规则。`urls` 为空时继承脚本的 `match.urls`，排除优先。实际下载目标始终要通过脚本的 `match.urls`。 |
+| `selectors` | 按顺序尝试 CSS 选择器。取第一个能找到可见且具有有效目标的选择器。某个选择器失效时继续尝试后面的项。`video-card >>> .actions` 表示进入开放的 Shadow DOM 查找元素。 |
+| `all` | 默认只取第一处有效匹配。设为 `true` 时，为选中的选择器匹配到的每个有效元素各挂载一次。 |
+| `placement`、`offset` | 默认位置为 `afterend`。可用 `{ "x": 0, "y": 0 }` 微调位置，单位为 CSS 像素，向右和向下为正。 |
+| `source` | 省略时解析当前页面。提供时，从挂载元素出发依次执行可选的 `closest`、`selector`，最后读取 `attribute`。只接受 `href`、`src` 或 `data-*`，用页面基地址补全相对 URL。 |
+| `label`、`labels` | 只描述动作。优先取 `labels` 的语言条目，例如 `{"zh":"下载视频","en":"Download video"}`，再取 `label`，最后使用本地化的「下载」。提供方取扩展的 `title`。 |
+
+| `placement` | 按钮在哪里 | 需要选择器 |
+| --- | --- | --- |
+| `beforebegin`、`afterend` | 在目标元素之前或之后插入同级元素，参与页面布局 | 是 |
+| `afterbegin`、`beforeend` | 作为第一个或最后一个子元素插入，参与页面布局 | 是 |
+| `left`、`right`、`top`、`bottom` | 浮在目标元素外侧，对齐相应边的中点 | 是 |
+| `top-left`、`top-right`、`bottom-left`、`bottom-right` | 浮在目标元素内部的角落。省略选择器时固定到视口的对应角落 | 否 |
+
+浏览器扩展统一绘制 Gopeed 图标、提示和面板，动作与提供方以纯文本展示。下载扩展无需提供可在网页访问的图标。首版只开放位置、目标和动作文案，不接受自定义样式、HTML 或网页脚本。扩展代码在 Gopeed 内执行。
+
+### 列表和固定入口
+
+以下两个锚点可以独立使用。第一个示范从列表卡片找到视频链接，第二个示范在视频页的视口右下角挂载。列表中的 CSS 类名是示例，接入时需按站点结构选择。
+
+```json
+[
+  {
+    "id": "card",
+    "urls": ["https://www.bilibili.com/"],
+    "selectors": [".video-card .cover"],
+    "all": true,
+    "placement": "top-right",
+    "source": {
+      "closest": ".video-card",
+      "selector": "a[href*='/video/']",
+      "attribute": "href"
+    }
+  },
+  {
+    "id": "corner",
+    "urls": ["*://*.bilibili.com/video/*"],
+    "placement": "bottom-right",
+    "offset": { "x": -8, "y": -8 }
+  }
+]
+```
+
+- **页面和目标分开匹配**，例如主页可以满足 `card.urls`，而卡片中的视频链接必须满足脚本的 `match.urls`。没有 `source` 时两个条件都作用于页面本身。只允许不带账号密码的 HTTP(S) 地址。匹配时忽略查询参数，交给解析器时保留完整地址，例如 `?p=27`。
+- 首版仅在顶层文档中处理**动态页面**。内容脚本合并 DOM 变更，按实际节点和位置复用容器。浮动按钮随滚动和尺寸变化更新。节点替换后重新挂载，列表复用节点时在点击瞬间重新取链接。单页应用切换地址时卸载旧入口和面板，再匹配新路由。
+- **多个提供方**在同一节点的同一位置共用容器，每个扩展的每个锚点拥有独立按钮。重扫 DOM 不增加重复按钮。任一扩展失效、禁用或卸载后，其他有效入口继续工作。
+
+## 浏览器与内核通信
+
+本机连接复用 [浏览器扩展 #121 的 Native Messaging v2 通道](https://github.com/GopeedLab/browser-extension/pull/121)，通过 Native Host 转发给已运行的 Gopeed。远程模式使用浏览器扩展当前选中的 HTTP 服务。两种连接调用相同的 API。下列 `/browser/*` 路由为本草案新增，`/tasks/batch` 沿用已有接口。
+
+```mermaid
+sequenceDiagram
+    actor U as 用户
+    participant C as 浏览器内容脚本
+    participant B as 浏览器扩展后台
+    participant H as Gopeed
+    participant E as 用户选中的下载扩展
+    B->>H: GET /api/v1/browser/anchors
+    H-->>B: 已启用的锚点目录
+    B->>B: 在浏览器内匹配页面地址
+    B-->>C: 当前页面适用的规则
+    C->>C: 找到 DOM 并显示 Gopeed 按钮
+    U->>C: 点击某个提供方的按钮
+    C->>B: 扩展标识、锚点 ID、解析目标
+    B->>H: POST /api/v1/browser/resolve
+    H->>E: onResolve(ctx) 传入 req 和 anchorId
+    E-->>H: ctx.res
+    H-->>B: ResolveResult
+    B-->>C: 文件名、封面、大小、选项和默认值
+    alt 用户确认
+        U->>C: 选择文件与画质
+        C->>B: 已选文件索引、批量值和单行选择
+        B->>H: 刷新目录并核对连接与提供方
+        B->>H: POST /api/v1/tasks/batch
+        H-->>B: 已创建的任务 ID
+        B-->>C: 创建结果
+        H->>E: 启动时从 task.meta.req 读取本次选择
+    else 用户放弃
+        C->>B: 关闭预览并释放本次请求
+    end
+```
+
+### 发现规则
+
+`GET /api/v1/browser/anchors` 不带页面地址。返回值的 `data` 是按脚本展开的数组，每项仅包含 `identity`、`title`、`urls` 和 `anchors`。`urls` 取自该脚本的 `match.urls`。只列出已启用、已声明锚点的 `onResolve` 脚本。目录不包含脚本入口、本地路径、设置值、Cookie 或令牌。
+
+浏览器后台按目标连接共享目录，原型正常缓存 30 秒。关闭浏览器接管、排除当前站点或目标服务不支持锚点时，页面不显示入口。本机模式要求桌面端已运行。发现阶段不唤醒桌面程序。浏览器只在用户点击后才把待解析的地址发送给 Gopeed。
+
+### 定向解析
+
+`POST /api/v1/browser/resolve` 的请求体只需要三个字段。
+
+```json
+{
+  "identity": "monkeyWie@bilibili",
+  "anchorId": "video",
+  "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27"
+}
+```
+
+浏览器先检查扩展消息的发送方、顶层页面来源、目标连接、当前路由和目标地址。Gopeed 再从已安装扩展里定位 `identity` 和 `anchorId`，校验启用状态、事件和脚本的 URL 规则。只执行声明了该锚点的脚本，并将 `ctx.anchorId` 设为 `"video"`。普通解析不提供该值。找不到对应脚本、没有文件或文件缺少独立请求时返回错误，避免把网页 HTML 当作下载结果。
+
+成功响应的 `data.res` 使用下文的[解析协议](#解析协议)。浏览器后台保存包含 `req` 的完整结果，向内容脚本只发送展示字段。每个预览属于发起它的文档和通信端口，页面拿不到可自由调用的 Gopeed API。关闭面板、端口断开或路由切换后丢弃预览，迟到的响应不能覆盖新面板。
+
+### 确认下载
+
+下例是面板发给后台的选择，与上图中勾选两集的状态一致。`index` 是本次预览中从零开始的文件索引。`16`、`32` 是 B 站画质编号，对应本次返回的 360P 和 480P。
+
+```json
+{
+  "batch": { "quality": 16 },
+  "files": [
+    { "index": 0, "overrides": {} },
+    { "index": 1, "overrides": { "quality": 32 } }
+  ]
+}
+```
+
+后台复核索引、选项类型和候选值，按每行规则计算最终请求。确认前重新检查目标连接、启用状态和锚点。切换服务器、停用扩展或预览失效时需要重新解析。后台使用原始 `req` 生成 `POST /api/v1/tasks/batch` 的 `reqs`，有名称的多文件资源按资源名分组。
+
+同一预览只允许提交一次。`data.taskIds` 的数量少于请求数时提示部分创建，发送后断线且结果未知时提示先检查 Gopeed 的任务列表，避免自动重发。任务创建成功只表示已入队，媒体轨道校验和实际下载结果由任务状态反映。
+
+## 客户端界面原型
+
+以下两张图为 Gopeed 客户端设计原型。桌面端在文件树上方为当前解析结果提供批量设置。在下面的例子中，批量选择了 720p。第一条跟随批量值，第二条保留用户手动设定的 1080p，第三条只有 480p。
 
 ![桌面解析面板显示批量画质、三条视频的封面和不同画质来源](img/extension-download-options-desktop.png)
 
@@ -25,7 +216,7 @@ Gopeed 的解析结果已经携带文件列表。扩展文件由各自的 `req` 
 | `res.options` | `Setting[]`，可选 | 声明该解析结果有哪些批量设置。 |
 | `res.files[].options` | `Setting[]`，可选 | 声明该文件有哪些设置以及真实可用值。文件须提供独立的 `req`。 |
 | `res.files[].thumbnail` | `{ url: string }`，可选 | 文件行的缩略图地址。 |
-| `res.files[].req.extensionOptions` | `Record<string, string \| number \| boolean \| (string \| number)[]>`，可选 | 解析时携带默认选值，确认时携带最终选值。每个数组的元素类型一致。 |
+| `res.files[].req.extensionOptions` | `Record<string, string \| number \| boolean \| string[] \| number[]>`，可选 | 解析时携带默认选值，确认时携带最终选值。数组元素必须同类型，且不能重复。 |
 
 复用扩展 manifest 里的 `Setting` 和 `Option` 定义。Go 侧可以把共享类型移入 `pkg/base`，并让现有扩展类型通过别名引用。Flutter 可以复用 Setting 的序列化和控件，在表单状态里保存有类型的值。扩展的长期配置页面和文件行可共享控件，各自管理作用域和保存时机。 [现有 Setting 定义](../pkg/download/extension.go#L650) · [Flutter 设置组件](../ui/flutter/lib/features/extensions/presentation/widgets/extension_setting_field.dart#L8)
 
@@ -36,15 +227,48 @@ Gopeed 的解析结果已经携带文件列表。扩展文件由各自的 `req` 
 | `type` | 沿用 `string`、`number`、`boolean`。字符串或数字带 `options` 时显示下拉框，其余沿用文本框、数字框和布尔开关。 |
 | `value` | 文件字段的初始值来自解析。批量字段省略 `value` 时显示「使用各文件默认值」。批量字段提供 `value` 时，打开面板即按批量规则应用。 |
 | `required` | 仅对启用的字段检查。未填值缺省或为 `null`。空字符串和空数组视为空，`false` 和 `0` 是有效值。 |
-| `options` | 候选项沿用 `{ label, value }`。值在字段内唯一，比较时保留 JSON 类型。 |
+| `options` | 候选项沿用 `{ label, value }`，文件级单选候选可另带 `fileName`。值在字段内唯一，比较时保留 JSON 类型。 |
 | `multiple` | 可选。为 `true` 时要求存在 `options`，`type` 为 `string` 或 `number`，`value` 与提交值都使用同类型、无重复的数组。 |
 | `enabledWhen` | 可选，可设在文件字段或候选项上。结构为 `{ 字段名: [允许值] }`，只引用该文件中排在前面的单值字段。同一键满足一个值即可，多个键须同时满足。 |
 
 扩展声明应保证字段名、候选值、默认值和依赖引用有效。宿主校验格式并报告无效声明，防止面板渲染或创建时误用非法值。对于未知的可选字段，可忽略该字段附加信息。对于无法解释的字段类型，客户端应显示不支持，并仅在已有有效默认值时允许直接创建。首版的 `enabledWhen` 适用于文件字段和文件候选项。批量候选的适用性由每行计算。
 
-### 示例一 · 播放列表的批量画质
+### B 站分 P 的画质与文件名
 
-扩展用数字表示画质，用户看到的标签保留 `p`。以下是扩展侧构造返回值的示意，`requests` 是扩展已经解析出的独立请求。
+在 `onResolve` 中按分 P 获取实际可用的视频轨道，按画质编号去重。批量候选取所有分 P 的并集，各文件保留自己的候选和默认值。扩展用数字表示画质编号，用 `label` 显示给用户。以下是一个文件的返回片段，省略了标题、封面及刷新地址所需的部分标签。
+
+```json
+{
+  "name": "课程(P1).480p.mp4",
+  "options": [
+    {
+      "name": "quality",
+      "title": "画质",
+      "type": "number",
+      "required": true,
+      "value": 32,
+      "options": [
+        { "label": "480P 标清", "value": 32, "fileName": "课程(P1).480p.mp4" },
+        { "label": "360P 流畅", "value": 16, "fileName": "课程(P1).360p.mp4" }
+      ]
+    }
+  ],
+  "req": {
+    "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/",
+    "rawUrl": "https://www.bilibili.com/video/BV1BJ4m1e7g8/",
+    "labels": { "monkeyWie@bilibili": "1", "type": "merged", "p": "0" },
+    "extensionOptions": { "quality": 32 }
+  }
+}
+```
+
+选择 360P 后，预览和创建时的 `opts.name` 一起变成 `课程(P1).360p.mp4`，`req.extensionOptions.quality` 为数字 `16`。同一行应只让一个单选字段控制文件名。候选不指定 `fileName` 时保留原文件名，宿主对所有输出文件名应用同一套安全处理。
+
+B 站原型把视频和分 P 标识保存在原始请求的标签里。预览时只列出轨道，任务到 `onStart` 时才重新确认轨道并创建音视频合并流。这样关闭预览或取消勾选不会留下未使用的 Blob。若已选画质下线，任务提示重新选择，避免得到与文件名不符的视频。
+
+### 播放列表的批量画质
+
+下面的通用示例直接用分辨率表示画质。用户看到的标签保留 `p`。以下是扩展侧构造返回值的示意，`requests` 是扩展已经解析出的独立请求。
 
 ```js
 const quality = (available, value) => ({
@@ -70,11 +294,11 @@ ctx.res = {
 }
 ```
 
-### 示例二 · 内嵌字幕与附件
+### 内嵌字幕与附件
 
 单视频行可以提供 `audioTrack` 和 `embeddedSubtitle` 两个单选字段。`audioTrack` 的候选值使用稳定的轨道标识，标签显示语言和原声或配音。`embeddedSubtitle` 可以包含关闭、简体中文和英文，并用 `enabledWhen: { embedSubtitles: [true] }` 关联排在前面的 `boolean` 开关。假如用户要同时保存简体中文 SRT 和原始封面，扩展在 `files` 中分别提供 `视频.zh-Hans.srt` 和 `视频.cover.jpg`，用户可以单独勾选。
 
-### 示例三 · 批量音轨偏好
+### 批量音轨偏好
 
 批量设置可以声明 `audioPreference`，例如 `original` 或 `en-first`。逐文件的同名字段使用相同值语义，扩展为每条视频挑实际音轨。如果用户显式选择了一个具体的 `audioTrack`，扩展优先使用该轨道。`audioTrack` 的 ID 只需要在同一视频的候选集中稳定。一个视频的轨道 ID 可以继续用在它自己的选择、校验和重试中。
 
@@ -82,7 +306,7 @@ ctx.res = {
 
 1. 批量设置绑定一个 `ResolveResult`，当前只影响该结果中已勾选的文件。给其他链接的解析结果单独显示批量栏。勾选变化后重新计算适用数量，刚勾选的文件按当前批量设置计算有效值。
 2. 同一个字段按「显式的单行选值 → 适用的批量值 → 解析初始值」求值。按字段顺序求值，使下游条件能读取上游最终值。只有候选和值约束都满足的批量值才适用。多选批量值按整组匹配，避免悄悄少下用户选的字幕。
-3. 批量下拉框展示每个候选的适用数，分母为当前已勾选且声明了匹配字段的文件数。另显示实际跟随批量的数量和保留单行覆盖的数量。上例选 720p 后，适用 2/3，实际跟随 1 条，保留 1 条单行覆盖，剩下 1 条使用自己的 480p。
+3. 批量下拉框展示每个候选的适用数，分母为当前已勾选且声明了匹配字段的文件数。另显示实际跟随批量的数量和保留单行覆盖的数量。在「播放列表的批量画质」示例中选 720p 后，适用 2/3，实际跟随 1 条，保留 1 条单行覆盖，剩下 1 条使用自己的 480p。
 4. 行内提供「跟随批量设置」清除该字段的单行覆盖。清除批量值后，各行重新按单行值和解析初始值求值。对不适用的批量值，行内展示当前有效值及原因。
 5. 字段因条件被禁用时从提交结果省略。字段仍启用但用户显式选中的值失效时，保留可见提示并要求重选或重置。仍然有效的选择继续生效。存在未解决的必填项或失效的显式选值时，阻止提交对应已勾选行。
 
@@ -95,7 +319,8 @@ sequenceDiagram
     participant C as 文件树或 API 调用方
     C->>H: resolve(req)
     H->>E: onResolve
-    E-->>C: files、批量设置、逐文件选项和默认 req
+    E-->>H: ctx.res
+    H-->>C: files、批量设置、逐文件选项和默认 req
     C->>C: 计算每个勾选文件的最终选值
     C->>H: createTask 或 createTaskBatch，逐文件传 req
     H->>H: 校验选值结构并持久化 req
@@ -104,11 +329,11 @@ sequenceDiagram
     E-->>H: 更新任务的下载 URL
 ```
 
-- **解析。** 扩展把打开面板时各行生效的默认值写入每个 `file.req.extensionOptions`，API 调用方可以直接提交返回的 `req`。若批量字段也声明了初始值，扩展按同一套批量和条件规则计算各行的请求默认值。
-- **提交。** Gopeed 客户端复制已勾选行的 `req`，将该行已启用字段的最终值写进独立的 `extensionOptions`。批量上下文、控件定义和缩略图仍留在解析结果。文件选择走现有 `createTaskBatch.reqs[].req`，普通 API 调用也可把同一个 `req` 传给 `createTask`。修改会影响文件体积的选项时清除旧大小估算，后续由实际下载元数据确定。
-- **校验与执行。** Go 和 Dart 使用相同的类型和值规则。Go 校验请求的 JSON 类型与大小。扩展用当前轨道和格式校验业务约束，错误通过现有 `onStart` 错误路径显示到任务。用户明确指定的音轨已下线时应返回可读错误。仍有效的选择按保存值执行。 [启动错误处理](../pkg/download/downloader.go#L2650)
-- **持久化。** 选值随 `Request` 入库。暂停后恢复、重试或应用重启都通过 `task.meta.req.extensionOptions` 读同一份快照。普通任务或旧任务省略该字段时，扩展继续读取原来的偏好和 labels。扩展可以在 `onStart` 中据此重建 Blob URL。
-- **兼容性。** 扩展可以通过宿主能力检测决定是否提供可编辑选项，同时始终提供可消费的默认文件请求。没有选项的 Gopeed 客户端仍可拿默认 `req` 下载，已有 `rid` 创建继续按原协议传文件索引。MCP、CLI 和 REST 客户端都可以消费同一份逐文件选值，客户端的选值界面可按各自需求接入。
+- **解析时**，扩展把打开面板时各行生效的默认值写入每个 `file.req.extensionOptions`，API 调用方可以直接提交返回的 `req`。若批量字段也声明了初始值，扩展按同一套批量和条件规则计算各行的请求默认值。
+- **提交时**，浏览器后台或 Gopeed 客户端复制已勾选行的 `req`，将该行已启用字段的最终值写进独立的 `extensionOptions`。批量上下文、控件定义和缩略图仍留在解析结果。文件选择走现有 `createTaskBatch.reqs[].req`，普通 API 调用也可把同一个 `req` 传给 `createTask`。修改会影响文件体积的选项时清除旧大小估算，后续由实际下载元数据确定。
+- **校验选值时**，浏览器、Go 和 Flutter 使用相同的类型和值规则。每个请求的 `extensionOptions` 序列化后最多 64 KiB，内核校验类型和大小。扩展用当前轨道和格式校验业务约束，错误通过现有 `onStart` 错误路径显示到任务。用户明确指定的音轨已下线时应返回可读错误。仍有效的选择按保存值执行。 [启动错误处理](../pkg/download/downloader.go#L2650)
+- **选值随 `Request` 入库**。暂停后恢复、重试或应用重启都通过 `task.meta.req.extensionOptions` 读同一份快照。普通任务或旧任务省略该字段时，扩展继续读取原来的偏好和 labels。扩展可以在 `onStart` 中据此重建 Blob URL。
+- **为兼容旧客户端**，扩展可以通过宿主能力检测决定是否提供可编辑选项，同时始终提供可消费的默认文件请求。没有选项的 Gopeed 客户端仍可拿默认 `req` 下载，已有 `rid` 创建继续按原协议传文件索引。MCP、CLI 和 REST 客户端都可以消费同一份逐文件选值，客户端的选值界面可按各自需求接入。
 
 例如批量选择 720p，第二条手动保留 1080p 后，第一条任务可提交以下请求。第二条和第三条分别提交各自完整的请求，画质为 1080 和 480。
 
@@ -122,7 +347,7 @@ sequenceDiagram
 }
 ```
 
-示例省略该扩展原请求里的身份标签等字段。调用方复制整个 `file.req` 后仅替换 `extensionOptions`，以保留扩展匹配和请求参数。
+示例省略了原请求里的身份标签等字段。调用方复制整个 `file.req` 后仅替换 `extensionOptions`，保留扩展匹配所需的标签、`rawUrl` 和请求参数。
 
 扩展消费选值的示意。宿主保存原请求，扩展通过现有的 `onStart` 更新下载地址。
 
@@ -146,11 +371,29 @@ gopeed.events.onStart(async ({ task }) => {
 
 建议初始预算为单张内嵌图解码后最多 128 KiB，单次解析合计最多 2 MiB。宿主在解码前检查编码长度，并在解码后检查长度与图像类型。客户端按显示尺寸解码并复用缩略图，超预算时降级到普通图标。封面原图仍可作为独立的可下载文件列出。
 
-## 实施与验收
+## 验证范围
 
-1. 在 Go 模型和 Flutter API 模型加可选字段，验证 Setting 声明和请求选值序列化。单任务、批量、分组、错误和恢复路径都需要覆盖。
-2. 在 `PendingDownload` 保存逐文件覆盖与解析结果级批量值，在解析对话框复用设置控件和文件选择。覆盖适用计数、取消勾选、清除覆盖、条件失效、附件混排以及手机小屏。
-3. 在 YouTube 扩展里为画质、音轨和单条内嵌字幕提供候选值，设置封面并消费 `extensionOptions`。验证单视频、播放列表、无字幕、仅一种画质、指定轨道消失与重试。
-4. 将 MP4/MP3 切换、动态增加独立字幕和依赖新元数据的场景交给后续的预览更新能力。扩展可根据原始请求和当前选择返回新的文件列表。届时需要定义更换文件后的选中状态、文件身份以及旧响应的取消规则。
+### 本地原型实测
 
-本草案采用每个解析结果作为批量作用域、保留显式的单行覆盖，以及独立的 `req.extensionOptions` 字段。若评审后要把批量范围扩大到多条链接，需要先定义跨扩展字段的兼容规则。
+使用未登录的独立 Chromium 配置，在 [B 站的 42 集公开视频](https://www.bilibili.com/video/BV1BJ4m1e7g8/) 上测试浏览器扩展、B 站扩展与 Gopeed 内核。测试覆盖了远程模式下的 HTTP 接口与本机 Native Messaging v2 两条路径。本机路径使用实际编译的 Native Host，桌面应用的 IPC 转发由隔离测试服务模拟。B 站截图来自实站，双扩展截图来自独立测试页，桌面和窄窗口图为设计原型。
+
+| 场景 | 观察结果 |
+| --- | --- |
+| 命中工具栏 | 显示一个 Gopeed 图标，悬停提示「下载视频 · 由 哔哩哔哩 提供」，站点的举报、笔记和更多菜单正常加载。 |
+| 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。同一次解析复用 B 站 SDK 客户端之前用时约 11.2 秒，复用后的一次测试用时约 6.9 秒。耗时受网络影响，仅供参考。 |
+| 选择与取消 | 只勾选前两集，批量选 360P，第二集单独选 480P。两行文件名和计数同步变化。关闭面板后没有创建任务。 |
+| 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
+| 多扩展和动态页面 | 在独立测试页用两个示例扩展验证同位置并排显示、按提供方解析、从列表行提取链接、切换路由后移除入口。 |
+| 兼容与异常 | 覆盖未启动时被动读取、切换目标、禁用扩展、重复文件索引、错误的选值类型和轨道不再可用。Firefox 已验证构建，实站截图与下载结果来自 Chromium。 |
+
+### 实施与验收
+
+| 组件 | 要交付的行为 | 验收重点 |
+| --- | --- | --- |
+| Gopeed 内核 | 校验 manifest，提供目录和定向解析接口，保存任务选择 | `id` 在扩展内唯一，锚点只能属于带 `match.urls` 的 `onResolve`。禁用扩展、非法地址和空解析结果均不建任务。单任务、批量、分组、恢复和重试均保留选值。 |
+| JS SDK | 公开锚点、选项和请求类型，提供 `getBrowserAnchors()` 与 `resolveBrowserAnchor()` | 目录请求不带页面 URL，扩展收到正确的 `ctx.anchorId`，省略新字段的旧扩展保持兼容。 |
+| 浏览器扩展 | 复用当前连接，挂载统一入口，在隔离的面板中展示并提交选项 | 验证多个提供方、延迟加载、滚动定位、节点替换、重复点击、预览断线和部分任务创建。补齐完整桌面 IPC 与 Firefox 实站联调。 |
+| Gopeed 客户端 | 在 Flutter API 模型和 `PendingDownload` 中接入选项和封面，复用设置控件 | 对照浏览器端检查适用计数、勾选变化、重置、条件失效、附件混排和窄窗口。 |
+| 下载扩展 | B 站先验证单集、分 P、画质和合并。YouTube 后续验证播放列表、音轨、字幕与附件 | 仅列出可用候选或明确标为偏好。重试沿用已保存的选择，指定轨道消失时给出可读错误。 |
+
+首版的批量作用域为一次解析结果。跨链接批量设置需要先定义跨扩展的字段兼容规则。MP4 与 MP3 互换、动态增减独立字幕等会改变文件集合的操作留给后续预览更新协议，届时需要约定文件身份、选中状态迁移和过期响应处理。
