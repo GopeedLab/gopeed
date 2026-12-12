@@ -379,9 +379,10 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
 				}
-				ctx.Res.Name = util.SafeFilename(ctx.Res.Name)
+				// The target volume is unknown until task preparation.
+				ctx.Res.Name = util.ReplaceInvalidFilename(ctx.Res.Name)
 				for _, file := range ctx.Res.Files {
-					file.Name = util.SafeFilename(file.Name)
+					file.Name = util.ReplaceInvalidFilename(file.Name)
 				}
 				ensureResourceRequestRawURLs(req, ctx.Res)
 				ctx.Res.CalcSize(nil)

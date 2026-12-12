@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 func Dir(path string) string {
@@ -35,40 +34,34 @@ func SafeRemove(name string) error {
 	return nil
 }
 
-// CheckDuplicateAndRename rename duplicate file, add suffix (1) (2) ...
-// if file name is a.txt, rename to a (1).txt
-// if directory name is a, rename to a (1)
-// return new name
+// CheckDuplicateAndRename fits the basename and any duplicate suffix to the target volume.
 func CheckDuplicateAndRename(path string) (string, error) {
-	dir := syspath.Dir(path)
-	name := syspath.Base(path)
+	dir, name := filepath.Split(path)
+	return FilenameLimitForDir(dir).UniqueName(dir, name)
+}
 
-	// if file not exists, return directly
-	_, err := os.Stat(path)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return name, nil
+// UniqueName sanitizes a basename and checks each candidate on disk, reserving the
+// suffix as the number grows from (9) to (10) and beyond.
+func (l FilenameLimit) UniqueName(dir, name string) (string, error) {
+	name = ReplaceInvalidFilename(name)
+	for i := 0; ; i++ {
+		suffix := ""
+		if i > 0 {
+			suffix = fmt.Sprintf(" (%d)", i)
 		}
-		return "", err
-	}
-
-	ext := syspath.Ext(name)
-	var nameTpl string
-	// Special case: if the extension is the entire filename (like .gitignore),
-	// or if index of last dot is 0 (starts with dot), treat it as no extension
-	if ext == "" || ext == name || (len(ext) > 0 && strings.LastIndex(name, ".") == 0) {
-		// No extension or hidden file without extension
-		nameTpl = name + " (%d)"
-	} else {
-		// Has extension
-		nameWithoutExt := name[:len(name)-len(ext)]
-		nameTpl = nameWithoutExt + " (%d)" + ext
-	}
-	for i := 1; ; i++ {
-		newName := fmt.Sprintf(nameTpl, i)
-		newPath := syspath.Join(dir, newName)
-		if _, err := os.Stat(newPath); os.IsNotExist(err) {
-			return newName, nil
+		if len(suffix) >= l.Max {
+			return "", errors.New("filename limit too small for duplicate suffix")
+		}
+		candidate := l.fit(name, suffix)
+		if candidate == "" || candidate == "." || candidate == ".." {
+			return "", errors.New("invalid download name")
+		}
+		_, err := os.Stat(filepath.Join(dir, candidate))
+		if errors.Is(err, os.ErrNotExist) {
+			return candidate, nil
+		}
+		if err != nil {
+			return "", err
 		}
 	}
 }
@@ -180,133 +173,49 @@ func IsExistsFile(path string) bool {
 	return false
 }
 
-const (
-	// MaxFilenameLength is the maximum length in bytes for a filename
-	MaxFilenameLength = 100
-	// maxExtensionLength is the maximum length in bytes for a file extension
-	// to be treated as a valid extension. Extensions longer than this are
-	// treated as part of the filename to avoid edge cases.
-	maxExtensionLength = 20
-)
-
-// SafeFilename sanitizes a filename by replacing invalid characters and truncating to a safe length.
-// It performs two operations:
-// 1. Replaces invalid path characters (platform-specific) with underscores
-// 2. Truncates filename to MaxFilenameLength bytes while preserving the file extension
-// The function handles UTF-8 multi-byte characters correctly by truncating at valid boundaries.
+// SafeFilename uses a conservative byte limit when no destination is known.
+// For downloads use FilenameLimitForDir(dir).SafeFilename instead.
 func SafeFilename(filename string) string {
-	if filename == "" {
-		return ""
-	}
-	
-	// Step 1: Replace invalid characters
-	for _, char := range invalidPathChars {
-		filename = strings.ReplaceAll(filename, char, "_")
-	}
-	
-	// Step 2: Truncate if needed
-	if len(filename) <= MaxFilenameLength {
-		return filename
-	}
-
-	// Find the extension (last dot in filename)
-	ext := ""
-	lastDot := strings.LastIndex(filename, ".")
-	
-	// Only treat as extension if:
-	// 1. There is a dot
-	// 2. The dot is not at the start (not a hidden file like .gitignore)
-	// 3. The extension is reasonable length (< maxExtensionLength bytes) to avoid edge cases
-	if lastDot > 0 && lastDot < len(filename)-1 && len(filename)-lastDot < maxExtensionLength {
-		ext = filename[lastDot:]
-		filename = filename[:lastDot]
-	}
-
-	// Calculate how much space we have for the base name
-	availableLength := MaxFilenameLength - len(ext)
-	
-	// Ensure we have at least some space for the base name
-	if availableLength < 1 {
-		// Extension itself is too long or no room, just truncate everything at byte boundary
-		return truncateAtValidUTF8Boundary(filename+ext, MaxFilenameLength)
-	}
-
-	// Truncate the base name at a valid UTF-8 boundary
-	truncatedBase := truncateAtValidUTF8Boundary(filename, availableLength)
-	
-	return truncatedBase + ext
+	return FilenameLimit{Max: MaxFilenameLength}.SafeFilename(filename)
 }
 
-// ReplaceInvalidFilename replace invalid path characters
-// Deprecated: Use SafeFilename instead which also handles length truncation
-func ReplaceInvalidFilename(path string) string {
-	if path == "" {
-		return ""
-	}
-	for _, char := range invalidPathChars {
-		path = strings.ReplaceAll(path, char, "_")
-	}
-	return path
+func (l FilenameLimit) SafeFilename(filename string) string {
+	return l.fit(ReplaceInvalidFilename(filename), "")
 }
 
-// TruncateFilename truncates a filename to a maximum byte length while preserving the extension.
-// Deprecated: Use SafeFilename instead which also handles invalid character replacement
+// ReplaceInvalidFilename sanitizes a name without prematurely shortening it
+// before the destination volume is known.
+func ReplaceInvalidFilename(name string) string {
+	for _, char := range invalidPathChars {
+		name = strings.ReplaceAll(name, char, "_")
+	}
+	return name
+}
+
+// TruncateFilename truncates to a byte limit while preserving the extension.
+// Deprecated: Use FilenameLimitForDir(dir).SafeFilename for downloads.
 func TruncateFilename(filename string, maxLength int) string {
-	// If already short enough, return as-is
-	if len(filename) <= maxLength {
-		return filename
-	}
-
-	// Find the extension (last dot in filename)
-	ext := ""
-	lastDot := strings.LastIndex(filename, ".")
-	
-	// Only treat as extension if:
-	// 1. There is a dot
-	// 2. The dot is not at the start (not a hidden file like .gitignore)
-	// 3. The extension is reasonable length (< maxExtensionLength bytes) to avoid edge cases
-	if lastDot > 0 && lastDot < len(filename)-1 && len(filename)-lastDot < maxExtensionLength {
-		ext = filename[lastDot:]
-		filename = filename[:lastDot]
-	}
-
-	// Calculate how much space we have for the base name
-	availableLength := maxLength - len(ext)
-	
-	// Ensure we have at least some space for the base name
-	if availableLength < 1 {
-		// Extension itself is too long or no room, just truncate everything at byte boundary
-		return truncateAtValidUTF8Boundary(filename+ext, maxLength)
-	}
-
-	// Truncate the base name at a valid UTF-8 boundary
-	truncatedBase := truncateAtValidUTF8Boundary(filename, availableLength)
-	
-	return truncatedBase + ext
+	return FilenameLimit{Max: maxLength}.fit(filename, "")
 }
 
-// truncateAtValidUTF8Boundary truncates a string to at most maxBytes,
-// ensuring we don't cut in the middle of a UTF-8 character
-func truncateAtValidUTF8Boundary(s string, maxBytes int) string {
-	if len(s) <= maxBytes {
-		return s
+func (l FilenameLimit) fit(name, suffix string) string {
+	// Duplicate suffixes are ASCII, so their length is the same in both units.
+	available := l.Max - len(suffix)
+	if suffix == "" && l.Len(name) <= available {
+		return name
 	}
-	
-	// Truncate at byte position
-	truncated := s[:maxBytes]
-	
-	// Find the last valid UTF-8 character boundary
-	// Walk backwards to find where the last complete character ends
-	for len(truncated) > 0 {
-		// Check if this is a valid UTF-8 string
-		if utf8.ValidString(truncated) {
-			return truncated
-		}
-		// Remove one byte and try again
-		truncated = truncated[:len(truncated)-1]
+	ext := syspath.Ext(name)
+	// A leading dot alone does not introduce an extension. Treat unusually
+	// long extensions as part of the title when shortening it.
+	const maxExtensionLength = 20
+	if ext == name || ext == "." || (len(ext) >= maxExtensionLength && l.Len(name) > available) {
+		ext = ""
 	}
-	
-	return truncated
+	stem := l.prefix(strings.TrimSuffix(name, ext), available-l.Len(ext))
+	if stem == "" {
+		return l.prefix(name, available) + suffix
+	}
+	return stem + suffix + ext
 }
 
 // ReplacePathPlaceholders replaces date placeholders in a path with actual values

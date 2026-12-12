@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"crypto/sha1"
 	"encoding/base64"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,7 +19,8 @@ func buildTestTorrentDataURI(t *testing.T, info metainfo.Info) string {
 	}
 	if len(info.Pieces) == 0 {
 		sum := sha1.Sum([]byte("test"))
-		info.Pieces = sum[:]
+		count := (info.TotalLength() + info.PieceLength - 1) / info.PieceLength
+		info.Pieces = bytes.Repeat(sum[:], int(count))
 	}
 	private := true
 	info.Private = &private
@@ -38,11 +37,7 @@ func buildTestTorrentDataURI(t *testing.T, info metainfo.Info) string {
 }
 
 func TestBTCreateRejectsOverlongSubdir(t *testing.T) {
-	probe := filepath.Join(t.TempDir(), strings.Repeat("界", 86))
-	if err := os.Mkdir(probe, 0700); err == nil {
-		t.Skip("temporary filesystem accepts an 86-character CJK component")
-	}
-	dir258 := strings.Repeat("界", 86) // 258 UTF-8 bytes
+	dir258 := strings.Repeat("x", 258) // 258 UTF-8 bytes
 	overlongURI := buildTestTorrentDataURI(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
@@ -59,6 +54,7 @@ func TestBTCreateRejectsOverlongSubdir(t *testing.T) {
 	if err := d.Setup(); err != nil {
 		t.Fatal(err)
 	}
+	d.cfg.MaxRunning = 0 // Only task creation is under test.
 	t.Cleanup(func() { _ = d.Close() })
 
 	downloadDir := t.TempDir()
@@ -110,11 +106,7 @@ func TestBTCreateRejectsOverlongSubdir(t *testing.T) {
 }
 
 func TestBTCreateDirectValidatesSelectedFiles(t *testing.T) {
-	probe := filepath.Join(t.TempDir(), strings.Repeat("界", 86))
-	if err := os.Mkdir(probe, 0700); err == nil {
-		t.Skip("temporary filesystem accepts an 86-character CJK component")
-	}
-	dir258 := strings.Repeat("界", 86)
+	dir258 := strings.Repeat("x", 258)
 	uri := buildTestTorrentDataURI(t, metainfo.Info{
 		Name: "bundle",
 		Files: []metainfo.FileInfo{
@@ -127,6 +119,7 @@ func TestBTCreateDirectValidatesSelectedFiles(t *testing.T) {
 		if err := d.Setup(); err != nil {
 			t.Fatal(err)
 		}
+		d.cfg.MaxRunning = 0 // Only task creation is under test.
 		t.Cleanup(func() { _ = d.Close() })
 		return d
 	}
