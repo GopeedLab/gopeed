@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/base64"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -392,6 +393,74 @@ func TestValidateTorrentPathsPieceSharingUsesOriginalSelection(t *testing.T) {
 			}
 			if err == nil || !strings.Contains(err.Error(), tc.wantSeg) {
 				t.Fatalf("error = %v, want one naming %q", err, tc.wantSeg)
+			}
+		})
+	}
+}
+
+func TestValidateTorrentPathsAlwaysChecksZeroLengthFiles(t *testing.T) {
+	const pieceLen = 16 * 1024
+	long := strings.Repeat("x", 20)
+	info := func(emptyName string) *metainfo.Info {
+		return &metainfo.Info{
+			Name:        "bundle",
+			PieceLength: pieceLen,
+			Files: []metainfo.FileInfo{
+				{Length: pieceLen, Path: []string{"a", "a.bin"}},
+				{Length: 0, Path: []string{emptyName, "empty.bin"}},
+				{Length: pieceLen, Path: []string{"c", "c.bin"}},
+			},
+		}
+	}
+	// An unselected empty file under an overlong directory is rejected even
+	// though it shares no piece with the selection.
+	if err := validateTorrentPathsSelected(info(long), 10, "bytes", []int{0}); err == nil || !strings.Contains(err.Error(), long) {
+		t.Fatalf("error = %v, want one naming %q", err, long)
+	}
+	if err := validateTorrentPathsSelected(info("e"), 10, "bytes", []int{0}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	// Empty files are not written as .part files, so a name that fits only
+	// without the suffix is accepted, while it is rejected for non-empty files.
+	exact := strings.Repeat("y", 10)
+	empty := &metainfo.Info{Name: "b", PieceLength: pieceLen, Files: []metainfo.FileInfo{
+		{Length: pieceLen, Path: []string{"a.bin"}},
+		{Length: 0, Path: []string{exact}},
+	}}
+	if err := validateTorrentPathsSelected(empty, 10, "bytes", []int{0}); err != nil {
+		t.Fatalf("empty file without .part suffix rejected: %v", err)
+	}
+	empty.Files[1].Length = 1
+	if err := validateTorrentPathsSelected(empty, 10, "bytes", nil); err == nil {
+		t.Fatal("non-empty file needing a .part suffix accepted")
+	}
+}
+
+// The piece-sharing check must not allocate per piece: with a fixed file count
+// allocations stay flat as the piece count grows.
+func BenchmarkValidateTorrentPathsPartialSelection(b *testing.B) {
+	const (
+		pieceLen = 16 * 1024
+		files    = 8
+	)
+	for _, pieces := range []int{1 << 10, 1 << 16, 1 << 20} {
+		b.Run(fmt.Sprintf("pieces=%d", pieces), func(b *testing.B) {
+			info := &metainfo.Info{Name: "bundle", PieceLength: pieceLen}
+			per := int64(pieces) * pieceLen / files
+			// Offset each file by 100 bytes so neighbours share boundary pieces.
+			for i := 0; i < files; i++ {
+				length := per
+				if i%2 == 0 {
+					length += 100
+				}
+				info.Files = append(info.Files, metainfo.FileInfo{Length: length, Path: []string{fmt.Sprintf("d%d", i), "f.bin"}})
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				if err := validateTorrentPathsSelected(info, 255, "bytes", []int{0, 4}); err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

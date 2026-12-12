@@ -79,28 +79,37 @@ func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, 
 	// files. In those cases there is no need to calculate piece dependencies.
 	allSelected := len(selected) == 0 || len(selectionSet) == len(files)
 	if !allSelected {
-		pieces := make(map[int]struct{})
+		// Two byte-disjoint, non-empty files can only share a piece at the
+		// boundary of each, so recording the first and last piece of every
+		// originally selected file is enough. The set is fixed before any
+		// unselected file is examined, so an included neighbour cannot pull in
+		// its own neighbours, and its size depends on the file count, not on
+		// the number of pieces.
+		boundary := make(map[int]struct{}, 2*len(selectionSet))
 		for idx := range selectionSet {
-			file := &files[idx]
-			for piece := file.BeginPieceIndex(info.PieceLength); piece < file.EndPieceIndex(info.PieceLength); piece++ {
-				pieces[piece] = struct{}{}
+			if first, last, ok := filePieceBounds(&files[idx], info.PieceLength); ok {
+				boundary[first] = struct{}{}
+				boundary[last] = struct{}{}
 			}
 		}
 		for i := range files {
 			if selectionSet[i] {
 				continue
 			}
-			file := &files[i]
-			for piece := file.BeginPieceIndex(info.PieceLength); piece < file.EndPieceIndex(info.PieceLength); piece++ {
-				if _, ok := pieces[piece]; ok {
+			if first, last, ok := filePieceBounds(&files[i], info.PieceLength); ok {
+				_, sharesFirst := boundary[first]
+				_, sharesLast := boundary[last]
+				if sharesFirst || sharesLast {
 					selectionSet[i] = true
-					break
 				}
 			}
 		}
 	}
 	for fileIndex, file := range files {
-		if !allSelected && !selectionSet[fileIndex] {
+		// The file store creates every zero-length file when it opens the
+		// torrent, whether or not it is selected, so those paths are always
+		// checked (they are not written as .part files, see below).
+		if !allSelected && !selectionSet[fileIndex] && file.Length > 0 {
 			continue
 		}
 		_, relPath := torrentFileLayout(info, file)
@@ -126,6 +135,14 @@ func validateTorrentPathsSelected(info *metainfo.Info, maxLen int, unit string, 
 		}
 	}
 	return nil
+}
+
+// filePieceBounds returns the first and last piece a non-empty file touches.
+func filePieceBounds(file *metainfo.FileInfo, pieceLength int64) (first, last int, ok bool) {
+	if file.Length <= 0 || pieceLength <= 0 {
+		return 0, 0, false
+	}
+	return file.BeginPieceIndex(pieceLength), file.EndPieceIndex(pieceLength) - 1, true
 }
 
 func filenameComponentLengthForUnit(name, unit string) int {

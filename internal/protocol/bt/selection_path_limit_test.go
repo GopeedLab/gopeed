@@ -204,3 +204,56 @@ func TestBTSelectionOverlongPathPieceSharing(t *testing.T) {
 		})
 	}
 }
+
+// The file store creates every zero-length file when it opens a torrent, so an
+// overlong path to an unselected empty file must be rejected before any write.
+func TestBTSelectionValidatesUnselectedZeroLengthFile(t *testing.T) {
+	readme := btPayload(16*1024, "readme")
+	for _, tc := range []struct {
+		name    string
+		segment string
+		wantErr bool
+	}{
+		{"overlong directory", strings.Repeat("a", 256), true},
+		{"valid directory", strings.Repeat("a", 20), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			magnet := overlongSelectionFixture(t, tc.segment, readme, []byte{})
+			f := btDownloadFetcher(t, nil)
+			btResolve(t, f, magnet)
+			dir := filepath.Join(t.TempDir(), "out")
+			f.Meta().Opts = &base.Options{Path: dir}
+			selection := []int{btFileIndex(t, f, "readme.txt")}
+			if err := f.Patch(nil, &base.Options{SelectFiles: selection}); err != nil {
+				t.Fatal(err)
+			}
+			if tc.wantErr {
+				if err := f.ValidatePath(dir); err == nil || !strings.Contains(err.Error(), tc.segment) {
+					t.Fatalf("ValidatePath = %v, want error naming the overlong segment", err)
+				}
+				if err := f.Start(); err == nil || !strings.Contains(err.Error(), tc.segment) {
+					t.Fatalf("Start = %v, want error naming the overlong segment", err)
+				}
+				if _, err := os.Stat(dir); !os.IsNotExist(err) {
+					t.Fatalf("download directory created before validation failed: %v", err)
+				}
+				if got := f.Meta().Opts.SelectFiles; len(got) != 1 || got[0] != selection[0] {
+					t.Fatalf("validation changed the user's selection to %v", got)
+				}
+				return
+			}
+			if err := f.ValidatePath(dir); err != nil {
+				t.Fatalf("ValidatePath = %v, want nil", err)
+			}
+			btStart(t, f)
+			btAwaitDone(t, f)
+			got, err := os.ReadFile(filepath.Join(dir, "bundle", "readme.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, readme) {
+				t.Fatalf("readme.txt differs: got %d bytes, want %d", len(got), len(readme))
+			}
+		})
+	}
+}
