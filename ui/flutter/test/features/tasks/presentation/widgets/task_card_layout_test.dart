@@ -150,28 +150,80 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('a narrow phone drops the upload speed before the download speed', (tester) async {
-    await _pumpCard(tester, size: const Size(360, 400), textScale: 1.5);
-    // The download speed and the status are the ones worth keeping.
-    expect(find.text('1.23 MB/s'), findsNothing);
-    expect(find.text('12.34 MB/s'), findsOneWidget);
-    // The transferred bytes gave way to a percentage before anything else did.
-    expect(find.text('1.2 GB / 2.0 GB'), findsNothing);
-    expect(find.text('60%'), findsOneWidget);
-    // Whatever is left still shares one line, so the card keeps its height.
+  testWidgets('a phone meta line shows the total size and the download speed only', (tester) async {
+    // Even with room for more, the phone layout stops at two values: the
+    // progress bar above already carries the percentage and the remaining time.
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1);
+    final bar = tester.getRect(find.byType(TaskCardProgressBar));
+    final size = _metaRect(tester, find.text('2.0 GB'));
     final speed = _metaRect(tester, find.text('12.34 MB/s'));
-    expect(speed.center.dy, greaterThan(0));
+    expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
+    expect(speed.right, moreOrLessEquals(bar.right, epsilon: 1));
+    expect(speed.center.dy, moreOrLessEquals(size.center.dy, epsilon: 2));
+    // A task that downloads and uploads at the same time shows the download
+    // speed; the pair, the percentage and the remaining time stay in details.
+    expect(find.text('1.23 MB/s'), findsNothing);
+    expect(find.text('1.2 GB / 2.0 GB'), findsNothing);
+    expect(find.text('60%'), findsNothing);
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('at the largest phone text size the speed survives the size', (tester) async {
+  testWidgets('the phone meta line keeps its two values at the largest text size', (tester) async {
     await _pumpCard(tester, size: const Size(390, 400), textScale: 2.0);
-    // The line gives up the transferred bytes before it gives up the speed: a
-    // user scanning the list reads the speed, not the byte count.
-    expect(find.text('1.2 GB / 2.0 GB'), findsNothing);
-    expect(find.text('12.34 MB/s'), findsOneWidget);
-    expect(find.text('1.23 MB/s'), findsNothing);
     expect(tester.takeException(), isNull);
+    // Both values still fit and still share one line: the left one starts the
+    // line and the right one ends it.
+    final bar = tester.getRect(find.byType(TaskCardProgressBar));
+    final size = _metaRect(tester, find.text('2.0 GB'));
+    final speed = _metaRect(tester, find.text('12.34 MB/s'));
+    expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
+    expect(speed.right, moreOrLessEquals(bar.right, epsilon: 1));
+    expect(speed.center.dy, moreOrLessEquals(size.center.dy, epsilon: 2));
+    expect(find.text('1.23 MB/s'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the phone meta line follows the task state', (tester) async {
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: _paused);
+    expect(find.text('630 MB'), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
+
+    await _pumpCard(
+      tester,
+      size: const Size(390, 400),
+      textScale: 1,
+      task: const TaskRecord(
+        id: 'waiting',
+        name: 'waiting-task.iso',
+        status: TaskStatus.downloading,
+        downloaded: '410 MB',
+        total: '630 MB',
+        progress: 0.65,
+        url: 'https://example.com/waiting.iso',
+        storagePath: '/downloads/waiting.iso',
+        files: [],
+        uploading: false,
+        waiting: true,
+      ),
+    );
+    expect(find.text('630 MB'), findsOneWidget);
+    expect(find.text('Waiting'), findsOneWidget);
+
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: _done);
+    expect(find.text('2.0 GB'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
+    expect(find.text('12.34 MB/s'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('an English meta line at the largest text size stays inside the card', (tester) async {
+    // Long English labels do not shrink with the text size; the two values
+    // have to keep sharing one line instead of pushing the card wider.
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 2.0, task: _paused);
+    expect(tester.takeException(), isNull);
+    final card = tester.getRect(find.byType(TaskCard));
+    expect(card.left, greaterThanOrEqualTo(0));
+    expect(card.right, lessThanOrEqualTo(390));
+    expect(find.text('630 MB'), findsOneWidget);
+    expect(find.text('Pause'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('a speed whose digits change does not change the card height', (tester) async {
@@ -200,20 +252,68 @@ void main() {
     expect(after, before);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('a long phone name keeps its start and its extension', (tester) async {
-    await _pumpCard(tester, size: const Size(360, 400), textScale: 1);
-    final names = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data ?? '')
-        .where((text) => text.contains('…'))
-        .toList();
-    expect(names, isNotEmpty);
-    expect(names.first, startsWith('a-rath'));
-    // The extension is what tells two archives apart, so it is what a phone
-    // column keeps at the end.
-    expect(names.first, endsWith('.gz'));
-    expect(names.first.length, lessThan('a-rather-long-archive-name-for-the-list.tar.gz'.length));
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  for (final (platform, label, size) in [
+    (TargetPlatform.android, 'phone', const Size(360, 400)),
+    (TargetPlatform.windows, 'desktop', const Size(760, 400)),
+  ]) {
+    testWidgets('a long $label name keeps its start and its tail', (tester) async {
+      await _pumpCard(tester, size: size, textScale: 1);
+      final names = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((text) => text.data ?? '')
+          .where((text) => text.contains('…'))
+          .toList();
+      expect(names, isNotEmpty);
+      // Both layouts use the same middle ellipsis: the start stays, and the
+      // extension stays with the tail in front of it.
+      expect(names.first, startsWith('a-r'));
+      expect(names.first, endsWith('.gz'));
+      expect(names.first.length, lessThan('a-rather-long-archive-name-for-the-list.tar.gz'.length));
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  for (final (platform, label, size) in [
+    (TargetPlatform.android, 'phone', const Size(390, 400)),
+    (TargetPlatform.windows, 'desktop', const Size(720, 400)),
+  ]) {
+    testWidgets('on the $label, two files that differ only in the episode stay apart', (tester) async {
+      // The wide and the narrow layout have to share the rule the maintainer
+      // asked for; a trailing ellipsis loses the episode on both.
+      final names = <String>[];
+      for (final episode in ['01', '02']) {
+        final name = '城市漫步-上海-一个非常长的文件名用来测试中间省略规则确实会保留开头的若干字符-第$episode集.mp4';
+        await _pumpCard(
+          tester,
+          size: size,
+          textScale: 1,
+          task: TaskRecord(
+            id: episode,
+            name: name,
+            status: TaskStatus.completed,
+            downloaded: '2.0 GB',
+            total: '2.0 GB',
+            progress: 1,
+            url: 'https://example.com/$name',
+            storagePath: '/downloads/$name',
+            files: const [],
+            uploading: false,
+          ),
+        );
+        final shown = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((text) => text.data ?? '')
+            .where((text) => text.contains('…'))
+            .toList();
+        expect(shown, isNotEmpty, reason: '$name was not shortened');
+        expect(shown.first, endsWith('.mp4'));
+        expect(tester.takeException(), isNull);
+        names.add(shown.first);
+      }
+      expect(names[0], isNot(names[1]));
+      expect(names[0], contains('1'));
+      expect(names[1], contains('2'));
+    }, variant: TargetPlatformVariant.only(platform));
+  }
 
   testWidgets('a phone card stays near 85 px while its touch targets stay 48', (tester) async {
     await _pumpCard(tester, size: const Size(390, 400), textScale: 1);
@@ -290,46 +390,31 @@ void main() {
   testWidgets('a paused phone card also ends its meta line at the right edge', (tester) async {
     await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: _paused);
     final bar = tester.getRect(find.byType(TaskCardProgressBar));
-    // 390 dp is already narrow enough for the bytes to give way to a percent.
-    final size = tester.getRect(find.text('65%'));
+    // The phone layout starts with the total size and ends with the state.
+    final size = tester.getRect(find.text('630 MB'));
     final state = tester.getRect(find.text('Pause'));
     expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
     expect(state.right, moreOrLessEquals(bar.right, epsilon: 1));
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('narrowing the card step by step never brings a value back', (tester) async {
-    // The earlier candidate list re-added the upload speed when the bytes
-    // turned into a percentage, so a narrower window showed more than a wider
-    // one. Walk the width down instead of checking single points.
-    var seenValues = <String>{'12.34 MB/s', '1.23 MB/s', 'Downloading'};
-    var bytesSeen = true;
-    var percentSeen = false;
-    var lastValues = seenValues;
-    for (var width = 695.0; width >= 300; width -= 5) {
-      await _pumpCard(tester, size: Size(width, 400), textScale: 1);
-      bool shown(String text) => find.text(text).evaluate().isNotEmpty;
-      // The right-hand group: the speeds and the status.
-      final values = <String>{
-        for (final text in ['12.34 MB/s', '1.23 MB/s', 'Downloading'])
-          if (shown(text)) text,
-      };
-      expect(values.difference(seenValues), isEmpty, reason: 'at ${width.toInt()} dp: $values');
-      seenValues = values;
-      lastValues = values;
-      // The left slot swaps the bytes for a percentage once and never back.
-      final hasBytes = shown('1.2 GB / 2.0 GB');
-      final hasPercent = shown('60%');
-      expect(hasBytes && percentSeen, isFalse, reason: 'the bytes came back at ${width.toInt()} dp');
-      if (hasBytes) bytesSeen = true;
-      if (hasPercent) percentSeen = true;
-      // The download speed is the last value to go.
-      expect(values, contains('12.34 MB/s'), reason: 'at ${width.toInt()} dp');
-    }
-    expect(bytesSeen, isTrue);
-    expect(percentSeen, isTrue);
-    // It really did drop the upload speed and the status on the way down.
-    expect(lastValues, isNot(contains('1.23 MB/s')));
+  testWidgets('the wide layout still shows more than the phone one', (tester) async {
+    // The phone layout is fixed to two values; a pad or a desktop window at
+    // 720 dp and above keeps the transferred bytes, both speeds and the state.
+    await _pumpCard(tester, size: const Size(1280, 400), textScale: 1);
+    expect(find.text('1.2 GB / 2.0 GB'), findsOneWidget);
+    expect(find.text('12.34 MB/s'), findsOneWidget);
+    expect(find.text('1.23 MB/s'), findsOneWidget);
+    final bar = tester.getRect(find.byType(TaskCardProgressBar));
+    final size = _metaRect(tester, find.text('1.2 GB / 2.0 GB'));
+    expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
     expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('a tablet keeps the wide layout above the 720 dp breakpoint', (tester) async {
+    await _pumpCard(tester, size: const Size(800, 400), textScale: 1);
+    expect(find.text('1.2 GB / 2.0 GB'), findsOneWidget);
+    expect(find.text('1.23 MB/s'), findsOneWidget);
+    expect(find.text('2.0 GB'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

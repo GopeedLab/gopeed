@@ -13,6 +13,7 @@ import '../../task_record_localizations.dart';
 import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
 import 'task_meta_plan.dart';
+import 'task_name_ellipsis.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
   const TaskCardProgressBar({super.key, required this.task, this.height = 2});
@@ -96,7 +97,7 @@ class TaskCardIcon extends StatelessWidget {
 }
 
 class TaskCardFooter extends StatelessWidget {
-  const TaskCardFooter({super.key, required this.task, this.progressGap = 6});
+  const TaskCardFooter({super.key, required this.task, this.progressGap = 6, this.compact = false});
 
   static const bottomPadding = 10.0;
 
@@ -107,6 +108,10 @@ class TaskCardFooter extends StatelessWidget {
 
   final TaskRecord task;
   final double progressGap;
+
+  /// True on the phone layout: it shows exactly two values at the two ends of
+  /// the line instead of dropping values from a wide set.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +140,7 @@ class TaskCardFooter extends StatelessWidget {
             const SizedBox(height: metaGap),
             Padding(
               padding: EdgeInsetsDirectional.only(end: metaEnd, bottom: bottomPadding),
-              child: _TaskCardProgressMeta(task: task),
+              child: compact ? _TaskCompactMeta(task: task) : _TaskCardProgressMeta(task: task),
             ),
           ],
         ),
@@ -182,12 +187,16 @@ class _TaskCardProgressMeta extends StatelessWidget {
 }
 
 class TaskCardCompletedMeta extends StatelessWidget {
-  const TaskCardCompletedMeta({super.key, required this.task});
+  const TaskCardCompletedMeta({super.key, required this.task, this.compact = false});
 
   final TaskRecord task;
 
+  /// See [TaskCardFooter.compact].
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
+    if (compact) return _TaskCompactMeta(task: task);
     return _TaskMetaLine(
       size: task.total ?? task.downloaded,
       sizeCompact: _percentLabel(task),
@@ -196,6 +205,70 @@ class TaskCardCompletedMeta extends StatelessWidget {
       status: context.l10n.completed,
       seeding: task.uploading,
     );
+  }
+}
+
+/// The phone meta line: the total size at the start, one value at the end, and
+/// the white space between them.
+///
+/// The progress bar above already shows how far the task got, so the phone card
+/// shows the two things it cannot: what is being downloaded and how fast. The
+/// transferred/total pair, the percentage, the remaining time and the secondary
+/// speed stay in the task details, even when the line would have room for them.
+class _TaskCompactMeta extends StatelessWidget {
+  const _TaskCompactMeta({required this.task});
+
+  final TaskRecord task;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
+    // The same style the wide meta line uses, so the two layouts read alike.
+    final style = DefaultTextStyle.of(context).style.merge(
+      TextStyle(
+        color: palette.taskMeta,
+        fontSize: density.metaFontSize,
+        height: density.metaLineHeight,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    final size = task.total ?? (task.downloadedBytes == 0 ? l10n.unknownSize : task.downloaded);
+    final value = _compactValue(l10n);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Text(size, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style),
+        ),
+        if (value != null) ...[const SizedBox(width: taskMetaGroupGap), _metaValueWidget(value, style)],
+      ],
+    );
+  }
+
+  /// The single value on the right: the rate that matters, or the state. A
+  /// failed task shows its error icon instead, which the footer keeps in the
+  /// corner of the line.
+  TaskMetaValue? _compactValue(AppLocalizations l10n) {
+    switch (task.status) {
+      case TaskStatus.completed:
+        return TaskMetaValue(text: l10n.completed);
+      case TaskStatus.paused:
+        return TaskMetaValue(text: task.localizedRemaining(l10n) ?? l10n.pause);
+      case TaskStatus.failed:
+        return null;
+      case TaskStatus.downloading:
+        if (task.waiting) return TaskMetaValue(text: l10n.waiting);
+        // A torrent that is only uploading is seeding: the upload speed is the
+        // only rate it has. A task that downloads and uploads at the same time
+        // shows the download speed, which is the one that finishes it.
+        if (task.uploading && task.speed == null) {
+          return task.uploadSpeed == null ? null : TaskMetaValue(icon: Icons.north, text: task.uploadSpeed!);
+        }
+        if (task.speed != null) return TaskMetaValue(icon: Icons.south, text: task.speed!);
+        return TaskMetaValue(text: l10n.downloading);
+    }
   }
 }
 
@@ -412,12 +485,13 @@ class MiddleEllipsisText extends StatelessWidget {
         );
         try {
           if (measure.text(text) <= maxWidth) {
-            return Text(text, maxLines: 1, softWrap: false, style: style);
+            return Text(text, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style);
           }
           return Text(
-            _middleEllipsis(text, maxWidth, measure.text),
+            middleEllipsisName(text, maxWidth: maxWidth, measure: measure.text),
             maxLines: 1,
             softWrap: false,
+            overflow: TextOverflow.ellipsis,
             style: style,
           );
         } finally {
@@ -426,28 +500,6 @@ class MiddleEllipsisText extends StatelessWidget {
       },
     );
   }
-}
-
-/// Shortens [text] to `head…extension` without cutting a surrogate pair.
-String _middleEllipsis(String text, double maxWidth, double Function(String) measure) {
-  final dot = text.lastIndexOf('.');
-  final hasExtension = dot > 0 && dot < text.length - 1 && text.length - dot <= 12;
-  final extension = hasExtension ? text.substring(dot) : '';
-  final stem = hasExtension ? text.substring(0, dot) : text;
-  final runes = stem.runes.toList(growable: false);
-  if (runes.isEmpty) return '…$extension';
-  var low = 0;
-  var high = runes.length;
-  while (low < high) {
-    final mid = (low + high + 1) ~/ 2;
-    final candidate = '${String.fromCharCodes(runes.take(mid))}…$extension';
-    if (measure(candidate) <= maxWidth) {
-      low = mid;
-    } else {
-      high = mid - 1;
-    }
-  }
-  return '${String.fromCharCodes(runes.take(low))}…$extension';
 }
 
 class TickDivider extends StatelessWidget {

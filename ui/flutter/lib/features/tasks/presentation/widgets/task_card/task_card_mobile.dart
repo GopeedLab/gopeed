@@ -179,10 +179,10 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
             ],
           ),
           if (task.status != TaskStatus.completed)
-            TaskCardFooter(task: task, progressGap: 4)
+            TaskCardFooter(task: task, progressGap: 4, compact: true)
           else ...[
             const SizedBox(height: 8),
-            TaskCardCompletedMeta(task: task),
+            TaskCardCompletedMeta(task: task, compact: true),
             const SizedBox(height: 10),
           ],
         ],

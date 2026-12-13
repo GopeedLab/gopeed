@@ -4085,8 +4085,23 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.text('0 B/s'), findsOneWidget);
-        expect(find.byIcon(Icons.south), findsOneWidget);
+        // The phone layout shows the state, not a rate, once the task is not
+        // downloading; the wide layout keeps the zero speed for every status.
+        final phone = width < 720;
+        final showsSpeed = !phone || status == api_task.Status.running;
+        if (showsSpeed) {
+          expect(find.text('0 B/s'), findsOneWidget);
+          expect(find.byIcon(Icons.south), findsOneWidget);
+        } else {
+          expect(find.text('0 B/s'), findsNothing);
+          final state = switch (status) {
+            api_task.Status.pause || api_task.Status.ready => 'Pause',
+            api_task.Status.wait => 'Waiting',
+            api_task.Status.done => 'Completed',
+            _ => null,
+          };
+          if (state != null) expect(find.text(state), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       }
     });
@@ -4348,15 +4363,28 @@ void main() {
       final indicator = find.byIcon(Icons.error_outline_rounded);
       expect(indicator, findsOneWidget);
       final errorCenter = tester.getCenter(indicator);
-      expect(errorCenter.dy, tester.getCenter(find.text('50 B / 100 B')).dy);
-      expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      // The phone footer is the two-value layout: the total size starts the
+      // line, the error icon ends it and no rate is shown.
+      final phone = width < 720;
+      final left = find.text(phone ? '100 B' : '50 B / 100 B');
+      expect(errorCenter.dy, tester.getCenter(left).dy);
+      if (!phone) {
+        expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      } else {
+        expect(errorCenter.dx, greaterThan(tester.getRect(left).right));
+      }
       expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
       expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
       expect(find.text('Failed'), findsNothing);
       expect(find.text('Connection failed'), findsNothing);
       expect(find.text('Connection refused'), findsNothing);
-      expect(find.text('10 B/s'), findsOneWidget);
-      expect(find.text('50 B / 100 B'), findsOneWidget);
+      if (phone) {
+        expect(find.text('10 B/s'), findsNothing);
+        expect(find.text('50 B / 100 B'), findsNothing);
+      } else {
+        expect(find.text('10 B/s'), findsOneWidget);
+        expect(find.text('50 B / 100 B'), findsOneWidget);
+      }
       TestGesture? mouse;
       if (width == 1024) {
         mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);

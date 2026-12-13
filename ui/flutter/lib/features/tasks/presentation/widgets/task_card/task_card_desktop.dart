@@ -209,10 +209,8 @@ class _ProgressContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: MiddleEllipsisText(
+                  text: task.name,
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: AppDensity.of(context).bodyFontSize,
@@ -293,10 +291,8 @@ class _CompletedContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                child: MiddleEllipsisText(
+                  text: task.name,
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: AppDensity.of(context).bodyFontSize,
