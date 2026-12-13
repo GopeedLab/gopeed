@@ -8,6 +8,15 @@ double _measure(String text) => text.runes.length * 10.0;
 
 String _shorten(String text, double maxWidth) => middleEllipsisName(text, maxWidth: maxWidth, measure: _measure);
 
+/// A more realistic fake scale: CJK and the ellipsis are wide, ASCII is narrow.
+double _wideMeasure(String text) {
+  var width = 0.0;
+  for (final rune in text.runes) {
+    width += rune < 0x80 ? 8 : 14;
+  }
+  return width;
+}
+
 void main() {
   test('a name that fits is returned unchanged', () {
     const name = '城市漫步-上海第01集.mp4';
@@ -33,6 +42,19 @@ void main() {
     expect(a, contains('…'));
     expect(a, contains('1集'));
     expect(b, contains('2集'));
+  });
+
+  test('the maintainer example keeps the episode right before the extension', () {
+    const name = '城市漫步-上海第01集.mp4';
+    // Narrower than the full name (168 with this scale), so a head, the
+    // ellipsis, `第01集` and `.mp4` have to fit in less.
+    const width = 160.0;
+    final shortened = middleEllipsisName(name, maxWidth: width, measure: _wideMeasure);
+    expect(shortened, startsWith('城市漫'));
+    expect(shortened, contains('…'));
+    // The whole episode marker survives, which a trailing ellipsis would lose.
+    expect(shortened, endsWith('第01集.mp4'));
+    expect(_wideMeasure(shortened), lessThanOrEqualTo(width));
   });
 
   test('a name without an extension keeps its head and its tail', () {

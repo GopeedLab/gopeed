@@ -181,7 +181,7 @@ class _TaskCardProgressMeta extends StatelessWidget {
       status: statusText,
       // A task that is only uploading (a seeding torrent) gives the download
       // speed up first, not the upload one.
-      seeding: task.uploading && task.speed == null,
+      seeding: task.isSeeding || (task.uploading && task.speed == null),
     );
   }
 }
@@ -263,7 +263,7 @@ class _TaskCompactMeta extends StatelessWidget {
         // A torrent that is only uploading is seeding: the upload speed is the
         // only rate it has. A task that downloads and uploads at the same time
         // shows the download speed, which is the one that finishes it.
-        if (task.uploading && task.speed == null) {
+        if (task.isSeeding || (task.uploading && task.speed == null)) {
           return task.uploadSpeed == null ? null : TaskMetaValue(icon: Icons.north, text: task.uploadSpeed!);
         }
         if (task.speed != null) return TaskMetaValue(icon: Icons.south, text: task.speed!);

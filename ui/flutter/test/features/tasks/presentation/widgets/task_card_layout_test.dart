@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
@@ -212,6 +213,30 @@ void main() {
     expect(find.text('2.0 GB'), findsOneWidget);
     expect(find.text('Completed'), findsOneWidget);
     expect(find.text('12.34 MB/s'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('a seeding phone card shows the upload speed', (tester) async {
+    // Once every byte is on disk the download speed is a frozen zero; the rate
+    // that matters is the upload one, even though the task is still running.
+    const seed = TaskRecord(
+      id: 'seed',
+      name: 'archlinux-2026.12.01-x86_64.iso',
+      status: TaskStatus.downloading,
+      downloaded: '1.1 GB',
+      total: '1.1 GB',
+      speed: '0 B/s',
+      uploadSpeed: '2.2 MB/s',
+      progress: 1,
+      url: 'magnet:?xt=urn:btih:seed',
+      storagePath: '/downloads/archlinux.iso',
+      files: [],
+      uploading: true,
+    );
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: seed);
+    expect(find.text('2.2 MB/s'), findsOneWidget);
+    expect(find.text('0 B/s'), findsNothing);
+    expect(find.byIcon(Icons.north), findsOneWidget);
+    expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('an English meta line at the largest text size stays inside the card', (tester) async {
