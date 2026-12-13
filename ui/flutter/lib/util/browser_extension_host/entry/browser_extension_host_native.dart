@@ -203,8 +203,13 @@ List<String> _getUnixExecutablePaths(Browser browser) {
   }
 }
 
+String nativeManifestFileName(Browser browser, {required bool isWindows}) {
+  // Only Windows uses the registry to locate Firefox's separate manifest.
+  return isWindows && browser == Browser.firefox ? '$_hostName.moz.json' : '$_hostName.json';
+}
+
 Future<String?> _getManifestPath(Browser browser) async {
-  final manifestName = browser == Browser.firefox ? '$_hostName.moz.json' : '$_hostName.json';
+  final manifestName = nativeManifestFileName(browser, isWindows: Platform.isWindows);
   if (Platform.isWindows) {
     return await Util.homePathJoin(manifestName);
   }
