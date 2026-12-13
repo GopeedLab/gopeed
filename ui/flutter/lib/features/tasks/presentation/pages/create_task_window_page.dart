@@ -916,19 +916,28 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     await windowManager.close();
   }
 
-  Future<void> _finishCreation(int session) async {
-    if (!mounted || session != _createSession) return;
-    if (_asDefaultPath && _directoryManuallySet && _directoryController.text.trim().isNotEmpty) {
-      try {
-        final service = ref.read(gopeedServiceProvider);
-        final config = await service.getConfig();
-        if (!mounted || session != _createSession) return;
-        config.downloadDir = _directoryController.text.trim();
-        await service.putConfig(config);
-      } catch (error) {
-        if (mounted && session == _createSession) _showToast(error.toString());
-      }
+  /// The "save as default download directory" checkbox changes a setting, not
+  /// part of the task being submitted, so it is committed when the form is
+  /// submitted. Writing it after the tasks were created dropped it without a
+  /// word when the resolve dialog was cancelled or the creation failed.
+  Future<void> _saveDefaultDirectory(int session) async {
+    if (!_asDefaultPath || !_directoryManuallySet) return;
+    final downloadDir = _directoryController.text.trim();
+    if (downloadDir.isEmpty) return;
+    try {
+      final service = ref.read(gopeedServiceProvider);
+      final config = await service.getConfig();
+      if (!mounted || session != _createSession) return;
+      config.downloadDir = downloadDir;
+      await service.putConfig(config);
+      if (!mounted || session != _createSession) return;
+      setState(() => _configuredDownloadDirectory = downloadDir);
+    } catch (error) {
+      if (mounted && session == _createSession) _showToast(error.toString());
     }
+  }
+
+  Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
     if (widget.onClose != null) {
       widget.onClose!(true);
@@ -1071,6 +1080,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       _draggingTorrent = false;
     });
     try {
+      await _saveDefaultDirectory(session);
+      if (!mounted || session != _createSession) return;
       unawaited(
         _saveCreateHistory(urls).catchError((Object error) {
           if (mounted && session == _createSession) _showToast(error.toString());
