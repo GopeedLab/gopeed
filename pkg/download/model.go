@@ -1,6 +1,7 @@
 package download
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -107,6 +108,12 @@ type Task struct {
 	downloadSampledAt time.Time
 	uploadSampledAt   time.Time
 	receivedBytes     int64
+
+	// resolving is the fetcher whose Resolve is running under lock. Guarded by
+	// statusLock, so a pause can abort the Resolve without taking lock first.
+	resolving fetcher.Fetcher
+	// cancelLoad ends the metadata wait of a start. Guarded by statusLock.
+	cancelLoad context.CancelFunc
 }
 
 // TaskRuntimeStatus is the lightweight, frequently refreshed view of a task.
