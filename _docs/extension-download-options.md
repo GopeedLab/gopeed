@@ -4,17 +4,18 @@
 
 用户在 B 站打开一套 42 集的课程，想把第一集存成 360P 视频，第二集只留音频。现在通常要复制链接到 Gopeed，再改扩展的长期偏好。每集可用的画质和音轨可能不同，改一个全局设置很难满足这次下载。
 
-需求来自 [YouTube 需求 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)。这份草案先用 B 站验证三个目标。
+需求来自 [YouTube 需求 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)。草案用 B 站验证网页入口和逐集选择，再用示例扩展验证长期多选偏好。
 
 1. **在网页上直接发起下载。** 安装站点扩展后，视频页出现下载入口。工具栏延迟出现或页面切换布局时，按钮仍能跟着工具栏走。
 2. **一次挑好要下载的内容。** 网页和 Gopeed 客户端都能批量选择画质，再为某一集单独改选。选择「仅下载音频」后隐藏画质等视频设置。点击下载前能看见将要保存的文件名。
 3. **只影响本次下载。** 用户确认前不创建任务。确认后，暂停、恢复和重试都沿用本次选择，扩展长期偏好保持不变。
+4. **记住常用组合。** 用户可以在扩展设置里同时选择中英文字幕或多条音轨。扩展按每个文件实际可用的轨道给出初始选择。
 
 [实测截图](#使用场景与实测截图) · [扩展开发 API](#扩展开发-api) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
 
 ## 使用场景与实测截图
 
-截图来自本地原型，展示网页入口与原生文件树的操作。新版文件回调仍待两端接入。
+截图来自本地原型，展示网页入口与原生文件树的操作。截图中的联动沿用原型现有的静态规则。新版文件回调仍待两端接入。
 
 ### 浏览器体验
 
@@ -24,21 +25,21 @@
 
 ![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
 
-**点击按钮后**，文件夹行用底色标出，点文件夹名即可收起或展开。文件按层级缩进，每行显示封面和当前保存文件名。已勾选的文件在右侧显示「音视频 · 480P 标清」这样的选择摘要，点开就能编辑。初次打开时全部勾选，沿用各文件默认值。此时还没有创建任务。
+**点击按钮后**，文件夹行用底色标出，点文件夹名即可收起或展开。文件按层级缩进，每行显示封面和当前保存文件名。已勾选的文件右侧直接显示画质下拉框和「仅下载音频」开关。点击控件就能修改，文件勾选状态保持不变。初次打开时全部勾选，沿用各文件默认值。此时还没有创建任务。
 
 ![解析完成时，左下角显示已选 42 / 42](img/extension-browser-bilibili-list.png)
 
-**只勾选前两集**，在文件夹行批量选 360P，再把第二集改成「仅下载音频」。第一集保留 360P 视频和音频，第二集不再参与画质选择，文件名变为 `.m4a`。左下角显示「已选 2 / 42」，点击「下载」才会创建任务。
+**只勾选前两集**，在文件夹行批量选 360P，再打开第二集右侧的「仅下载音频」开关。第一集保留 360P 视频和音频，第二集不再参与画质选择，文件名变为 `.m4a`。左下角显示「已选 2 / 42」，点击「下载」才会创建任务。
 
-![第一集展开了下载内容和画质，第二集仅下载音频](img/extension-browser-bilibili-parts.png)
+![第一集直接选择 360P，第二集打开仅下载音频开关](img/extension-browser-bilibili-parts.png)
 
-**面板跟随浏览器扩展的主题设置**。选择明亮或暗黑时，面板使用对应的 Gopeed 配色。选择跟随系统时，面板随系统外观切换。切换主题无需重新解析，勾选、展开项、选项值和滚动位置都会保留。
+**面板跟随浏览器扩展的主题设置**。选择明亮或暗黑时，面板使用对应的 Gopeed 配色。选择跟随系统时，面板随系统外观切换。切换主题无需重新解析，勾选、目录展开状态、选项值和滚动位置都会保留。
 
 ![同一份选择切换到暗黑主题，第一集仍为 360P，第二集仍为仅音频](img/extension-browser-bilibili-dark.png)
 
-展开第二集，点击「下载内容」旁的弯箭头，可恢复默认的音视频模式并重新跟随批量画质。在文件夹里撤销批量画质会保留各行手动设置。点击「取消」或按 Esc 键关闭面板，不创建任务。选择只对本次下载生效。
+关闭第二集的开关，画质下拉框回到原位，恢复之前的画质。单独改过画质的文件，可以从画质菜单选「跟随批量设置」。在文件夹行选「各文件默认值」会清除批量画质，同时保留逐行改选。点击「取消」或按 Esc 键关闭面板，不创建任务。
 
-- [窗口宽度为 390 像素时](img/extension-browser-bilibili-narrow.png)，摘要移到文件名下方，各选项纵向排列，底部始终保留已选数量和下载按钮。
+- [窗口宽度为 390 像素时](img/extension-browser-bilibili-narrow.png)，控件紧跟在文件名下方，从右边开始排，空间不足时换行，始终可以直接操作，底部始终保留已选数量和下载按钮。
 - 直接打开带 `?p=27` 的视频地址时，面板省略文件夹行。[选择 360P](img/extension-browser-bilibili-quality.png) 后可切到 [仅下载音频](img/extension-browser-bilibili-audio.png)，画质随即隐藏。
 - 两个扩展命中同一个位置时保留两个按钮。用户可选择由哪个扩展解析。对比同一按钮的[中文提示](img/extension-browser-two-providers.png)和[英文提示](img/extension-browser-two-providers-en.png)，两者都保留名称 Alpha。
 
@@ -48,13 +49,23 @@
 
 ![桌面三项编辑，其他行分别选择 HDR 4K 和仅下载音频](img/extension-browser-options-hdr.png)
 
-- **收起时**，单个简单选项直接显示下拉框。多字段只占一个入口，摘要使用当前启用的选项文案和已打开的开关名称。长摘要省略，悬停可读全文。自由输入的内容留在编辑区。
-- **展开时**，编辑区占用文件信息下方的整行，按可用宽度排列，放不下就换行。[390 像素宽时纵向排列](img/extension-browser-options-hdr-narrow.png)。批量设置沿用同一布局。
+- **在文件名右侧直接操作。** 单选用下拉框，多选用复选框，文本和数字用短输入框，布尔值用开关。下拉框按当前选值收窄。开关排在末端，切走视频选项时仍留在原位。
+- **空间不足时自动换行。** 控件仍可直接操作。[390 像素宽的效果](img/extension-browser-options-hdr-narrow.png)。文件夹行沿用同一布局，便于批量调整。
 - **切换选项时**，面板只展示当前可选的内容。第一行可选普通画质，第二行的 HDR 轨道固定为 4K，第三行只需音频。暂时隐藏的字段不参与提交，切回原模式时可恢复本次选择。
+
+### 长期偏好和本次多选
+
+用户在 Gopeed 的扩展设置里勾选**中文、英文**两种字幕，以及**原声、解说**两条音轨。下图来自 Flutter 设置页组件。示例扩展保存设置后，重启测试内核并重新打开，四个勾选都还在。
+
+<img src="img/extension-native-settings-multiple.png" alt="示例扩展保存并重新打开的字幕、音轨多选与默认画质" width="360">
+
+在浏览器的本次下载里，可以先批量选中文字幕，再为第一课加选英文。第一课提交 `["zh", "en"]`，第二课提交 `["zh"]`。两个数组只保存在各自任务中。下图使用本地测试数据，同时展示文本、数字、多选和开关。
+
+![浏览器文件列表直接编辑前缀和序号，第一课中英文双选，第二课只选中文](img/extension-browser-options-multiple.png)
 
 ### 原生文件树
 
-在 Gopeed 里直接粘贴同一条视频链接，可以选择同一批分 P 和下载选项。文件夹行可以批量设置，文件行右侧可以单独调整。只有一项简单选择时直接显示下拉框，多个字段则显示选择摘要，点击打开[可滚动的设置面板](img/extension-native-bilibili-editor.png)。点「保存」才应用改动。
+在 Gopeed 里直接粘贴同一条视频链接，桌面端在文件夹行和文件行右侧直接提供画质、动态范围和音频开关。列宽不足或需要编辑多选、文本等较复杂的字段时，点击右侧入口打开[紧凑设置面板](img/extension-native-bilibili-editor.png)。面板内点「保存」才应用这次编辑。
 
 下图是 Flutter 文件树组件读取 B 站真实解析结果后的渲染截图。文件夹设为 360P，第 2 P 仅下载音频。只有勾选行显示设置，取消再勾选会恢复该行的选择。切换模式或画质时文件名同步变化，用户已手改的单文件名保持不变。
 
@@ -92,6 +103,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | 扩展要做什么 | 写在哪里 |
 | --- | --- |
 | 在网页工具栏添加按钮 | 在 `onResolve` 脚本的 [`anchors`](#锚点声明) 中声明位置。通过 `ctx.anchor?.id` 识别用户点的入口。 |
+| 保存常用的字幕语言或音轨 | 在清单 [`settings`](#长期设置与下载选项) 声明多选，扩展从 `gopeed.settings` 读取。 |
 | 返回可选的格式、画质或字幕 | 在 [`file.options`](#解析协议) 中给出该文件支持的选项。允许批量设置时提供 `res.options`。 |
 | 让文件名、封面、大小、候选或可见字段随选择变化 | 在同一个文件对象上声明 [`file.onOptionsChange`](#文件选项回调)。可以直接使用解析时取得的轨道。 |
 | 下载、恢复或重试 | 在 [`onStart`](#启动时读取选择) 中读取 `task.meta.req.extensionOptions`，校验轨道并更新下载地址。 |
@@ -232,9 +244,54 @@ gopeed.events.onResolve(async (ctx) => {
 
 选项沿用现有的[扩展设置类型](../pkg/download/extension.go#L650)。字段有稳定的 `name`、用于展示的 `title`、可选说明 `description` 和 `type`。`string` 和 `number` 可提供 `options: [{ label, value }]` 作为候选，`boolean` 表示开关。`multiple: true` 表示同类型的字符串或数字多选。字段名在同级唯一，候选值在字段内唯一。`value` 是初始选值，批量字段省略它表示沿用各文件默认值。只有当前展示的 `required` 字段需要非空值，`false` 和 `0` 均为有效值。
 
+### 长期设置与下载选项
+
+清单的 `settings`、解析结果的 `options` 和文件的 `options` 共用一套字段声明。多选由 `multiple: true` 和候选列表共同决定。默认省略 `multiple`，已有单选扩展无需改动。
+
+| 字段声明 | 控件 | 选值示例 |
+| --- | --- | --- |
+| `type: "boolean"` | 开关 | `false` |
+| `type: "string"` 或 `"number"` | 文本或数字输入框 | `"Course"`、`1` |
+| 字符串或数字，带 `options` | 单选下拉框 | `"zh"`、`0` |
+| 字符串或数字，带 `options` 和 `multiple: true` | 多选复选框 | `["zh", "en"]`、`[0, 2]` |
+
+例如，在 `manifest.json` 中声明字幕的长期偏好。
+
+```json
+{
+  "settings": [{
+    "name": "subs", "title": "字幕语言", "type": "string",
+    "multiple": true, "value": ["zh", "en"],
+    "options": [
+      { "label": "中文", "value": "zh" },
+      { "label": "英文", "value": "en" },
+      { "label": "日文", "value": "ja" }
+    ]
+  }]
+}
+```
+
+扩展在 `onResolve` 里读取偏好，只将当前视频有的字幕放进默认值。下面的函数接收这集可用的候选列表，返回一个可放进 `file.options` 的字段。没有字幕时省略整个字段。
+
+```js
+function subtitleOption(available) {
+  const saved = gopeed.settings.subs
+  const preferred = Array.isArray(saved) ? saved : []
+  return {
+    name: 'subs', title: '字幕', type: 'string', multiple: true,
+    options: available,
+    value: preferred.filter(lang => available.some(o => o.value === lang))
+  }
+}
+```
+
+- **保存偏好。** 更新 `settings` 后，后续解析从 `gopeed.settings.subs` 读到数组。扩展显式把它用作默认值。下载时只读 `task.meta.req.extensionOptions.subs`，修改本次选择不会回写长期设置。
+- **校验。** 多选必须有候选，值为同类型且不重复的候选值数组，保留数字 `0`。可选项用 `[]` 清空，必填项在保存设置或确认下载时至少选一项。批量偏好未设置时沿用各文件默认值。布尔值保持单个开关。
+- **兼容旧设置。** 单选升级为同类型多选时，仍可用的旧值转成单元素数组。更新候选时保留还可用的值。先前的选择全部失效、类型变化或改回单选时，采用新声明的默认值。
+
 ### 文件选项回调
 
-以选择音频为例。用户选中「仅下载音频」后，同一行立即预览 `课程.m4a`，只显示「下载内容」。切回音视频后恢复先前选择的画质。修改选项无需重新解析网页，只有点击「下载」才创建任务。
+以选择音频为例。用户选中「仅下载音频」后，同一行立即预览 `课程.m4a`，只保留「仅下载音频」开关。切回音视频后恢复先前选择的画质。修改选项无需重新解析网页，只有点击「下载」才创建任务。
 
 ```ts
 import type { DownloadSetting, DownloadValue, FileInfo, Resource } from '@gopeed/types'
@@ -275,11 +332,7 @@ function makePart(name, req, tracks) {
   if (!tracks.length) throw new Error('没有可用的视频轨道')
 
   const options = [{
-    name: 'mode', title: '下载内容', type: 'string', required: true, value: 'video',
-    options: [
-      { label: '音视频', value: 'video' },
-      { label: '仅下载音频', value: 'audio' }
-    ]
+    name: 'audioOnly', title: '仅下载音频', type: 'boolean', required: true, value: false
   }]
   if (hdr) {
     options.push({
@@ -304,10 +357,10 @@ function makePart(name, req, tracks) {
     name, path: '', size: 0, req: { ...req, extensionOptions: defaults }, options,
     onOptionsChange({ name, options, values }) {
       const base = name.replace(/\.mp4$/, '')
-      if (values.mode === 'audio') {
+      if (values.audioOnly) {
         return {
           name: `${base}.m4a`,
-          options: options.filter(o => o.name === 'mode')
+          options: options.filter(o => o.name === 'audioOnly')
         }
       }
       if (hdr && values.dynamicRange === 'hdr') {
@@ -328,12 +381,12 @@ function makePart(name, req, tracks) {
 
 | 操作 | 当前可见字段 | 文件名 | 提交的 `extensionOptions` |
 | --- | --- | --- | --- |
-| 选 360P | 下载内容、动态范围、画质 | `课程(P1).360p.mp4` | `{"mode":"video","dynamicRange":"standard","quality":16}` |
-| 切到 HDR | 下载内容、动态范围 | `课程(P1).4k.HDR.mp4` | `{"mode":"video","dynamicRange":"hdr"}` |
-| 切到仅音频 | 下载内容 | `课程(P1).m4a` | `{"mode":"audio"}` |
-| 切回音视频并选常规 | 下载内容、动态范围、画质 | `课程(P1).360p.mp4` | `{"mode":"video","dynamicRange":"standard","quality":16}` |
+| 选 360P | 动态范围、画质、仅下载音频 | `课程(P1).360p.mp4` | `{"audioOnly":false,"dynamicRange":"standard","quality":16}` |
+| 切到 HDR | 动态范围、仅下载音频 | `课程(P1).4k.HDR.mp4` | `{"audioOnly":false,"dynamicRange":"hdr"}` |
+| 切到仅音频 | 仅下载音频 | `课程(P1).m4a` | `{"audioOnly":true}` |
+| 切回音视频并选常规 | 动态范围、画质、仅下载音频 | `课程(P1).360p.mp4` | `{"audioOnly":false,"dynamicRange":"standard","quality":16}` |
 
-B 站实测视频没有 HDR 轨道，360P 的选值只有 `{"mode":"video","quality":16}`。不同分 P 可以各自捕获自己的轨道列表。
+B 站实测视频没有 HDR 轨道，360P 的选值只有 `{"audioOnly":false,"quality":16}`。不同分 P 可以各自捕获自己的轨道列表。
 
 ### 其他选项示例
 
@@ -427,6 +480,12 @@ gopeed.events.onStart(async ({ task }) => {
 
 ## 客户端 API
 
+### 保存扩展偏好
+
+`PUT /api/v1/extensions/{identity}/settings` 仍按字段名做部分更新。发送 `{"settings":{"subs":["zh","en"],"tracks":[0,2]}}`，未提到的设置保持原值。任一多选值不符合声明时，整次更新失败。再次读取扩展时，选值随 `settings[].value` 返回。
+
+MCP 的 `update_extension_settings` 和 JS 测试工具都直接接收数组。CLI 可以传 `--setting 'subs=["zh","en"]'`。只有声明了多选的字段才按 JSON 数组读取命令行值。
+
 ### 浏览器与内核通信
 
 从网页入口发起时，浏览器扩展通过锚点目录找到提供方。Flutter 粘贴链接时沿用 `POST /api/v1/resolve`。两端解析得到的文件使用同一套预览更新、提交和释放规则。
@@ -474,7 +533,7 @@ gopeed.events.onStart(async ({ task }) => {
   "previewId": "p1",
   "batch": { "quality": 16 },
   "files": [
-    { "index": 1, "overrides": { "mode": "audio" } }
+    { "index": 1, "overrides": { "audioOnly": true } }
   ]
 }
 ```
@@ -488,15 +547,11 @@ gopeed.events.onStart(async ({ task }) => {
     "name": "课程(P2).m4a",
     "size": 0,
     "options": [{
-      "name": "mode",
-      "title": "下载内容",
-      "type": "string",
+      "name": "audioOnly",
+      "title": "仅下载音频",
+      "type": "boolean",
       "required": true,
-      "value": "audio",
-      "options": [
-        { "label": "音视频", "value": "video" },
-        { "label": "仅下载音频", "value": "audio" }
-      ]
+      "value": true
     }]
   }]
 }
@@ -513,7 +568,7 @@ gopeed.events.onStart(async ({ task }) => {
   "batch": { "quality": 16 },
   "files": [
     { "index": 0, "overrides": {} },
-    { "index": 1, "overrides": { "mode": "audio" } }
+    { "index": 1, "overrides": { "audioOnly": true } }
   ]
 }
 ```
@@ -657,16 +712,18 @@ sequenceDiagram
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
 | 切换主题 | 在系统外观与扩展设置相反时检查明亮和暗黑配色。面板打开时切回跟随系统，再切换系统外观，已选的两个分 P、单集设置、展开状态和滚动位置均保留。 |
-| 文件名预览与保存 | 在创建任务前，浏览器文件树随选项切换显示 `.360p.mp4`、`.m4a` 和 `.480p.mp4`。另用本地 HTTP 测试文件验证，`onStart` 能读到 `mode: "audio"`。脚本给 `opts.name` 赋新值后，任务记录和磁盘文件仍保留创建时提交的名字。 |
+| 文件名预览与保存 | 在创建任务前，浏览器文件树随选项切换显示 `.360p.mp4`、`.m4a` 和 `.480p.mp4`。另用本地 HTTP 测试文件验证，`onStart` 能读到创建时的选值。脚本给 `opts.name` 赋新值后，任务记录和磁盘文件仍保留创建时提交的名字。 |
 | 封面显示与失败处理 | B 站实页解析出 42 个分 P，首屏前五张封面均通过 HTTPS 加载成功。Chromium 测试页同时展示 HTTPS 图片与扩展从测试图片字节编码的 PNG Data URL。模拟图片服务器返回 403 时，该行恢复文件图标，三项下载均完成。Flutter 组件测试覆盖字符串传递、内嵌图片和损坏的封面。 |
 | [大响应与内嵌封面](img/extension-browser-large-preview.png) | 本地测试扩展给 65 个文件各附同一张 512 × 512 的 PNG，单张 787,362 字节。解析响应共 68,254,771 字节，约 65.1 MiB。Chromium 通过本机 v2 和 HTTP 分别收到 65 个完整的图片地址，首张封面成功解码。两次都只勾选一个文件，实际下载完成，创建请求中均无封面数据。 |
+| 直接编辑 | 在 42 集列表中直接改画质、切换音频，文件勾选保持不变。切换前后开关位置不变。单集面板通过空格和回车键切换，恢复之前的 360P。 |
+| 多选和持久化 | 示例扩展的 Flutter 设置页提交中英字幕和音轨 0、2。隔离内核重启后重新读取，JS 脚本拿到相同类型的数组。另用浏览器测试批量选择中文、首行加选英文，实际创建请求包含两组独立的字幕值。 |
 | 选择与取消 | 只勾选前两集，批量选 360P，第二集改为仅音频，再切回 480P 并撤销单集画质，恢复到 360P。关闭面板后没有创建任务。 |
-| 仅下载音频 | Chromium 在实页选择第 27 P 的音频，经本地 v2 创建任务。请求只有 `mode: "audio"` 这一个选项。任务完成，M4A 文件共 6,073,261 字节，含一条 44.1 kHz 双声道 AAC 音轨，时长约 11 分 13 秒。 |
+| 仅下载音频 | Chromium 在实页选择第 27 P 的音频，经本地 v2 创建任务。请求只有 `audioOnly: true` 这一个选项。任务完成，M4A 文件共 6,073,261 字节，含一条 44.1 kHz 双声道 AAC 音轨，时长约 11 分 13 秒。 |
 | HDR 联动 | 使用模拟轨道验证三字段布局、批量切换、HDR 轨道选择和失效处理。Chromium 在 320 和 390 像素宽时没有横向溢出。未验证真实 HDR 视频下载。 |
 | 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
 | 多扩展和动态页面 | 测试页验证了延迟出现、替换、移除后再插入、同位置两个提供方、按提供方解析、列表链接和路由切换清理。 |
 | Cookie 和 UA | 同一测试页的两个扩展分别省略和开启 `cookies`，只有开启的按钮收到测试 Cookie，两者均收到 UA。内核测试覆盖未声明、显式关闭和客户端自行添加标志。B 站扩展测试覆盖解析与启动时的请求头、扩展设置回退和媒体 CDN 隔离。 |
-| Flutter 文件树 | 320、390、700 和 1024 像素宽度下验证批量、逐行改画质、撤销覆盖、重新勾选和创建。另测多选、条件、必填校验、文件改名。 |
+| Flutter 文件树 | 320、390、700 和 1024 像素宽度下验证批量、逐行改画质、撤销覆盖、重新勾选和创建。桌面端另测画质、HDR 和开关直接切换，窄屏另测设置面板。多选与长期设置共用复选框组件。 |
 | 两端下载结果 | 将 Flutter 生成的单个第 27 P 批量请求提交到同一隔离内核。与网页入口同选 360P，两个 MP4 的 SHA-256 一致。 |
 | Gopeed JS 和 Skill | 将原型阶段的静态选项示例经 TypeScript 编译后安装到隔离内核。同一网址的两个按钮分别返回 1 和 2 个文件，普通解析返回 1 个。无效 ID 被拒绝。媒体地址替换为本地测试地址后，两项任务分别使用 360P 和 480P 完成。 |
 | 兼容与异常 | 覆盖未启动时被动读取、切换目标、禁用扩展、重复文件索引、错误的选值类型和轨道不再可用。Firefox 已验证构建，实站截图与下载结果来自 Chromium。 |
