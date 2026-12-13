@@ -38,6 +38,20 @@ const _done = TaskRecord(
   uploading: true,
 );
 
+const _paused = TaskRecord(
+  id: 'paused',
+  name: 'debian-12.7.0-amd64-netinst.iso',
+  status: TaskStatus.paused,
+  downloaded: '410 MB',
+  total: '630 MB',
+  speed: '0 B/s',
+  progress: 0.65,
+  url: 'https://example.com/debian.iso',
+  storagePath: '/downloads/debian.iso',
+  files: [],
+  uploading: false,
+);
+
 /// The three combinations the maintainer measured as overflowing, and the
 /// platform each one is seen on.
 const _measured = [
@@ -260,4 +274,62 @@ void main() {
     expect(action.width, AppDensity.desktop.actionTapTarget);
     expect(action.width, inInclusiveRange(28, 32));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('the bytes start the meta line and the state ends it on a wide desktop card', (tester) async {
+    await _pumpCard(tester, size: const Size(1280, 400), textScale: 1, task: _paused);
+    final bar = tester.getRect(find.byType(TaskCardProgressBar));
+    final size = tester.getRect(find.text('410 MB / 630 MB'));
+    final state = tester.getRect(find.text('Pause'));
+    // The two groups line up with the ends of the progress bar above them.
+    expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
+    expect(state.right, moreOrLessEquals(bar.right, epsilon: 1));
+    expect(state.left, greaterThan(size.right));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('a paused phone card also ends its meta line at the right edge', (tester) async {
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: _paused);
+    final bar = tester.getRect(find.byType(TaskCardProgressBar));
+    // 390 dp is already narrow enough for the bytes to give way to a percent.
+    final size = tester.getRect(find.text('65%'));
+    final state = tester.getRect(find.text('Pause'));
+    expect(size.left, moreOrLessEquals(bar.left, epsilon: 1));
+    expect(state.right, moreOrLessEquals(bar.right, epsilon: 1));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('narrowing the card step by step never brings a value back', (tester) async {
+    // The earlier candidate list re-added the upload speed when the bytes
+    // turned into a percentage, so a narrower window showed more than a wider
+    // one. Walk the width down instead of checking single points.
+    var seenValues = <String>{'12.34 MB/s', '1.23 MB/s', 'Downloading'};
+    var bytesSeen = true;
+    var percentSeen = false;
+    var lastValues = seenValues;
+    for (var width = 695.0; width >= 300; width -= 5) {
+      await _pumpCard(tester, size: Size(width, 400), textScale: 1);
+      bool shown(String text) => find.text(text).evaluate().isNotEmpty;
+      // The right-hand group: the speeds and the status.
+      final values = <String>{
+        for (final text in ['12.34 MB/s', '1.23 MB/s', 'Downloading'])
+          if (shown(text)) text,
+      };
+      expect(values.difference(seenValues), isEmpty, reason: 'at ${width.toInt()} dp: $values');
+      seenValues = values;
+      lastValues = values;
+      // The left slot swaps the bytes for a percentage once and never back.
+      final hasBytes = shown('1.2 GB / 2.0 GB');
+      final hasPercent = shown('60%');
+      expect(hasBytes && percentSeen, isFalse, reason: 'the bytes came back at ${width.toInt()} dp');
+      if (hasBytes) bytesSeen = true;
+      if (hasPercent) percentSeen = true;
+      // The download speed is the last value to go.
+      expect(values, contains('12.34 MB/s'), reason: 'at ${width.toInt()} dp');
+    }
+    expect(bytesSeen, isTrue);
+    expect(percentSeen, isTrue);
+    // It really did drop the upload speed and the status on the way down.
+    expect(lastValues, isNot(contains('1.23 MB/s')));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

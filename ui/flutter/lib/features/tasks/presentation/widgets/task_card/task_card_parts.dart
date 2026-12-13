@@ -7,10 +7,12 @@ import '../../../domain/task_record.dart';
 import '../../../../../shared/theme/app_design_tokens.dart';
 import '../../../../../shared/theme/app_palette.dart';
 import '../../../../../shared/widgets/app_tooltip.dart';
+import '../../../../../shared/widgets/single_line_text_measure.dart';
 import '../../../../../l10n/l10n.dart';
 import '../../task_record_localizations.dart';
 import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
+import 'task_meta_plan.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
   const TaskCardProgressBar({super.key, required this.task, this.height = 2});
@@ -240,13 +242,12 @@ class _TaskMetaLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final density = AppDensity.of(context);
-    final metaColor = palette.taskMeta;
     // Resolve against the ambient text style here, once: a `Text` inherits the
     // default style's family and letter spacing, and a line measured with the
     // bare style would come out a few pixels narrower than it paints.
     final style = DefaultTextStyle.of(context).style.merge(
       TextStyle(
-        color: metaColor,
+        color: palette.taskMeta,
         fontSize: density.metaFontSize,
         height: density.metaLineHeight,
         // Equal digit widths, so a speed that ticks between 9.9 and 10.0 MB/s
@@ -254,102 +255,84 @@ class _TaskMetaLine extends StatelessWidget {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    final measure = _MetaMeasure(context, style, density.metaIconSize);
     final separatorColor = palette.progressTrack;
-    final speedValue = speed == null ? null : _MetaValue(Icons.south, speed!);
-    final uploadValue = uploadSpeed == null ? null : _MetaValue(Icons.north, uploadSpeed!);
-    final statusValue = status == null ? null : _MetaValue(null, status!);
-
-    final primary = seeding ? uploadValue : speedValue;
-    final secondary = seeding ? speedValue : uploadValue;
-    final compact = sizeCompact != null && sizeCompact != size ? sizeCompact : null;
-
-    // From the fullest line to the smallest one, in the drop order above. The
-    // download speed is the last thing to go, so once the size itself no longer
-    // fits it is the size that leaves the line, not the speed.
-    final candidates = <_MetaCandidate>[
-      _MetaCandidate(size, [primary, secondary, statusValue].nonNulls.toList(growable: false)),
-      if (secondary != null) _MetaCandidate(size, [primary, statusValue].nonNulls.toList(growable: false)),
-      if (compact != null) _MetaCandidate(compact, [primary, secondary, statusValue].nonNulls.toList(growable: false)),
-      if (compact != null && secondary != null)
-        _MetaCandidate(compact, [primary, statusValue].nonNulls.toList(growable: false)),
-      if (compact != null) _MetaCandidate(compact, [primary].nonNulls.toList(growable: false)),
-      if (primary != null) _MetaCandidate('', [primary]),
-      _MetaCandidate(compact ?? size, const []),
-    ];
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        for (final candidate in candidates) {
-          if (_fits(candidate, measure, constraints.maxWidth)) {
-            return _buildRow(candidate, style, metaColor, separatorColor, constrain: false);
-          }
+        // One painter for every candidate of this layout, disposed before the
+        // row is built: the candidates measure the same strings and a painter
+        // per candidate was both slow and never released.
+        final measure = SingleLineTextMeasure(
+          style: style,
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+        );
+        final TaskMetaPlan plan;
+        try {
+          plan = planTaskMeta(
+            TaskMetaFields(
+              size: size,
+              sizeCompact: sizeCompact,
+              speed: speed,
+              uploadSpeed: uploadSpeed,
+              status: status,
+              seeding: seeding,
+            ),
+            maxWidth: constraints.maxWidth,
+            measureText: measure.text,
+            measureValue: (value) {
+              if (value.icon == null) return measure.text(value.text);
+              return density.metaIconSize + _speedIconGap + measure.text(value.text);
+            },
+          );
+        } finally {
+          measure.dispose();
         }
-        // Even the smallest combination is wider than the card: let the size
-        // and the last value shrink instead of painting outside the card.
-        return _buildRow(candidates.last, style, metaColor, separatorColor, constrain: true);
+        return _buildRow(plan, style, separatorColor);
       },
     );
   }
 
-  static bool _fits(_MetaCandidate candidate, _MetaMeasure measure, double maxWidth) {
-    var width = candidate.size.isEmpty ? 0.0 : measure.text(candidate.size);
-    for (final (index, value) in candidate.values.indexed) {
-      if (index == 0) {
-        if (candidate.size.isNotEmpty) width += _MetaSeparator.gapBefore;
-      } else {
-        width += _MetaSeparator.width;
-      }
-      width += measure.value(value);
-    }
-    return width <= maxWidth;
-  }
-
-  Widget _buildRow(
-    _MetaCandidate candidate,
-    TextStyle style,
-    Color metaColor,
-    Color separatorColor, {
-    required bool constrain,
-  }) {
-    final hasSize = candidate.size.isNotEmpty;
-    final sizeText = Text(candidate.size, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style);
-    final values = [
-      for (final (index, value) in candidate.values.indexed) ...[
-        if (index == 0)
-          // The gap only exists when there is something on the left to part
-          // from; a speed that had to take the whole line starts at the edge.
-          SizedBox(width: hasSize ? _MetaSeparator.gapBefore : 0)
-        else
-          _MetaSeparator(color: separatorColor),
+  Widget _buildRow(TaskMetaPlan plan, TextStyle style, Color separatorColor) {
+    final sizeText = plan.size == null
+        ? null
+        : Text(plan.size!, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: style);
+    final values = <Widget>[
+      for (final (index, value) in plan.values.indexed) ...[
+        if (index > 0) _MetaSeparator(color: separatorColor),
         _metaValueWidget(value, style),
       ],
     ];
+    final trailing = values.isEmpty ? null : Row(mainAxisSize: MainAxisSize.min, children: values);
+    if (plan.overflow) {
+      // Even the smallest combination is wider than the card: let both groups
+      // shrink instead of painting outside the card.
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          if (sizeText != null) ...[Flexible(child: sizeText), const SizedBox(width: taskMetaGroupGap)],
+          if (trailing != null) Flexible(child: trailing),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (hasSize) ...[
-          if (constrain) Flexible(child: sizeText) else sizeText,
-        ],
-        if (constrain && values.isNotEmpty)
-          Flexible(
-            child: Row(mainAxisSize: MainAxisSize.min, children: values),
-          )
-        else
-          ...values,
+        // The bytes start the line and the speed group ends it, so the two
+        // groups line up with the ends of the progress bar above them.
+        if (sizeText != null) ...[sizeText, const SizedBox(width: taskMetaGroupGap)],
+        if (trailing != null)
+          Expanded(
+            child: Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+          ),
       ],
     );
   }
 }
 
-class _MetaCandidate {
-  const _MetaCandidate(this.size, this.values);
+/// Gap between a speed arrow and its value.
+const double _speedIconGap = 2;
 
-  final String size;
-  final List<_MetaValue> values;
-}
-
-Widget _metaValueWidget(_MetaValue value, TextStyle style) {
+Widget _metaValueWidget(TaskMetaValue value, TextStyle style) {
   final icon = value.icon;
   if (icon == null) {
     return Text(value.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
@@ -359,57 +342,15 @@ Widget _metaValueWidget(_MetaValue value, TextStyle style) {
   return _TaskTransferSpeed(icon: icon, value: value.text, style: style);
 }
 
-class _MetaValue {
-  const _MetaValue(this.icon, this.text);
-
-  /// Null for a plain text value, e.g. the status.
-  final IconData? icon;
-  final String text;
-}
-
-/// Width of the values on a meta line, measured the way the [Text] widgets
-/// will lay them out: with the system text scale applied.
-class _MetaMeasure {
-  _MetaMeasure(BuildContext context, this.style, this.iconSize)
-    : _textScaler = MediaQuery.textScalerOf(context),
-      _textDirection = Directionality.of(context);
-
-  final TextStyle style;
-  final double iconSize;
-  final TextScaler _textScaler;
-  final TextDirection _textDirection;
-
-  double text(String value) {
-    final painter = TextPainter(
-      text: TextSpan(text: value, style: style),
-      maxLines: 1,
-      textDirection: _textDirection,
-      textScaler: _textScaler,
-    )..layout();
-    return painter.width;
-  }
-
-  double value(_MetaValue value) {
-    if (value.icon == null) return text(value.text);
-    return iconSize + 2 + text(value.text);
-  }
-}
-
 class _MetaSeparator extends StatelessWidget {
   const _MetaSeparator({required this.color});
 
   final Color color;
 
-  /// 8 px, the dot, and 8 px again.
-  static const double width = 20;
-
-  /// Space between the size and the first value.
-  static const double gapBefore = 12;
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: width,
+      width: taskMetaSeparatorWidth,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [TickDivider(color: color)],
@@ -435,7 +376,7 @@ class _TaskTransferSpeed extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(icon, size: AppDensity.of(context).metaIconSize, color: style.color),
-        const SizedBox(width: 2),
+        const SizedBox(width: _speedIconGap),
         Text(value, maxLines: 1, softWrap: false, style: style),
       ],
     );
@@ -461,24 +402,27 @@ class MiddleEllipsisText extends StatelessWidget {
         if (!maxWidth.isFinite) {
           return Text(text, maxLines: 1, softWrap: false, style: style);
         }
-        final scaler = MediaQuery.textScalerOf(context);
-        final direction = Directionality.of(context);
         // A Text merges its style with the default one; measure the merge, or
         // the shortened name comes out wider than the space it was cut for.
-        final resolved = DefaultTextStyle.of(context).style.merge(style);
-        double measure(String value) {
-          return (TextPainter(
-            text: TextSpan(text: value, style: resolved),
+        // The same painter serves the whole binary search and is released here.
+        final measure = SingleLineTextMeasure(
+          style: DefaultTextStyle.of(context).style.merge(style),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: Directionality.of(context),
+        );
+        try {
+          if (measure.text(text) <= maxWidth) {
+            return Text(text, maxLines: 1, softWrap: false, style: style);
+          }
+          return Text(
+            _middleEllipsis(text, maxWidth, measure.text),
             maxLines: 1,
-            textDirection: direction,
-            textScaler: scaler,
-          )..layout()).width;
+            softWrap: false,
+            style: style,
+          );
+        } finally {
+          measure.dispose();
         }
-
-        if (measure(text) <= maxWidth) {
-          return Text(text, maxLines: 1, softWrap: false, style: style);
-        }
-        return Text(_middleEllipsis(text, maxWidth, measure), maxLines: 1, softWrap: false, style: style);
       },
     );
   }
