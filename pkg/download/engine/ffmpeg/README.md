@@ -183,3 +183,86 @@ without copying the previous buffer. The 512 MiB limit is unchanged; reservation
 does not commit that entire amount. Shared compilation remains resident after
 the first merge, so process memory is not expected to return exactly to the
 pre-FFmpeg baseline. This does not diagnose unrelated idle memory growth.
+
+## Generic conversion and compatible merge API
+
+`convert({ input, output, signal? })` converts one media input. `input` may
+be an HTTP descriptor (`{ url, headers? }`) or an asynchronous callback that
+receives `{ signal }` and returns either an HTTP descriptor or a
+`ReadableStream<Uint8Array>`. A top-level AbortSignal can cancel the complete
+operation. Callback streams are disk-spooled before WASM FFmpeg reads them.
+
+`output` declares the destination container and the tracks to retain. Omit
+`video` or `audio` to drop that track; each retained track declares a codec.
+Use `codec: "copy"` to preserve the input codec. Supported output containers
+are MP3, M4A, MP4, WebM and Matroska/MKV. The typed codec allowlist includes
+H.264, VP8/VP9, AAC, MP3, Opus and ALAC, subject to container compatibility.
+No caller-supplied FFmpeg arguments, paths or executable names are accepted.
+
+Audio-only examples:
+
+```js
+ffmpeg.convert({
+  input: async ({ signal }) => openAudioStream({ signal }),
+  output: { format: "mp3", audio: { codec: "mp3" } },
+});
+
+ffmpeg.convert({
+  input: { url: audioUrl },
+  output: { format: "m4a", audio: { codec: "copy" } },
+});
+```
+
+The same API supports full-file conversion without a new entry point:
+
+```js
+ffmpeg.convert({
+  input: { url: webmVideoUrl },
+  output: {
+    format: "mp4",
+    video: { codec: "h264" },
+    audio: { codec: "aac" },
+  },
+});
+```
+
+The original `merge()` API remains available and backward-compatible. Calls
+that provide only video and audio continue to work unchanged. It still owns
+multi-input muxing, optional SRT subtitles and chapters. Direct subtitle
+descriptors remain supported; when using an `inputs({ signal })` callback,
+set `withSubtitle: true` to declare that it will return a subtitle stream.
+MP4 subtitles use mov_text; Matroska preserves SubRip.
+
+Use `typeof ffmpeg.convert === "function"` to detect conversion support,
+`supportsSubtitleInput === true` for subtitle support and
+`supportsChapters === true` for chapter support. Chapter metadata is bounded,
+validated and converted to a host-owned FFmetadata input. Both APIs reuse the
+existing bounded disk spooling, global WASM execution slots, cancellation,
+producer progress and cleanup. Output size and byte ranges remain unknown.
+
+### Typed chapters
+
+For MP4 or Matroska video, pass a bounded array of
+`chapters: [{ startMs: 0, endMs: 12000, title: "Opening" }]` to `merge`.
+The runtime generates the FFmpeg metadata input internally, escapes titles,
+validates ordered non-overlapping millisecond intervals and never accepts an
+extension-supplied metadata file path. Use `supportsChapters === true` for
+feature detection. In fragmented MP4 the last chapter can extend to the actual
+media duration. Matroska/WebM use deterministic identifiers and live muxing
+for the non-seekable WASM output.
+
+
+## Agent / MCP automation
+
+Call MCP `resolve_task` first for supported URLs so matching enabled
+extensions can run `onResolve`. If the result contains an `id`, pass it as
+`rid` to `create_task`; for multi-file BitTorrent resources use the original
+file indexes in `opts.selectFiles`. If it returns independent `res.files`
+without an ID, create each selected file with its complete `file.req` and
+`opts.name = file.name`. Preserve all request fields, especially labels, even
+when multiple files share the same URL.
+
+REST clients can submit the same selected members in `reqs` through
+`POST /api/v1/tasks/batch`. See the [batch API documentation](../../../../_docs/task-batch-api.md).
+Do not reconstruct a raw URL request in place of an extension-resolved file
+request: this bypasses URL-matching resolution and loses its processing context.
