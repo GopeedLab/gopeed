@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[官方网站](https://gopeed.com) · [扩展商店](https://gopeed.com/store) · [下载地址](https://gopeed.com/#downloads)
+[官方网站](https://gopeed.com)&nbsp;· [扩展商店](https://gopeed.com/store)&nbsp;· [下载地址](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· **中文**&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## 企业赞助
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">介绍</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy 在全球 220 多个地区提供 9,000 多万个干净的住宅 IP，支持轮换和静态代理，可用于跨地区下载和访问受地理限制的内容。支持灵活的地理位置定位、粘性会话以及 HTTP(S)/SOCKS5 协议。流量不过期，提供免费试用，使用优惠码 PROXY90 可享九折优惠。<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">了解 Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 介绍
 
@@ -74,6 +96,15 @@ await fetch(`${baseUrl}/api/v1/tasks/batch`, {
 | `pause_task` | 暂停任务。 |
 | `continue_task` | 继续已暂停或失败的任务。 |
 | `delete_task` | 删除任务，并可选择同时删除已下载文件。 |
+| `list_extensions`, `get_extension` | 查看已装扩展的版本、启用状态和设置项。 |
+| `install_extension` | 从 Git 仓库地址（可带 `#子目录`）或 Gopeed 主机上的开发目录绝对路径安装扩展。 |
+| `set_extension_enabled`, `update_extension_settings` | 启用、停用扩展，或修改指定的设置项。 |
+| `check_extension_update`, `update_extension` | 根据扩展清单里的仓库检查并安装更新。 |
+| `uninstall_extension` | 卸载扩展并删除其存储数据，保留开发目录中的源码。 |
+
+开发时先按模板要求构建扩展，再调用 `install_extension`，传入 Gopeed 所在主机可访问的项目绝对路径，例如 `{"path":"/work/gopeed-extension-album"}`。从 Git 仓库安装可传 `{"url":"https://github.com/owner/repository#extensions/album"}`。
+
+安装后用返回的标识调用 `get_extension`。对于解析类扩展，再用样例链接调用 `resolve_task`，核对解析出的文件。
 
 ## ⬇️ 下载
 
@@ -82,11 +113,22 @@ await fetch(`${baseUrl}/api/v1/tasks/batch`, {
 
 ### 🛠️ 命令行工具
 
-使用`go install`安装：
+从 GitHub Releases 下载对应平台的 `gopeed-cli-v<版本>-<平台>-<架构>.zip`，解压后运行目录里的 `gopeed`（Windows 为 `gopeed.exe`）。Intel Mac 选择 `macos-amd64`，Apple Silicon 选择 `macos-arm64`。
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+扩展需要 WebView 时，可以用 `--webview-provider rpc` 连接外部服务。
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+默认下载时在标准输出原地刷新进度条，成功后显示保存目录，失败时显示原因。`resolve` 预览文件名和大小。`--extension` 在本次调用中加载含有 manifest 的本地目录，下载时在同一进程内保存扩展解析出的全部文件。
+
+三个命令都支持 `--format json`。成功下载后，标准输出写入一个对象，例如 `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`。用绝对路径 `path` 读取文件，用 `size` 断言字节数。输出目录内的文件还包含 `relativePath`，保留实际落盘的子目录和文件名，各平台统一用 `/` 分隔。`resolve` 返回解析结果，`ext eval` 返回脚本值。执行失败时返回 `{"status":"failed","error":"…"}`，进程以非零状态退出。JSON 模式下，日志写入标准错误。加上 `--verbose` 可以在标准错误查看实时进度条。
+
+指定 `--proxy http://127.0.0.1:7890` 可以让资源解析、扩展的 fetch 请求和下载使用同一代理。运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。
 
 ## 🔌 浏览器扩展
 

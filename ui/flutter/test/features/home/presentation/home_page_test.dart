@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -336,6 +337,23 @@ void main() {
     expect(tester.widget<TaskDetailsView>(find.byType(TaskDetailsView).last).task.files, hasLength(2));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'Linux task menu offers details without a native download progress window',
+    (tester) async {
+      const channel = MethodChannel('window_manager');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await showHome(tester, 1100);
+      await tester.tapAt(tester.getCenter(card('group')), buttons: kSecondaryMouseButton);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('task-context-details')), findsOneWidget);
+      expect(find.byKey(const ValueKey('task-context-download-progress')), findsNothing);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.linux}),
+  );
 
   testWidgets('selecting a member through its context menu enables batch actions for that member', (tester) async {
     final app = await showHome(tester, 1100);

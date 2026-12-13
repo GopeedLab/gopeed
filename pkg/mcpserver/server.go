@@ -1,4 +1,4 @@
-// Package mcpserver exposes Gopeed's task operations over the Model Context
+// Package mcpserver exposes Gopeed's task and extension operations over the Model Context
 // Protocol.
 package mcpserver
 
@@ -26,7 +26,9 @@ const serverInstructions = "Gopeed is a download manager for HTTP, HTTPS, BitTor
 	"Preserve every field in extension-provided file.req, especially labels; never rebuild it from its URL because labels may distinguish files that share the same URL. " +
 	"For REST batch creation, send selected members to POST /api/v1/tasks/batch in reqs, using rid or the complete req plus opts.name as appropriate. " +
 	"Do not send a newly reconstructed raw URL directly to create_task when it should pass through an extension. " +
-	"If the user has not provided a concrete URL or URI, ask for one instead of inventing it."
+	"If the user has not provided a concrete URL or URI, ask for one instead of inventing it. " +
+	"When asked to install an extension, use install_extension and get_extension to confirm its identity, version, and enabled state. " +
+	"For a resolver extension, use resolve_task on a representative URL to verify the expected files."
 
 // NewHandler returns a stateless Streamable HTTP MCP handler.
 func NewHandler(downloader *download.Downloader) http.Handler {
@@ -54,6 +56,7 @@ func NewServer(downloader *download.Downloader) *mcp.Server {
 		Instructions: serverInstructions,
 	})
 	registerTools(server, downloader)
+	registerExtensionTools(server, downloader)
 	return server
 }
 
@@ -183,11 +186,15 @@ func requestExtraSchema() *jsonschema.Schema {
 }
 
 func downloadInputSchema[T any]() *jsonschema.Schema {
-	schema, err := jsonschema.For[T](&jsonschema.ForOptions{
+	return toolInputSchema[T](&jsonschema.ForOptions{
 		TypeSchemas: map[reflect.Type]*jsonschema.Schema{
 			reflect.TypeFor[requestExtra](): requestExtraSchema(),
 		},
 	})
+}
+
+func toolInputSchema[T any](opts *jsonschema.ForOptions) *jsonschema.Schema {
+	schema, err := jsonschema.For[T](opts)
 	if err != nil {
 		panic(fmt.Sprintf("mcpserver: build tool input schema: %v", err))
 	}
@@ -598,7 +605,7 @@ func summarizeTask(downloader *download.Downloader, task *download.Task) (TaskSu
 		ID:              task.ID,
 		Protocol:        task.Protocol,
 		Status:          status.Status,
-		Uploading:       task.Uploading,
+		Uploading:       status.Uploading,
 		Downloaded:      status.Downloaded,
 		Total:           status.Total,
 		Speed:           status.Speed,
@@ -607,7 +614,7 @@ func summarizeTask(downloader *download.Downloader, task *download.Task) (TaskSu
 		ExtractStatus:   status.ExtractStatus,
 		ExtractProgress: status.ExtractProgress,
 		CreatedAt:       task.CreatedAt,
-		UpdatedAt:       task.UpdatedAt,
+		UpdatedAt:       status.UpdatedAt,
 	}
 	if task.Meta != nil && task.Meta.Res != nil && len(task.Meta.Res.Files) > 0 {
 		summary.Name = task.Name()

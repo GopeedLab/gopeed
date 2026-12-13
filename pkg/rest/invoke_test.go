@@ -3,6 +3,7 @@ package rest
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -145,7 +146,11 @@ func TestAPIServerLifecycleUsesPersistedConfigWithoutRestartingCore(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = io.Copy(io.Discard, response.Body)
 	response.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("REST API returned status %d", response.StatusCode)
 	}
@@ -165,7 +170,11 @@ func TestAPIServerLifecycleUsesPersistedConfigWithoutRestartingCore(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = io.Copy(io.Discard, mcpResponse.Body)
 	mcpResponse.Body.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if mcpResponse.StatusCode != http.StatusOK {
 		t.Fatalf("MCP endpoint returned status %d", mcpResponse.StatusCode)
 	}

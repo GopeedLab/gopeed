@@ -3,33 +3,40 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/pkg/browser"
 )
 
 type Message struct {
+	ctx    context.Context
+	ID     string          `json:"_id,omitempty"`
 	Method string          `json:"method"`
 	Meta   map[string]any  `json:"meta"`
 	Params json.RawMessage `json:"params"`
 }
 
 type Response struct {
+	ID      string `json:"_id,omitempty"`
 	Code    int    `json:"code"`
 	Data    any    `json:"data,omitempty"`
 	Message string `json:"message,omitempty"`
 }
 
-func check() (data bool, err error) {
-	conn, err := Dial()
+func check(ctx context.Context) (data bool, err error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	conn, err := Dial(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -37,8 +44,15 @@ func check() (data bool, err error) {
 	return true, nil
 }
 
-func wakeup(hidden bool) error {
-	running, _ := check()
+var wakeupMu sync.Mutex
+
+func wakeup(ctx context.Context, hidden bool) error {
+	wakeupMu.Lock()
+	defer wakeupMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	running, _ := check(ctx)
 	if running {
 		return nil
 	}
@@ -52,25 +66,29 @@ func wakeup(hidden bool) error {
 	}
 
 	for i := 0; i < 10; i++ {
-		if ok, _ := check(); ok {
+		if ok, _ := check(ctx); ok {
 			return nil
 		}
-		time.Sleep(1 * time.Second)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
 	}
 	return fmt.Errorf("start gopeed failed")
 }
 
-// postToFlutter sends a POST request to Flutter RPC server
-func postToFlutter(path string, body []byte, headers map[string]string, timeout time.Duration) (*http.Response, error) {
-	client := &http.Client{
-		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-				return Dial()
-			},
-		},
-		Timeout: timeout,
-	}
-	req, err := http.NewRequest("POST", "http://127.0.0.1"+path, bytes.NewBuffer(body))
+var errForwardUnavailable = errors.New("desktop forward unavailable")
+
+var desktopTransport = &http.Transport{
+	DialContext:     func(ctx context.Context, network, addr string) (net.Conn, error) { return Dial(ctx) },
+	IdleConnTimeout: 30 * time.Second,
+}
+
+// postToFlutter sends a POST request to the desktop IPC socket.
+func postToFlutter(ctx context.Context, path string, body []byte, headers map[string]string, timeout time.Duration) (*http.Response, error) {
+	client := &http.Client{Transport: desktopTransport, Timeout: timeout}
+	req, err := http.NewRequestWithContext(ctx, "POST", "http://127.0.0.1"+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -83,14 +101,14 @@ func postToFlutter(path string, body []byte, headers map[string]string, timeout 
 
 var apiMap = map[string]func(message *Message) (data any, err error){
 	"ping": func(message *Message) (data any, err error) {
-		return check()
+		return check(message.ctx)
 	},
 	"wakeup": func(message *Message) (data any, err error) {
 		silent := false
 		if v, ok := message.Meta["silent"]; ok {
 			silent, _ = v.(bool)
 		}
-		err = wakeup(silent)
+		err = wakeup(message.ctx, silent)
 		return
 	},
 	"create": func(message *Message) (data any, err error) {
@@ -102,107 +120,66 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 		// Task creation owns its presentation: silent requests stay in the
 		// background, while non-silent requests open a dedicated create window.
 		// Always bootstrap the main process hidden so it never flashes first.
-		if err := wakeup(true); err != nil {
+		if err := wakeup(message.ctx, true); err != nil {
 			return nil, err
 		}
 
-		headers := make(map[string]string)
-		if message.Meta != nil {
-			metaJson, _ := json.Marshal(message.Meta)
-			headers["X-Gopeed-Host-Meta"] = string(metaJson)
-		}
-		_, err = postToFlutter("/create", buf, headers, 10*time.Second)
-		return
+		return desktopCreate(message, buf)
 	},
 	"forward": func(message *Message) (data any, err error) {
-		buf, err := message.Params.MarshalJSON()
-		if err != nil {
-			return
+		var request struct {
+			Path   string `json:"path"`
+			Method string `json:"method"`
 		}
-
-		resp, err := postToFlutter("/forward", buf, nil, 60*time.Second)
+		if err := json.Unmarshal(message.Params, &request); err != nil {
+			return nil, err
+		}
+		if message.ID != "" && !validAPIPath(request.Path) {
+			return nil, fmt.Errorf("invalid Gopeed API path")
+		}
+		resp, err := postToFlutter(message.ctx, "/forward", message.Params, nil, 60*time.Second)
 		if err != nil {
-			return
+			return nil, err
 		}
 		defer resp.Body.Close()
-
-		respBody, err := io.ReadAll(resp.Body)
+		if resp.StatusCode != http.StatusOK {
+			if resp.StatusCode == http.StatusNotFound {
+				return nil, errForwardUnavailable
+			}
+			return nil, fmt.Errorf("desktop forward: %s", resp.Status)
+		}
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 		if err != nil {
 			return nil, err
 		}
-
-		var respData map[string]json.RawMessage
-		if err := json.Unmarshal(respBody, &respData); err != nil {
-			return nil, err
+		if len(body) > maxResponseBytes {
+			return nil, fmt.Errorf("response exceeds %d bytes", maxResponseBytes)
 		}
-		return respData, nil
+		var result struct {
+			Code *int `json:"code"`
+		}
+		if err := json.Unmarshal(body, &result); err != nil || result.Code == nil {
+			return nil, fmt.Errorf("invalid desktop API result")
+		}
+		return json.RawMessage(body), nil
 	},
 }
 
-// go build -ldflags="-s -w" -o ui/flutter/assets/exec/ github.com/GopeedLab/gopeed/cmd/host
+func validAPIPath(raw string) bool {
+	uri, err := url.ParseRequestURI(raw)
+	if err != nil || !strings.HasPrefix(raw, "/api/v1/") || !strings.HasPrefix(uri.Path, "/api/v1/") || strings.ContainsAny(uri.Path, "\\#") {
+		return false
+	}
+	for _, segment := range strings.Split(uri.Path, "/") {
+		if segment == "." || segment == ".." {
+			return false
+		}
+	}
+	return true
+}
 
 func main() {
-	for {
-		// Read message length (first 4 bytes)
-		var length uint32
-		if err := binary.Read(os.Stdin, binary.NativeEndian, &length); err != nil {
-			if err == io.EOF {
-				return
-			}
-			sendError("Failed to read message length: " + err.Error())
-			return
-		}
-
-		// Read the message
-		input := make([]byte, length)
-		if _, err := io.ReadFull(os.Stdin, input); err != nil {
-			sendError("Failed to read message: " + err.Error())
-			return
-		}
-
-		// Parse message
-		var message Message
-		if err := json.Unmarshal(input, &message); err != nil {
-			sendError("Failed to parse message: " + err.Error())
-			return
-		}
-
-		// Handle request
-		var data any
-		var err error
-		if handler, ok := apiMap[message.Method]; ok {
-			data, err = handler(&message)
-		} else {
-			err = errors.New("Unknown method: " + message.Method)
-		}
-		if err != nil {
-			sendError(err.Error())
-			continue
-		}
-		sendResponse(0, data, "")
+	if err := serve(os.Stdin, os.Stdout, apiMap); err != nil {
+		fmt.Fprintln(os.Stderr, err)
 	}
-}
-
-func sendResponse(code int, data interface{}, message string) {
-	response := Response{
-		Code:    code,
-		Data:    data,
-		Message: message,
-	}
-
-	// Encode response
-	responseBytes, err := json.Marshal(response)
-	if err != nil {
-		sendError("Failed to encode response: " + err.Error())
-		return
-	}
-
-	// Write message length
-	binary.Write(os.Stdout, binary.NativeEndian, uint32(len(responseBytes)))
-	// Write message
-	os.Stdout.Write(responseBytes)
-}
-
-func sendError(msg string) {
-	sendResponse(1, nil, msg)
 }

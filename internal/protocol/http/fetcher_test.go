@@ -223,6 +223,26 @@ func TestFetcher_Resolve(t *testing.T) {
 	})
 }
 
+func TestFetcher_ResolvePreservesEscapedFilename(t *testing.T) {
+	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, _ *gohttp.Request) {
+		w.WriteHeader(gohttp.StatusOK)
+	}))
+	defer server.Close()
+
+	for _, filename := range []string{"100% complete.txt", "report%20+notes.txt"} {
+		t.Run(filename, func(t *testing.T) {
+			f := buildFetcher()
+			defer f.Close()
+			if err := f.Resolve(&base.Request{URL: server.URL + "/" + url.PathEscape(filename)}); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.meta.Res.Files[0].Name; got != filename {
+				t.Fatalf("resolved filename = %q, want %q", got, filename)
+			}
+		})
+	}
+}
+
 func TestFetcher_ResolveFilenameFromContentType(t *testing.T) {
 	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
 		w.Header().Set("Content-Type", "image/webp")

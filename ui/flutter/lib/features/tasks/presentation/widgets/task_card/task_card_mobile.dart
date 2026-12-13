@@ -94,7 +94,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -140,13 +140,12 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                           if (!widget.batchMode) ..._buildActionButtons(task, palette, isDark),
                         ],
                       ),
-                      const SizedBox(height: 8),
-                      if (task.status != TaskStatus.completed) ...[
-                        TaskCardProgressBar(task: task),
-                        const SizedBox(height: 6),
-                        TaskCardFooter(task: task, isError: task.status == TaskStatus.failed),
-                      ] else ...[
+                      if (task.status != TaskStatus.completed)
+                        TaskCardFooter(task: task, progressGap: 8)
+                      else ...[
+                        const SizedBox(height: 8),
                         TaskCardCompletedMeta(task: task),
+                        const SizedBox(height: 10),
                       ],
                     ],
                   ),
@@ -162,23 +161,33 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
   List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
     final actions = task.isGroup && task.status != TaskStatus.completed
         ? [
-            if (task.canPause) (Icons.pause, widget.onPause),
-            if (task.canResume) (Icons.play_arrow, widget.onResume),
-            (Icons.close, widget.onDelete),
+            if (task.canPause) (Icons.pause, widget.onPause, 'pause'),
+            if (task.canResume) (Icons.play_arrow, widget.onResume, 'resume'),
+            (Icons.close, widget.onDelete, 'delete'),
           ]
         : switch (task.status) {
-            TaskStatus.downloading => [(Icons.pause, widget.onPause), (Icons.close, widget.onDelete)],
-            TaskStatus.paused => [(Icons.play_arrow, widget.onResume), (Icons.close, widget.onDelete)],
-            TaskStatus.failed => [(Icons.refresh, widget.onResume), (Icons.delete_outline, widget.onDelete)],
+            TaskStatus.downloading => [(Icons.pause, widget.onPause, 'pause'), (Icons.close, widget.onDelete, 'delete')],
+            TaskStatus.paused => [(Icons.play_arrow, widget.onResume, 'resume'), (Icons.close, widget.onDelete, 'delete')],
+            TaskStatus.failed => [
+              (Icons.refresh, widget.onResume, 'retry'),
+              (Icons.delete_outline, widget.onDelete, 'delete'),
+            ],
             TaskStatus.completed => [
-              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, widget.onReveal),
-              (Icons.delete_outline, widget.onDelete),
+              // Mobile has no file manager to reveal into, so the button opens
+              // the finished file with its registered viewer instead. Web has
+              // neither, and its file explorer stub only shows an error.
+              if (AppWindowChrome.isDesktopWindow)
+                (Icons.folder_open_outlined, widget.onReveal, 'reveal')
+              else if (AppWindowChrome.opensFilesWithViewer)
+                (Icons.folder_open_outlined, widget.onOpen, 'open'),
+              (Icons.delete_outline, widget.onDelete, 'delete'),
             ],
           };
 
     return actions
         .map(
           (action) => TaskCardActionButton(
+            key: ValueKey('task-card-action-${action.$3}'),
             icon: action.$1,
             color: palette.taskCardAction,
             onPressed: action.$2 ?? () {},

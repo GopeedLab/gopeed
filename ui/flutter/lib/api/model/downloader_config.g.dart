@@ -202,6 +202,11 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   bookmarks: (json['bookmarks'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, e as String)) ?? const {},
   createHistory: (json['createHistory'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   runAsMenubarApp: json['runAsMenubarApp'] as bool? ?? false,
+  startupWindowMode: $enumDecodeNullable(
+    _$StartupWindowModeEnumMap,
+    json['startupWindowMode'],
+    unknownValue: StartupWindowMode.normal,
+  ),
   analyticsEnabled: json['analyticsEnabled'] as bool? ?? true,
   deviceId: json['deviceId'] as String? ?? '',
 );
@@ -222,8 +227,15 @@ Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynam
   'bookmarks': instance.bookmarks,
   'createHistory': instance.createHistory,
   'runAsMenubarApp': instance.runAsMenubarApp,
+  'startupWindowMode': ?_$StartupWindowModeEnumMap[instance.startupWindowMode],
   'analyticsEnabled': instance.analyticsEnabled,
   'deviceId': instance.deviceId,
+};
+
+const _$StartupWindowModeEnumMap = {
+  StartupWindowMode.normal: 'normal',
+  StartupWindowMode.minimized: 'minimized',
+  StartupWindowMode.tray: 'tray',
 };
 
 WindowStateConfig _$WindowStateConfigFromJson(Map<String, dynamic> json) => WindowStateConfig(

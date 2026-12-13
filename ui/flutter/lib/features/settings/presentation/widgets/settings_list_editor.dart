@@ -11,6 +11,7 @@ import '../../../../shared/widgets/app_path_picker_field.dart';
 import '../../../../shared/widgets/app_primary_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class SettingsListEntry {
   const SettingsListEntry({required this.id, required this.title, this.subtitle});
@@ -130,9 +131,8 @@ Future<String?> showTextSettingDialog(
   bool testing = false;
   String? testMessage;
   bool? testSucceeded;
-  final overlay = const shad.DialogOverlayHandler().show<String?>(
+  final overlay = showAppDialog<String?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
@@ -180,6 +180,7 @@ Future<String?> showTextSettingDialog(
         }
 
         return shad.AlertDialog(
+          barrierColor: shad.Colors.transparent,
           title: Text(title),
           content: SizedBox(
             width: (MediaQuery.sizeOf(dialogContext).width - 64).clamp(260.0, 420.0),
@@ -260,14 +261,14 @@ Future<GithubMirrorDraft?> showGithubMirrorDialog(BuildContext context, {GithubM
   var selectedType = mirror?.type ?? GithubMirrorType.jsdelivr;
   final controller = TextEditingController(text: mirror?.url ?? '');
   String? validationMessage;
-  final overlay = const shad.DialogOverlayHandler().show<GithubMirrorDraft?>(
+  final overlay = showAppDialog<GithubMirrorDraft?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) {
         final palette = AppPalette.of(dialogContext);
         return shad.AlertDialog(
+          barrierColor: shad.Colors.transparent,
           title: Text(mirror == null ? dialogContext.l10n.addGithubMirror : dialogContext.l10n.editGithubMirror),
           content: SizedBox(
             width: (MediaQuery.sizeOf(dialogContext).width - 64).clamp(260.0, 420.0),
@@ -336,11 +337,11 @@ Future<GithubMirrorDraft?> showGithubMirrorDialog(BuildContext context, {GithubM
 }
 
 Future<bool> showDeleteSettingsEntryDialog(BuildContext context, String name) async {
-  final overlay = const shad.DialogOverlayHandler().show<bool>(
+  final overlay = showAppDialog<bool>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) => shad.AlertDialog(
+      barrierColor: shad.Colors.transparent,
       title: Text(dialogContext.l10n.confirmDeleteTitle),
       content: Text(dialogContext.l10n.confirmDeleteNamed(name)),
       actions: [

@@ -267,6 +267,15 @@ void main() {
     expect(AppWindowChrome.reservesHeaderInsetFor(web: false, platform: TargetPlatform.android), isFalse);
   });
 
+  test('Web never hands a finished download to a native viewer', () {
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: true, platform: TargetPlatform.android), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: true, platform: TargetPlatform.iOS), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.android), isTrue);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.iOS), isTrue);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.windows), isFalse);
+    expect(AppWindowChrome.opensFilesWithViewerFor(web: false, platform: TargetPlatform.linux), isFalse);
+  });
+
   testWidgets('desktop frame overlays global caption controls without insetting content', (WidgetTester tester) async {
     const windowChannel = MethodChannel('window_manager');
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
@@ -1477,6 +1486,23 @@ void main() {
     variant: TargetPlatformVariant({TargetPlatform.windows}),
   );
 
+  testWidgets('download progress window setting is hidden on Linux', (tester) async {
+    await _setTestSize(tester, const Size(1024, 768));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(FakeSettingsController.new),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('theme-mode-system')), findsOneWidget);
+    expect(find.byKey(const ValueKey('download-progress-window-switch')), findsNothing);
+  }, variant: TargetPlatformVariant({TargetPlatform.linux}));
+
   testWidgets('settings use three top-level entries and ordered groups', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 768));
     await tester.pumpWidget(
@@ -1910,6 +1936,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('switching the android download directory moves the default categories only', (
+    WidgetTester tester,
+  ) async {
+    await _setTestSize(tester, const Size(390, 760));
+    DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.android;
+    DownloadDirectoryPicker.debugAndroidLocationsLoader = () async => <String, String>{
+      'application': AndroidRebaseSettingsController.appDir,
+      'downloads': AndroidRebaseSettingsController.downloadsDir,
+    };
+    DownloadDirectoryPicker.debugDownloadsPreparer = (path) async => path;
+    addTearDown(() {
+      DownloadDirectoryPicker.debugPlatformOverride = null;
+      DownloadDirectoryPicker.debugAndroidLocationsLoader = null;
+      DownloadDirectoryPicker.debugDownloadsPreparer = null;
+    });
+    final settingsController = AndroidRebaseSettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Downloads'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('download-directory-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('android-downloads-directory-option')));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    final saved = settingsController.state.requireValue.config;
+    expect(saved.downloadDir, AndroidRebaseSettingsController.downloadsDir);
+    expect(
+      {for (final category in saved.categories) category.name: category.path},
+      {
+        'Music': '${AndroidRebaseSettingsController.downloadsDir}/Music',
+        'Video': '${AndroidRebaseSettingsController.appDir}/Movies',
+        'Mine': '${AndroidRebaseSettingsController.appDir}/Mine',
+      },
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('android download directory picker only switches to verified raw paths', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(390, 760));
     DownloadDirectoryPicker.debugPlatformOverride = TargetPlatform.android;
@@ -2229,6 +2305,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  final mcpStartVariant = ValueVariant({false, true});
+  testWidgets('starting the API server validates and saves the current API settings', (tester) async {
+    final enableMcp = mcpStartVariant.currentValue!;
+    await _setTestSize(tester, const Size(1024, 900));
+    final startGate = Completer<void>();
+    final runtimeController = RecordingStartConfigRuntimeController(
+      initiallyRunning: false,
+      startGate: startGate.future,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(() => runtimeController),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(FakeSettingsController.new),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+
+    final mcpSwitch = find.byKey(const ValueKey('mcp-endpoint-switch'));
+    final host = find.byKey(const ValueKey('api-host-input'));
+    final port = find.byKey(const ValueKey('api-port-input'));
+    final startButton = find.byKey(const ValueKey('toggle-api-server-button'));
+    final saveButton = find.byKey(const ValueKey('save-api-config-button'));
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, isFalse);
+    if (enableMcp) {
+      await tester.ensureVisible(mcpSwitch);
+      await tester.tap(mcpSwitch);
+    }
+    await tester.enterText(host, '');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pumpAndSettle();
+
+    expect(runtimeController.savedStartConfig, isNull);
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, enableMcp);
+    expect(find.text('Server is required'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(host, '127.0.0.1');
+    await tester.enterText(port, '0');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pump();
+    expect(tester.widget<AppLoadingButton>(startButton).loading, isTrue);
+    expect(tester.widget<AppLoadingButton>(saveButton).loading, isFalse);
+    expect(tester.widget<AppLoadingButton>(saveButton).onPressed, isNull);
+
+    startGate.complete();
+    await tester.pumpAndSettle();
+
+    expect(runtimeController.savedStartConfig?.apiEnable, isTrue);
+    expect(runtimeController.savedStartConfig?.mcpEnable, enableMcp);
+    expect(runtimeController.savedStartConfig?.address, '127.0.0.1:0');
+    expect(tester.widget<shad.Switch>(mcpSwitch).value, enableMcp);
+    expect(tester.widget<AppLoadingButton>(saveButton).onPressed, isNull);
+    expect(find.text('http://127.0.0.1:54321'), findsOneWidget);
+    expect(find.text('API settings saved'), findsNothing);
+    final container = ProviderScope.containerOf(tester.element(mcpSwitch), listen: false);
+    expect(container.read(appRuntimeControllerProvider).requireValue.apiServerState.mcpEnabled, enableMcp);
+  }, variant: mcpStartVariant);
 
   testWidgets('read-only MCP settings keep the Agent setup link available', (WidgetTester tester) async {
     var changeCount = 0;
@@ -4156,8 +4299,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task cards show the shared failed label without an error reason', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(1024, 220));
+  testWidgets('failed task icons occupy the footer status slot and reveal the reason on hover or touch', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4170,32 +4312,61 @@ void main() {
       storagePath: '/downloads/failed.zip',
       files: [],
       uploading: false,
-      error: 'Connection refused',
+      error: api_task.TaskError(code: 'network_error', detail: 'Connection refused'),
     );
 
-    await tester.pumpWidget(
-      shad.ShadcnApp(
-        theme: AppTheme.light(),
-        materialTheme: AppTheme.materialLight(),
-        home: Padding(
-          padding: const EdgeInsets.all(24),
-          child: TaskCard(
-            task: task,
-            selected: false,
-            batchMode: false,
-            selectedInBatch: false,
-            onPressed: () {},
-            onToggleBatch: () {},
+    for (final width in [1024.0, 768.0, 390.0]) {
+      var opened = 0;
+      await _setTestSize(tester, Size(width, 220));
+      await tester.pumpWidget(
+        shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: Padding(
+            padding: const EdgeInsets.all(24),
+            child: TaskCard(
+              task: task,
+              selected: false,
+              batchMode: false,
+              selectedInBatch: false,
+              onPressed: () => opened++,
+              onToggleBatch: () {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('Connection refused'), findsNothing);
-    expect(find.text('10 B/s'), findsOneWidget);
-    expect(tester.getRect(find.text('50 B / 100 B')).left, lessThan(tester.getRect(find.text('Failed')).left));
+      final indicator = find.byIcon(Icons.error_outline_rounded);
+      expect(indicator, findsOneWidget);
+      final errorCenter = tester.getCenter(indicator);
+      expect(errorCenter.dy, tester.getCenter(find.text('50 B / 100 B')).dy);
+      expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
+      expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
+      expect(find.text('Failed'), findsNothing);
+      expect(find.text('Connection failed'), findsNothing);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(find.text('10 B/s'), findsOneWidget);
+      expect(find.text('50 B / 100 B'), findsOneWidget);
+      TestGesture? mouse;
+      if (width == 1024) {
+        mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(errorCenter);
+      } else {
+        await tester.tap(indicator);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Connection failed'), findsOneWidget);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(opened, 0);
+      await mouse?.removePointer();
+      await tester.tap(find.text(task.name));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    }
   });
 
   testWidgets('speed monitor displays supplied task totals without simulated updates', (WidgetTester tester) async {
@@ -4599,7 +4770,6 @@ void main() {
       storagePath: '/downloads/failed.zip',
       files: const [],
       uploading: false,
-      error: 'Connection refused',
       createdAt: DateTime(2026, 8, 27, 12, 34, 56),
     );
 
@@ -4715,7 +4885,7 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  testWidgets('mobile task details copy the storage path instead of opening it', (WidgetTester tester) async {
+  testWidgets('mobile task details open or copy the storage path', (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _setTestSize(tester, const Size(390, 700));
@@ -4748,14 +4918,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final openAction = find.byKey(const ValueKey('task-details-open-storage'));
     final copyAction = find.byKey(const ValueKey('task-details-copy-storage'));
+    expect(openAction, findsOneWidget);
     expect(copyAction, findsOneWidget);
-    expect(find.byKey(const ValueKey('task-details-open-storage')), findsNothing);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.copy_outlined)), findsOneWidget);
     expect(
       tester.widget<AppTooltip>(find.descendant(of: copyAction, matching: find.byType(AppTooltip))).message,
       'Copy',
     );
+
+    await tester.ensureVisible(openAction);
+    await tester.pumpAndSettle();
+    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
+    await tester.pumpAndSettle();
+    expect(openedStorage, isTrue);
+    expect(clipboardText, isNull);
 
     await tester.ensureVisible(copyAction);
     await tester.pumpAndSettle();
@@ -4764,13 +4942,106 @@ void main() {
         .onPressed!();
     await tester.pumpAndSettle();
 
-    expect(openedStorage, isFalse);
     expect(clipboardText, task.storagePath);
     expect(find.descendant(of: copyAction, matching: find.byIcon(Icons.check)), findsOneWidget);
     expect(
       tester.widget<AppTooltip>(find.descendant(of: copyAction, matching: find.byType(AppTooltip))).message,
       'Copied',
     );
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  for (final kind in ['folder', 'group']) {
+    testWidgets('a $kind task opens the in-app browser from its details storage row', (WidgetTester tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await _setTestSize(tester, const Size(390, 700));
+      final task = _taskRecord(
+        id: 'mobile-$kind',
+        name: 'Downloads',
+        status: TaskStatus.completed,
+        isFolder: kind == 'folder',
+        isGroup: kind == 'group',
+      );
+      var openedStorage = false;
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => TaskDetailsView(
+              task: task,
+              mobile: true,
+              onOpenStorage: () => openedStorage = true,
+              onUpdateUrl: (_) async {},
+            ),
+          ),
+          GoRoute(
+            path: '/tasks/:id/files',
+            builder: (_, state) => shad.Scaffold(child: Text('files:${state.pathParameters['id']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: shad.ShadcnApp.router(
+            theme: AppTheme.light(),
+            materialTheme: AppTheme.materialLight(),
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final openAction = find.byKey(const ValueKey('task-details-open-storage'));
+      await tester.ensureVisible(openAction);
+      await tester.pumpAndSettle();
+      tester
+          .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+          .onPressed!();
+      await tester.pumpAndSettle();
+
+      // The card opens the in-app browser for these tasks, so the details row
+      // does not send the directory to the native opener.
+      expect(openedStorage, isFalse);
+      expect(find.text('files:mobile-$kind'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      debugDefaultTargetPlatformOverride = null;
+    });
+  }
+
+  testWidgets('a folder task on desktop still reveals its folder from the details row', (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await _setTestSize(tester, const Size(390, 700));
+    final task = _taskRecord(id: 'desktop-folder', name: 'Downloads', status: TaskStatus.completed, isFolder: true);
+    var openedStorage = false;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: TaskDetailsView(
+            task: task,
+            mobile: true,
+            onOpenStorage: () => openedStorage = true,
+            onUpdateUrl: (_) async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final openAction = find.byKey(const ValueKey('task-details-open-storage'));
+    await tester.ensureVisible(openAction);
+    await tester.pumpAndSettle();
+    tester
+        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+        .onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(openedStorage, isTrue);
+    expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -5779,6 +6050,28 @@ void main() {
     expect(openedCount, 0);
   });
 
+  testWidgets('task details show the failure reason from the task response', (tester) async {
+    await _setTestSize(tester, const Size(900, 700));
+    final container = ProviderContainer(
+      overrides: [
+        appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+        tasksControllerProvider.overrideWith(FailedTasksController.new),
+        settingsControllerProvider.overrideWith(FakeSettingsController.new),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const GopeedApp()));
+    await tester.pumpAndSettle();
+    GoRouter.of(AppRouter.rootNavigatorKey.currentContext!).go('/tasks/failed');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Error'), findsOneWidget);
+    expect(find.text('HTTP 404'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+  });
+
   for (final width in [390.0, 1024.0]) {
     testWidgets(
       'completed card actions respect platform at width $width',
@@ -5786,6 +6079,7 @@ void main() {
         await _setTestSize(tester, Size(width, 220));
         var deleted = 0;
         var revealed = 0;
+        var opened = 0;
         await tester.pumpWidget(
           shad.ShadcnApp(
             theme: AppTheme.light(),
@@ -5800,6 +6094,7 @@ void main() {
                 onPressed: () {},
                 onToggleBatch: () {},
                 onDelete: () => deleted++,
+                onOpen: () => opened++,
                 onReveal: () => revealed++,
               ),
             ),
@@ -5809,13 +6104,18 @@ void main() {
         final desktop =
             !kIsWeb &&
             {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
-        expect(find.byIcon(Icons.folder_open_outlined), desktop ? findsOneWidget : findsNothing);
+        // Every native card opens its finished task, revealing the folder on
+        // desktop and handing the file to its viewer on mobile. Web has no
+        // working file explorer, so it gets no open action.
+        expect(find.byIcon(Icons.folder_open_outlined), findsOneWidget);
         expect(find.byIcon(Icons.delete_outline), findsOneWidget);
-        if (desktop) {
-          await tester.tap(find.byIcon(Icons.folder_open_outlined));
-          expect(revealed, 1);
-        }
+        await tester.tap(find.byIcon(Icons.folder_open_outlined));
+        // A mobile card also answers double taps, which holds the single tap back.
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(revealed, desktop ? 1 : 0);
+        expect(opened, desktop ? 0 : 1);
         await tester.tap(find.byIcon(Icons.delete_outline));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(deleted, 1);
         expect(tester.takeException(), isNull);
       },
@@ -5988,6 +6288,29 @@ class _CreateTaskPageHarness extends StatelessWidget {
       theme: AppTheme.light(),
       materialTheme: AppTheme.materialLight(),
       home: const AppComponentThemes(child: CreateTaskWindowPage()),
+    );
+  }
+}
+
+class FailedTasksController extends TasksController {
+  @override
+  Future<TasksState> build() async {
+    return TasksState(
+      tasks: [
+        TaskRecord.fromApi(
+          api_task.Task.fromJson({
+            ..._apiTransferTask(
+              id: 'failed',
+              status: api_task.Status.error,
+              uploading: false,
+              speed: 0,
+              uploadSpeed: 0,
+            ).toJson(),
+            'name': 'failed.zip',
+            'error': {'code': 'http_404', 'detail': 'http request fail, code:404'},
+          }),
+        ),
+      ],
     );
   }
 }
@@ -6250,6 +6573,10 @@ class FailingTrackerRuntimeController extends FakeRuntimeController {
 }
 
 class RecordingStartConfigRuntimeController extends AppRuntimeController {
+  RecordingStartConfigRuntimeController({this.initiallyRunning = true, this.startGate});
+
+  final bool initiallyRunning;
+  final Future<void>? startGate;
   StartConfig? savedStartConfig;
 
   @override
@@ -6257,14 +6584,18 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
     final config = StartConfig()
       ..network = 'tcp'
       ..address = '192.168.1.20:4321'
-      ..apiEnable = true
+      ..apiEnable = initiallyRunning
       ..apiToken = 'token'
       ..storage = 'bolt'
       ..storageDir = ''
       ..refreshInterval = 0;
     return AppRuntimeState(
       startConfig: config,
-      apiServerState: _testApiServerState(running: true, port: 4321, address: config.address),
+      apiServerState: _testApiServerState(
+        running: initiallyRunning,
+        port: initiallyRunning ? 4321 : 0,
+        address: config.address,
+      ),
       downloaderConfig: DownloaderConfig(),
     );
   }
@@ -6274,7 +6605,10 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
       _record(config, running: state.requireValue.apiServerState.running);
 
   @override
-  Future<void> startApiServer() async => _record(state.requireValue.startConfig..apiEnable = true, running: true);
+  Future<void> startApiServer(StartConfig config) async {
+    await startGate;
+    _record(config..apiEnable = true, running: true);
+  }
 
   @override
   Future<void> stopApiServer() async => _record(state.requireValue.startConfig..apiEnable = false, running: false);
@@ -6301,6 +6635,7 @@ class RecordingStartConfigRuntimeController extends AppRuntimeController {
           port: running ? 54321 : 0,
           address: config.address,
           enabled: config.apiEnable,
+          mcpEnabled: running && config.mcpEnable,
         ),
         downloaderConfig: current.downloaderConfig,
         localBackendStarted: current.localBackendStarted,
@@ -6315,10 +6650,11 @@ ApiServerState _testApiServerState({
   required int port,
   String address = '127.0.0.1:9999',
   bool? enabled,
+  bool mcpEnabled = false,
 }) {
   return ApiServerState(
     enabled: enabled ?? running,
-    mcpEnabled: false,
+    mcpEnabled: mcpEnabled,
     running: running,
     network: running ? 'tcp' : '',
     address: running ? address : '',
@@ -6376,6 +6712,22 @@ class RebaseSettingsController extends FakeSettingsController {
       DownloadCategory(name: 'Document', path: '/dl/old/Document', isBuiltIn: true, nameKey: 'categoryDocument'),
       DownloadCategory(name: 'Program', path: '/dl/old/Program', isBuiltIn: true, nameKey: 'categoryProgram'),
       DownloadCategory(name: 'Mine', path: '/dl/old/Mine'),
+    ];
+    return SettingsState(config: config);
+  }
+}
+
+class AndroidRebaseSettingsController extends FakeSettingsController {
+  static const appDir = '/storage/emulated/0/Android/data/com.gopeed.gopeed/files';
+  static const downloadsDir = '/storage/emulated/0/Download/Gopeed';
+
+  @override
+  Future<SettingsState> build() async {
+    final config = DownloaderConfig()..downloadDir = appDir;
+    config.categories = [
+      DownloadCategory(name: 'Music', path: '$appDir/Music', isBuiltIn: true, nameKey: 'categoryMusic'),
+      DownloadCategory(name: 'Video', path: '$appDir/Movies', isBuiltIn: true, nameKey: 'categoryVideo'),
+      DownloadCategory(name: 'Mine', path: '$appDir/Mine'),
     ];
     return SettingsState(config: config);
   }
@@ -6516,6 +6868,7 @@ TaskRecord _taskRecord({
   DateTime? createdAt,
   DateTime? doneAt,
   bool isFolder = false,
+  bool isGroup = false,
   Map<String, String> requestHeaders = const {},
 }) {
   return TaskRecord(
@@ -6531,6 +6884,7 @@ TaskRecord _taskRecord({
     files: files,
     uploading: false,
     isFolder: isFolder,
+    isGroup: isGroup,
     protocol: protocol,
     remaining: remaining,
     downloadDuration: downloadDuration,

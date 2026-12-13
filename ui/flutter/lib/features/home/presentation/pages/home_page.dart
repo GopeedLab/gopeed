@@ -474,7 +474,9 @@ class _HomePageState extends ConsumerState<HomePage> {
       allSelected: allSelected,
       listeningForUpdate: listeningForUpdate,
       onShowDetails: () => _showTaskDetails(task),
-      onShowDownloadProgress: AppWindowChrome.isDesktopWindow ? () => unawaited(_showDownloadProgress(task.id)) : null,
+      onShowDownloadProgress: AppWindowChrome.supportsChildWindows
+          ? () => unawaited(_showDownloadProgress(task.id))
+          : null,
       onOpenFile: () => unawaited(_openTask(task)),
       onOpenDirectory: () => unawaited(_revealTask(task)),
       onBrowseFiles: () =>
@@ -612,7 +614,9 @@ class _HomePageState extends ConsumerState<HomePage> {
           TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
           _ => false,
         };
-    if (task.isGroup && !nativeDirectory) {
+    // Neither a group nor a folder task has a single file a mobile viewer can
+    // open, so both fall back to the in-app file browser there.
+    if ((task.isGroup || task.isFolder) && !nativeDirectory) {
       await browseTaskFiles(context, task, mobile: MediaQuery.sizeOf(context).width < Breakpoints.mobile);
       return;
     }
@@ -625,9 +629,13 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 
   Future<void> _revealTask(TaskRecord task) async {
-    if (!await FileExplorer.reveal(task.storagePath) && mounted) {
-      _showToast(context.l10n.unableLocatePath(task.storagePath));
-    }
+    if (await FileExplorer.openOrReveal(task.storagePath)) return;
+    if (!mounted) return;
+    _showToast(
+      AppWindowChrome.isDesktopWindow
+          ? context.l10n.unableLocatePath(task.storagePath)
+          : context.l10n.unableOpenPath(task.storagePath),
+    );
   }
 
   void _showToast(String message) {

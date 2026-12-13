@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../capabilities/app_capabilities.dart';
 import '../capabilities/capability_rpc.dart';
+import '../capabilities/app_navigation_capability.dart';
 import 'app_window_appearance.dart';
 
 abstract final class AppWindowRpcProtocol {
@@ -52,7 +53,12 @@ class AppWindowCapabilityHost {
   CapabilityRegistry? _registry;
   AppWindowAppearance _appearance = const AppWindowAppearance.defaults();
   final Map<String, WindowController> _subscribers = {};
+  final _browserPanels = <String, String>{};
   StreamSubscription<void>? _windowsChanged;
+
+  void trackBrowserPanel(String windowId, String requestId) {
+    _browserPanels[windowId] = requestId;
+  }
 
   bool get started => _registry != null;
 
@@ -68,6 +74,7 @@ class AppWindowCapabilityHost {
     await _windowsChanged?.cancel();
     _windowsChanged = null;
     _subscribers.clear();
+    _browserPanels.clear();
     await _hostChannel.setMethodCallHandler(null);
   }
 
@@ -75,13 +82,19 @@ class AppWindowCapabilityHost {
     // Engine shutdown does not run Widget.dispose, so a closed child cannot
     // always send window.unsubscribe itself.
     final registry = _registry;
-    final candidates = _subscribers.keys.toSet();
+    final candidates = {..._subscribers.keys, ..._browserPanels.keys};
     if (registry == null || candidates.isEmpty) return;
     try {
       final windows = await WindowController.getAll();
       if (!identical(registry, _registry)) return;
       final openIds = windows.map((window) => window.windowId).toSet();
-      _subscribers.removeWhere((id, _) => candidates.contains(id) && !openIds.contains(id));
+      for (final id in candidates.difference(openIds)) {
+        _subscribers.remove(id);
+        final panel = _browserPanels.remove(id);
+        if (panel != null) {
+          await registry.invokeLocal(NavigationMethods.panelEvent, {'requestId': panel, 'event': 'closed'});
+        }
+      }
     } catch (_) {
       // The native window registry can already be gone during app shutdown.
     }

@@ -2,6 +2,12 @@ import 'dart:convert';
 
 enum AppWindowType { main, createTask, downloadProgress }
 
+class BrowserPanel {
+  const BrowserPanel(this.requestId, {this.events = false});
+  final String requestId;
+  final bool events;
+}
+
 class AppWindowPayload {
   const AppWindowPayload({required this.type, this.data = const {}});
 
@@ -10,10 +16,12 @@ class AppWindowPayload {
   factory AppWindowPayload.downloadProgress(String taskId) =>
       AppWindowPayload(type: AppWindowType.downloadProgress, data: {'taskId': taskId});
 
-  factory AppWindowPayload.createTask({Map<String, dynamic>? createTask}) => AppWindowPayload(
+  factory AppWindowPayload.createTask({Map<String, dynamic>? createTask, BrowserPanel? panel}) => AppWindowPayload(
     type: AppWindowType.createTask,
     data: {
-      ...?createTask == null ? null : {'createTask': createTask},
+      'createTask': ?createTask,
+      if (panel != null) 'requestId': panel.requestId,
+      if (panel?.events == true) 'events': true,
     },
   );
 
@@ -44,6 +52,11 @@ class AppWindowPayload {
   final Map<String, dynamic> data;
 
   String get taskId => data['taskId'] is String ? data['taskId'] as String : '';
+
+  BrowserPanel? get browserPanel {
+    final id = data['requestId'];
+    return id is String && id.isNotEmpty ? BrowserPanel(id, events: data['events'] == true) : null;
+  }
 
   Map<String, dynamic>? get createTask {
     final raw = data['createTask'];

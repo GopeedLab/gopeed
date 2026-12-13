@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[Trang web chính thức](https://gopeed.com) · [Cửa hàng tiện ích](https://gopeed.com/store) · [Tải xuống](https://gopeed.com/#downloads)
+[Trang&nbsp;web&nbsp;chính&nbsp;thức](https://gopeed.com)&nbsp;· [Cửa&nbsp;hàng&nbsp;tiện&nbsp;ích](https://gopeed.com/store)&nbsp;· [Tải&nbsp;xuống](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· **Tiếng&nbsp;Việt**
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## Nhà tài trợ
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">Giới thiệu</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy cung cấp hơn 90 triệu IP dân cư sạch tại hơn 220 địa điểm, với proxy xoay vòng và proxy tĩnh để tải xuống giữa các khu vực và truy cập nội dung bị giới hạn theo địa lý. Dịch vụ hỗ trợ chọn vị trí linh hoạt, phiên cố định và giao thức HTTP(S)/SOCKS5. Dung lượng không hết hạn, có dùng thử miễn phí và giảm 10% với mã PROXY90.<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Khám phá Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 Giới thiệu
 
@@ -55,19 +77,35 @@ Sau khi kết nối Gopeed với AI Agent, bạn có thể quản lý tải xu�
 | `pause_task` | Tạm dừng tác vụ. |
 | `continue_task` | Tiếp tục tác vụ đã tạm dừng hoặc bị lỗi. |
 | `delete_task` | Xóa tác vụ và có thể xóa cả các tệp đã tải xuống. |
+| `list_extensions`, `get_extension` | Xem phiên bản, trạng thái bật và các tùy chọn của tiện ích đã cài đặt. |
+| `install_extension` | Cài đặt từ URL kho Git (có thể thêm `#thư-mục-con`) hoặc đường dẫn tuyệt đối đến thư mục phát triển trên máy chạy Gopeed. |
+| `set_extension_enabled`, `update_extension_settings` | Bật, tắt tiện ích hoặc thay đổi từng tùy chọn trong manifest. |
+| `check_extension_update`, `update_extension` | Kiểm tra và cài đặt bản cập nhật từ kho Git trong manifest. |
+| `uninstall_extension` | Gỡ tiện ích và xóa dữ liệu đã lưu. Mã nguồn trong thư mục phát triển được giữ lại. |
+
+Khi phát triển, hãy biên dịch tiện ích nếu cần rồi gọi `install_extension` với đường dẫn tuyệt đối đến thư mục dự án trên máy chạy Gopeed, ví dụ `{"path":"/work/gopeed-extension-album"}`. Để cài từ kho Git, truyền `{"url":"https://github.com/owner/repository#extensions/album"}`.
+
+Sau khi cài đặt, dùng mã định danh vừa nhận để gọi `get_extension`. Với tiện ích phân tích liên kết, gọi `resolve_task` với một URL mẫu và kiểm tra các tệp trả về.
 
 ## ⬇️ Tải về
 
 - [Tải xuống từ trang web chính thức](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
-### 🛠️ Công cụ lệnh
+### 🛠️ Công cụ dòng lệnh
 
-Sử dụng `go install`:
+Tải tệp `gopeed-cli-v<version>-<platform>-<arch>.zip` từ GitHub Releases, giải nén rồi chạy `gopeed` (trên Windows là `gopeed.exe`). Máy Mac Intel dùng `macos-amd64`, còn Apple Silicon dùng `macos-arm64`.
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+Khi tải, CLI hiển thị tiến trình. Dùng `resolve` để xem trước danh sách tệp. Truyền thư mục chứa `manifest.json` vào `--extension`. Thêm `--format json` để lấy kết quả phân tích hoặc đường dẫn và kích thước của các tệp đã tải.
+
+Dùng `--proxy http://127.0.0.1:7890` để đặt proxy cho cả quá trình phân tích và tải xuống. Tiện ích cần WebView có thể kết nối dịch vụ bên ngoài qua `--webview-provider rpc`. Chạy `gopeed --help` để xem các tùy chọn.
 
 ## 📱 WeChat Official Account
 

@@ -7,6 +7,7 @@ import '../../../../shared/widgets/app_primary_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/task_record.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class TaskUrlUpdate {
   const TaskUrlUpdate({required this.url, required this.headers});
@@ -19,9 +20,8 @@ Future<TaskUrlUpdate?> showTaskUpdateUrlDialog(BuildContext context, TaskRecord 
   final urlController = TextEditingController(text: task.url);
   final headersController = AppHttpHeadersController(headers: task.requestHeaders);
 
-  final dialog = const DialogOverlayHandler().show<TaskUrlUpdate?>(
+  final dialog = showAppDialog<TaskUrlUpdate?>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       String? errorText;
@@ -38,6 +38,7 @@ Future<TaskUrlUpdate?> showTaskUpdateUrlDialog(BuildContext context, TaskRecord 
           }
 
           return AlertDialog(
+            barrierColor: Colors.transparent,
             title: Text(dialogContext.l10n.updateUrl),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680, maxHeight: 480),

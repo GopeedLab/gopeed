@@ -161,23 +161,23 @@ class Util {
       return asset.buffer.asUint8List(asset.offsetInBytes, asset.lengthInBytes);
     }
 
-    // Check if target file is not installed
-    if (!await File(targetPath).exists()) {
-      final assetData = await getAssetData();
-      final file = File(targetPath);
-      await file.writeAsBytes(assetData);
-      // Add execute permission when file first created
-      if (executable && !Platform.isWindows) {
-        await Process.run('chmod', ['+x', targetPath]);
-      }
-      return;
-    }
-
-    // Check if target file needs to be updated
+    final target = File(targetPath);
     final assetData = await getAssetData();
-    if (_md5(assetData) != await _md5File(File(targetPath))) {
-      await File(targetPath).writeAsBytes(assetData);
-      return;
+    if (await target.exists() && _md5(assetData) == await _md5File(target)) return;
+
+    // Stage on the same filesystem so a failed replacement leaves the existing
+    // executable usable (including when Windows has a running host locked).
+    final stage = await Directory(path.join(target.parent.path, '.gopeed-install-')).createTemp();
+    try {
+      final staged = File(path.join(stage.path, path.basename(targetPath)));
+      await staged.writeAsBytes(assetData, flush: true);
+      if (executable && !Platform.isWindows) {
+        final result = await Process.run('chmod', ['+x', staged.path]);
+        if (result.exitCode != 0) throw FileSystemException(result.stderr.toString(), staged.path);
+      }
+      await staged.rename(targetPath);
+    } finally {
+      await stage.delete(recursive: true);
     }
   }
 

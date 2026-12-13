@@ -96,6 +96,7 @@ Terminal=false
 Exec=${Platform.resolvedExecutable} %U
 Icon=com.gopeed.Gopeed
 Type=Application
+NoDisplay=true
 Categories=Utility;Network;
 Keywords=Bittorrent;Downloader;
 MimeType=${allMimeTypes.join(';')};

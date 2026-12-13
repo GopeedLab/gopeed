@@ -23,6 +23,8 @@ import '../../../../core/capabilities/app_capabilities.dart';
 import '../../../../core/utils/breakpoints.dart';
 import '../../../../core/utils/text_wrap.dart';
 import '../../../../core/window/app_window_chrome.dart';
+import '../../../../core/window/app_window_payload.dart';
+import '../../../../core/capabilities/app_navigation_capability.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_choice_segmented_control.dart';
@@ -43,12 +45,21 @@ import '../widgets/history_search_field.dart';
 import '../widgets/create_task_action_buttons.dart';
 import '../widgets/create_task_advanced_toggle.dart';
 import '../widgets/resolve_download_dialog.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 class CreateTaskWindowPage extends ConsumerStatefulWidget {
-  const CreateTaskWindowPage({super.key, this.windowController, this.initialTask, this.onClose, this.modal = false});
+  const CreateTaskWindowPage({
+    super.key,
+    this.windowController,
+    this.initialTask,
+    this.browserPanel,
+    this.onClose,
+    this.modal = false,
+  });
 
   final multi_window.WindowController? windowController;
   final CreateTask? initialTask;
+  final BrowserPanel? browserPanel;
   final ValueChanged<bool>? onClose;
   final bool modal;
 
@@ -120,6 +131,21 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   /// compares the text to tell a user edit from a caret move.
   String _lastDirectoryText = '';
 
+  BrowserPanel? _browserPanel;
+  late final AppNavigationService _navigation;
+
+  Future<void> _closeBrowserPanel() async {
+    final panel = _browserPanel;
+    _browserPanel = null;
+    if (panel?.events == true) {
+      try {
+        await _navigation.sendPanelEvent(panel!.requestId, 'closed');
+      } catch (error) {
+        debugPrint('Could not close browser panel: $error');
+      }
+    }
+  }
+
   String _fileDataUri = '';
   bool _programmaticUrlChange = false;
   String _lastUrlText = '';
@@ -127,11 +153,15 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   @override
   void initState() {
     super.initState();
+    _browserPanel = widget.browserPanel;
+    _navigation = ref.read(appCapabilitiesProvider).navigation;
     _urlController.addListener(_handleUrlChanged);
     _directoryController.addListener(_handleDirectoryChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final task = widget.initialTask ?? ref.read(pendingCreateTaskProvider);
+      final pending = ref.read(pendingCreateTaskProvider);
+      final task = widget.initialTask ?? pending?.task;
+      if (widget.initialTask == null) _browserPanel = pending?.panel;
       _applyInitialTask(task);
       if (widget.initialTask == null) {
         ref.read(pendingCreateTaskProvider.notifier).clear();
@@ -142,7 +172,9 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
         ref.listenManual(pendingCreateTaskProvider, (_, next) {
           if (next == null) return;
           ref.read(pendingCreateTaskProvider.notifier).clear();
-          _applyInitialTask(next);
+          unawaited(_closeBrowserPanel());
+          _browserPanel = next.panel;
+          _applyInitialTask(next.task);
         });
       }
       if (task == null || _urlController.text.trim().isEmpty) {
@@ -154,6 +186,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
 
   @override
   void dispose() {
+    unawaited(_closeBrowserPanel());
     _urlController.removeListener(_handleUrlChanged);
     _urlController.dispose();
     _directoryController.removeListener(_handleDirectoryChanged);
@@ -863,6 +896,9 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   }
 
   Future<void> _closeWindow() async {
+    final session = _createSession;
+    if (_browserPanel?.events == true) await _closeBrowserPanel();
+    if (!mounted || _createSession != session) return;
     if (widget.onClose != null) {
       widget.onClose!(false);
       return;
@@ -1350,9 +1386,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     if (!mounted) return;
     final filterController = TextEditingController();
     var filterQuery = '';
-    final dialog = const DialogOverlayHandler().show<void>(
+    final dialog = showAppDialog<void>(
       context: context,
-      alignment: Alignment.center,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
@@ -1364,6 +1399,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                 ? histories
                 : histories.where((value) => value.toLowerCase().contains(normalizedQuery)).toList(growable: false);
             return AlertDialog(
+              barrierColor: Colors.transparent,
               padding: const EdgeInsets.all(18),
               title: SizedBox(
                 key: const ValueKey('create-history-title-bar'),
