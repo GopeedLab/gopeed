@@ -514,7 +514,7 @@ void main() {
     expect(systemPopCalls, 1);
     await tester.pump(const Duration(seconds: 6));
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('task search uses a specific empty result message', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 768));
@@ -558,17 +558,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tasks'), findsNWidgets(2));
-    expect(find.text('Downloading 0'), findsOneWidget);
-    expect(find.text('Completed 0'), findsOneWidget);
-    expect(find.text('Failed 0'), findsOneWidget);
+    // The filter row drops a zero count when the labels do not fit (the test
+    // font is wider than the app's); a label is always there.
+    String tabLabel(String label) => find.text('$label 0').evaluate().isNotEmpty ? '$label 0' : label;
+    for (final label in ['Downloading', 'Completed', 'Failed']) {
+      expect(find.text(tabLabel(label)), findsOneWidget);
+    }
     expect(find.text('Create Task'), findsOneWidget);
     final headerCreate = find.byKey(const ValueKey('tasks-mobile-create-button'));
-    expect(tester.getSize(headerCreate).height, 34);
+    // Mobile header actions carry the density's touch target.
+    expect(tester.getSize(headerCreate).height, AppDensity.mobile.headerButtonSize);
     final batchButton = find.byKey(const ValueKey('tasks-mobile-batch-button'));
     expect(tester.getRect(headerCreate).height, tester.getRect(batchButton).height);
     expect(tester.getRect(headerCreate).top, tester.getRect(batchButton).top);
     expect(tester.getRect(headerCreate).bottom, tester.getRect(batchButton).bottom);
-    expect(tester.getBottomLeft(headerCreate).dy, lessThan(tester.getTopLeft(find.text('Downloading 0')).dy));
+    expect(tester.getBottomLeft(headerCreate).dy, lessThan(tester.getTopLeft(find.text(tabLabel('Downloading'))).dy));
     for (final size in [const Size(320, 568), const Size(768, 1024)]) {
       tester.view.physicalSize = size;
       await tester.pumpAndSettle();
@@ -583,30 +587,30 @@ void main() {
       expect(tester.widget<Text>(find.text(label)).style!.fontWeight, FontWeight.w700);
     }
 
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(160, 0));
     await tester.pumpAndSettle();
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
+    expectActive(tabLabel('Completed'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Failed 0');
+    expectActive(tabLabel('Failed'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Failed 0');
+    expectActive(tabLabel('Failed'));
     await tester.drag(content, const Offset(160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
-    await tester.tap(find.text('Downloading 0'));
+    expectActive(tabLabel('Completed'));
+    await tester.tap(find.text(tabLabel('Downloading')));
     await tester.pumpAndSettle();
     await tester.drag(content, const Offset(0, -160));
     await tester.pumpAndSettle();
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
+    expectActive(tabLabel('Completed'));
     expect(tester.takeException(), isNull);
   });
 
@@ -3197,7 +3201,7 @@ void main() {
     expect(systemPopCalls, 1);
     await tester.pump(const Duration(seconds: 6));
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('light task card hover uses a distinct semantic surface', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(760, 220));
@@ -3664,6 +3668,10 @@ void main() {
   });
 
   testWidgets('resolved file selector uses aligned tree header and sortable columns', (WidgetTester tester) async {
+    // The tree is drawn at the desktop row height on a mouse platform; a touch
+    // platform gets the taller row it needs.
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await _setTestSize(tester, const Size(760, 620));
     var selected = <int>[];
     await tester.pumpWidget(
@@ -3805,7 +3813,7 @@ void main() {
       greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('resolve-tree-selected-count'))).bottom),
     );
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('file type filters support multiple selection and toggling off', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(760, 620));
@@ -4077,8 +4085,23 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.text('0 B/s'), findsOneWidget);
-        expect(find.byIcon(Icons.south), findsOneWidget);
+        // The phone layout shows the state, not a rate, once the task is not
+        // downloading; the wide layout keeps the zero speed for every status.
+        final phone = width < 720;
+        final showsSpeed = !phone || status == api_task.Status.running;
+        if (showsSpeed) {
+          expect(find.text('0 B/s'), findsOneWidget);
+          expect(find.byIcon(Icons.south), findsOneWidget);
+        } else {
+          expect(find.text('0 B/s'), findsNothing);
+          final state = switch (status) {
+            api_task.Status.pause || api_task.Status.ready => 'Pause',
+            api_task.Status.wait => 'Waiting',
+            api_task.Status.done => 'Completed',
+            _ => null,
+          };
+          if (state != null) expect(find.text(state), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       }
     });
@@ -4340,15 +4363,28 @@ void main() {
       final indicator = find.byIcon(Icons.error_outline_rounded);
       expect(indicator, findsOneWidget);
       final errorCenter = tester.getCenter(indicator);
-      expect(errorCenter.dy, tester.getCenter(find.text('50 B / 100 B')).dy);
-      expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      // The phone footer is the two-value layout: the total size starts the
+      // line, the error icon ends it and no rate is shown.
+      final phone = width < 720;
+      final left = find.text(phone ? '100 B' : '50 B / 100 B');
+      expect(errorCenter.dy, tester.getCenter(left).dy);
+      if (!phone) {
+        expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      } else {
+        expect(errorCenter.dx, greaterThan(tester.getRect(left).right));
+      }
       expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
       expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
       expect(find.text('Failed'), findsNothing);
       expect(find.text('Connection failed'), findsNothing);
       expect(find.text('Connection refused'), findsNothing);
-      expect(find.text('10 B/s'), findsOneWidget);
-      expect(find.text('50 B / 100 B'), findsOneWidget);
+      if (phone) {
+        expect(find.text('10 B/s'), findsNothing);
+        expect(find.text('50 B / 100 B'), findsNothing);
+      } else {
+        expect(find.text('10 B/s'), findsOneWidget);
+        expect(find.text('50 B / 100 B'), findsOneWidget);
+      }
       TestGesture? mouse;
       if (width == 1024) {
         mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -4883,7 +4919,7 @@ void main() {
     expect(find.text('Cancel'), findsNothing);
     expect(find.text('Save'), findsNothing);
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('mobile task details open or copy the storage path', (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
@@ -4949,7 +4985,7 @@ void main() {
       'Copied',
     );
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   for (final kind in ['folder', 'group']) {
     testWidgets('a $kind task opens the in-app browser from its details storage row', (WidgetTester tester) async {
@@ -5007,7 +5043,7 @@ void main() {
       expect(find.text('files:mobile-$kind'), findsOneWidget);
       expect(tester.takeException(), isNull);
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
   testWidgets('a folder task on desktop still reveals its folder from the details row', (WidgetTester tester) async {
@@ -5043,7 +5079,7 @@ void main() {
     expect(openedStorage, isTrue);
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('task drawer hides URL editing for non-HTTP tasks', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(900, 700));
@@ -5219,7 +5255,11 @@ void main() {
       ),
     );
 
-    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(96));
+    // A taller row is the point of the mobile density: the actions carry a
+    // 48 dp touch target instead of a 20 px button. The meta line takes a
+    // second line here (size on its own, then the two speeds and the status),
+    // which still keeps the row compact.
+    expect(tester.getSize(find.byKey(const ValueKey('task-card-mobile-surface'))).height, lessThan(140));
   });
 
   testWidgets('piece map stays within narrow layouts and exposes a tapped range', (WidgetTester tester) async {

@@ -17,6 +17,7 @@ import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/responsive_navigation_layout.dart';
+import '../../../../shared/widgets/single_line_text_measure.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../util/util.dart';
 import '../../../tasks/application/tasks_controller.dart';
@@ -833,6 +834,16 @@ class _MobileTasksView extends StatelessWidget {
   }
 }
 
+/// Font size of the compact create label.
+const double _compactCreateFontSize = 13;
+
+/// Above this painted size the label no longer shares the header row.
+const double _compactCreateMaxFontSize = 20;
+
+/// The compact button's own width outside its label: the 16 px glyph, the 4 px
+/// gap and its horizontal padding, with slack for the border.
+const double _compactCreateChrome = 40;
+
 class _MobileTasksHeader extends StatelessWidget {
   const _MobileTasksHeader({
     required this.batchMode,
@@ -849,6 +860,8 @@ class _MobileTasksHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
+    final titleStyle = TextStyle(color: palette.textPrimary, fontSize: 22, fontWeight: FontWeight.w800);
     return Container(
       decoration: BoxDecoration(
         color: palette.bg,
@@ -858,37 +871,78 @@ class _MobileTasksHeader extends StatelessWidget {
         bottom: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.l10n.taskList,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 22, fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: AppDesignTokens.space8),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
-                child: TaskCreateButton(
-                  key: const ValueKey('tasks-mobile-create-button'),
-                  onPressed: onAddTask,
-                  minHeight: 34,
-                  compact: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _MobileHeaderIconButton(
-                key: const ValueKey('tasks-mobile-batch-button'),
-                icon: Icons.checklist_rtl_outlined,
-                active: batchMode,
-                badge: batchMode && selectedCount > 0 ? selectedCount.toString() : null,
-                onPressed: onToggleBatchMode,
-              ),
-            ],
+          // The title and the actions are sized together: at a large system
+          // text size a labelled create button no longer shares the row with a
+          // five-character title, and the title used to orphan its last
+          // character on a second line. The button then keeps only its plus,
+          // with the label as its accessible name, and stays a full touch
+          // target.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final iconOnly = !_createLabelFits(context, constraints.maxWidth, titleStyle, density);
+              return Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.taskList,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                  ),
+                  const SizedBox(width: AppDesignTokens.space8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+                    child: TaskCreateButton(
+                      key: const ValueKey('tasks-mobile-create-button'),
+                      onPressed: onAddTask,
+                      minHeight: density.headerButtonSize,
+                      compact: true,
+                      iconOnly: iconOnly,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _MobileHeaderIconButton(
+                    key: const ValueKey('tasks-mobile-batch-button'),
+                    icon: Icons.checklist_rtl_outlined,
+                    active: batchMode,
+                    badge: batchMode && selectedCount > 0 ? selectedCount.toString() : null,
+                    onPressed: onToggleBatchMode,
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
+  }
+
+  /// Whether the title, a labelled create button and the batch button share the
+  /// header row at this width and system text size.
+  bool _createLabelFits(BuildContext context, double maxWidth, TextStyle titleStyle, AppDensity density) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // Above this size the label alone is worth more than half the row, and the
+    // button is what has to give way.
+    if (scaler.scale(_compactCreateFontSize) > _compactCreateMaxFontSize) return false;
+    final direction = Directionality.of(context);
+    final measure = SingleLineTextMeasure(style: titleStyle, textScaler: scaler, textDirection: direction);
+    final labelMeasure = SingleLineTextMeasure(
+      style: const TextStyle(fontSize: _compactCreateFontSize),
+      textScaler: scaler,
+      textDirection: direction,
+    );
+    try {
+      final title = measure.text(context.l10n.taskList);
+      // The compact button's own chrome: the 16 px glyph, the 4 px gap and the
+      // button's horizontal padding, with a little slack for its border.
+      final labelled = labelMeasure.text(context.l10n.create) + _compactCreateChrome;
+      return title + AppDesignTokens.space8 + labelled + AppDesignTokens.space8 + density.headerButtonSize <= maxWidth;
+    } finally {
+      measure.dispose();
+      labelMeasure.dispose();
+    }
   }
 }
 
@@ -985,8 +1039,8 @@ class _MobileHeaderIconButton extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onPressed,
       child: Container(
-        width: 34,
-        height: 34,
+        width: AppDensity.of(context).headerButtonSize,
+        height: AppDensity.of(context).headerButtonSize,
         decoration: BoxDecoration(
           color: active ? palette.itemActiveBg : palette.cardBg,
           borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
@@ -995,7 +1049,13 @@ class _MobileHeaderIconButton extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Center(child: Icon(icon, size: 18, color: active ? palette.textPrimary : palette.textSecondary)),
+            Center(
+              child: Icon(
+                icon,
+                size: AppDensity.of(context).headerIconSize,
+                color: active ? palette.textPrimary : palette.textSecondary,
+              ),
+            ),
             if (badge != null)
               Positioned(
                 right: -5,
@@ -1030,18 +1090,19 @@ class _MobileIconAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? onPressed : null,
       child: Container(
-        width: 32,
-        height: 32,
+        width: density.headerButtonSize,
+        height: density.headerButtonSize,
         decoration: BoxDecoration(
           color: enabled ? palette.cardBg : Colors.transparent,
           borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
           border: Border.all(color: enabled ? palette.border : Colors.transparent),
         ),
-        child: Icon(icon, size: 18, color: enabled ? palette.textSecondary : palette.textMuted),
+        child: Icon(icon, size: density.headerIconSize, color: enabled ? palette.textSecondary : palette.textMuted),
       ),
     );
   }

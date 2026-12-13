@@ -85,6 +85,7 @@ class _SettingsItemLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
+    final density = AppDensity.of(context);
     final subtitleText = subtitle?.trim();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -96,7 +97,11 @@ class _SettingsItemLabel extends StatelessWidget {
             Flexible(
               child: Text(
                 title,
-                style: TextStyle(color: palette.textPrimary, fontSize: 13, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontSize: density.labelFontSize,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
             if (titleTrailing != null) ...[const SizedBox(width: 5), titleTrailing!],
@@ -109,7 +114,10 @@ class _SettingsItemLabel extends StatelessWidget {
             spacing: 6,
             runSpacing: 2,
             children: [
-              Text(subtitleText, style: TextStyle(color: palette.textSecondary, fontSize: 12, height: 1.3)),
+              Text(
+                subtitleText,
+                style: TextStyle(color: palette.textSecondary, fontSize: density.labelSecondaryFontSize, height: 1.3),
+              ),
               ?subtitleAction,
             ],
           ),

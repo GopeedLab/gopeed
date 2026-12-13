@@ -164,6 +164,8 @@
   "startupWindowMinimized": "شروع به‌صورت کوچک",
   "startupWindowTray": "شروع در سینی سیستم",
   "startupWindowMenuBar": "اجرا در نوار منو",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "● کنفدراسیون",
   "seedKeep": "بذر را نگه دارید تا زمانی که به صورت دستی متوقف شود",
   "seedRatio": "نسبت دید",

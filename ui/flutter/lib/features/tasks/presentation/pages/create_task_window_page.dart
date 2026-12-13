@@ -864,15 +864,21 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                 ),
               ),
             ),
+            // The footer stays outside the form scroll, so the actions are
+            // always on screen; the form above it is what scrolls.
             SafeArea(
+              key: const ValueKey('create-task-actions'),
               top: false,
               child: Container(
                 padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
                 decoration: BoxDecoration(
                   border: stacked ? null : Border(top: BorderSide(color: palette.border)),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                // A Wrap, not a Row: with a large system text size the two
+                // buttons no longer fit side by side.
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  runSpacing: 8,
                   children: [
                     CreateTaskActionButtons(
                       submitting: _creating,

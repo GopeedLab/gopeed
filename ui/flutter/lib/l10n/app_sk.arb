@@ -178,6 +178,8 @@
   "startupWindowMinimized": "Spustiť minimalizované",
   "startupWindowTray": "Spustiť v oblasti oznámení",
   "startupWindowMenuBar": "Spustiť na paneli ponúk",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Konfigurácia seedovania",
   "seedKeep": "Pokračovať v seedovaní až do manuálneho zastavenia",
   "seedRatio": "Pomer seedovania",

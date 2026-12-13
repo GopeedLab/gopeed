@@ -151,6 +151,10 @@ class TaskRecord {
 
   bool get isIndeterminate => status == TaskStatus.downloading && !waiting && total == null;
 
+  /// A torrent that already has all its bytes and is only uploading. The
+  /// download speed of such a task is a frozen zero, not the rate that matters.
+  bool get isSeeding => uploading && (progress ?? 0) >= 1;
+
   TaskAssetType get assetType => _assetType(name, isFolder: isFolder, protocol: protocol);
 
   IconData get icon => taskFileTypeIcon(name, isFolder: isFolder, protocol: protocol);

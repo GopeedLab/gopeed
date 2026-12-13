@@ -26,26 +26,32 @@ class CreateTaskActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return flutter.Row(
-      mainAxisSize: MainAxisSize.min,
+    return flutter.Wrap(
+      // A wrap, not a row: at a large system text size the two buttons are
+      // wider than a narrow window and have to move to a second line instead of
+      // painting outside it.
+      alignment: flutter.WrapAlignment.end,
+      spacing: AppDesignTokens.space12,
+      runSpacing: AppDesignTokens.space8,
       children: [
         SecondaryButton(
           key: cancelButtonKey,
           onPressed: submitting ? null : onCancel,
-          child: SizedBox(
-            width: _actionContentWidth,
-            child: Center(child: Text(cancelLabel)),
+          // A minimum, not a fixed width: at a large system text size a fixed
+          // 68 px box breaks the label in the middle of a word.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: _actionContentWidth),
+            child: Center(child: Text(cancelLabel, maxLines: 1, softWrap: false)),
           ),
         ),
-        const SizedBox(width: AppDesignTokens.space12),
         AppLoadingButton(
           key: submitButtonKey,
           onPressed: onSubmit,
           loading: submitting,
           variant: AppLoadingButtonVariant.primary,
-          child: SizedBox(
-            width: _actionContentWidth,
-            child: Center(child: Text(submitLabel)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: _actionContentWidth),
+            child: Center(child: Text(submitLabel, maxLines: 1, softWrap: false)),
           ),
         ),
       ],

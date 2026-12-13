@@ -171,6 +171,8 @@
   "startupWindowMinimized": "Kiçildilmiş başlat",
   "startupWindowTray": "Sistem tepsisində başlat",
   "startupWindowMenuBar": "Menyu sətrində işlət",
+  "uiScale": "Interface scale",
+  "uiScaleDescription": "Scales text, icons and controls together; 100% follows the system display scale",
   "seedConfig": "Seed Parametrləri",
   "seedKeep": "Əl ilə dayandırılana qədər seed etməyə davam et",
   "seedRatio": "Seed nisbəti",

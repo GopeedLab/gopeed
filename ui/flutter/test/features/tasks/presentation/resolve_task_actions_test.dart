@@ -61,11 +61,19 @@ void main() {
         final cancelRect = tester.getRect(cancel);
         final createRect = tester.getRect(create);
         expect(cancelRect.size, createRect.size);
-        expect(cancelRect.center.dy, createRect.center.dy);
-        expect(createRect.left - cancelRect.right, 12);
-        expect((tester.widget<shad.SecondaryButton>(cancel).child as SizedBox).width, 68);
-        expect((tester.widget<AppLoadingButton>(create).child as SizedBox).width, 68);
+        if (cancelRect.center.dy == createRect.center.dy) {
+          expect(createRect.left - cancelRect.right, 12);
+        } else {
+          // A narrow window at a large system text size (and the wide test
+          // font) wraps the pair: both buttons stay reachable, one per line.
+          expect(createRect.top, greaterThan(cancelRect.bottom));
+        }
+        // A minimum width, not a fixed one, so a label never breaks mid-word.
+        expect(cancelRect.width, greaterThanOrEqualTo(68));
+        expect(createRect.width, greaterThanOrEqualTo(68));
         expect(cancelRect.left, greaterThanOrEqualTo(0));
+        expect(cancelRect.right, lessThanOrEqualTo(width));
+        expect(createRect.left, greaterThanOrEqualTo(0));
         expect(createRect.right, lessThanOrEqualTo(width));
         expect(find.text(appLocalizationsFor(language).createAction), findsOneWidget);
         await tester.tap(cancel);
