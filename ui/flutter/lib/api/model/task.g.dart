@@ -15,6 +15,7 @@ Task _$TaskFromJson(Map<String, dynamic> json) => Task(
   progress: Progress.fromJson(json['progress'] as Map<String, dynamic>),
   createdAt: DateTime.parse(json['createdAt'] as String),
   updatedAt: DateTime.parse(json['updatedAt'] as String),
+  error: json['error'] == null ? null : TaskError.fromJson(json['error'] as Map<String, dynamic>),
   doneAt: json['doneAt'] == null ? null : DateTime.parse(json['doneAt'] as String),
   group: json['group'] == null ? null : TaskGroup.fromJson(json['group'] as Map<String, dynamic>),
   parentId: json['parentId'] as String? ?? '',
@@ -28,6 +29,7 @@ Map<String, dynamic> _$TaskToJson(Task instance) => <String, dynamic>{
   'parentId': instance.parentId,
   'meta': instance.meta.toJson(),
   'status': _$StatusEnumMap[instance.status]!,
+  'error': ?instance.error?.toJson(),
   'uploading': instance.uploading,
   'progress': instance.progress.toJson(),
   'createdAt': instance.createdAt.toIso8601String(),
@@ -50,6 +52,14 @@ const _$ProtocolEnumMap = {
   Protocol.ed2k: 'ed2k',
   Protocol.hls: 'hls',
   Protocol.ftp: 'ftp',
+};
+
+TaskError _$TaskErrorFromJson(Map<String, dynamic> json) =>
+    TaskError(code: json['code'] as String, detail: json['detail'] as String);
+
+Map<String, dynamic> _$TaskErrorToJson(TaskError instance) => <String, dynamic>{
+  'code': instance.code,
+  'detail': instance.detail,
 };
 
 TaskGroup _$TaskGroupFromJson(Map<String, dynamic> json) => TaskGroup(

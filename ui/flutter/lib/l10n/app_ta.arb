@@ -284,6 +284,7 @@
   "completed": "முடிவடைந்தது",
   "waiting": "காத்திருக்கிறது",
   "taskFailed": "பணி தோல்வியுற்றது",
+  "downloadDiskFull": "வட்டில் போதிய இடமில்லை",
   "unknownSize": "அறியப்டாத அளவு@ info: status Free disk space",
   "secondsRemaining": "{count} விநாடிகள் மீதமுள்ளன",
   "minutesRemaining": "{count} நிமிடங்கள் மீதமுள்ளன",

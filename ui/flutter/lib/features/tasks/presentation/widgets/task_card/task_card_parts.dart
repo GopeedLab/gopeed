@@ -7,6 +7,7 @@ import '../../../../../shared/theme/app_palette.dart';
 import '../../../../../shared/widgets/app_tooltip.dart';
 import '../../../../../l10n/l10n.dart';
 import '../../task_record_localizations.dart';
+import '../task_failure_indicator.dart';
 import '../task_progress_bar.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
@@ -84,22 +85,55 @@ class TaskCardIcon extends StatelessWidget {
 }
 
 class TaskCardFooter extends StatelessWidget {
-  const TaskCardFooter({super.key, required this.task, required this.isError});
+  const TaskCardFooter({super.key, required this.task, this.progressGap = 6});
+
+  static const bottomPadding = 10.0;
 
   final TaskRecord task;
-  final bool isError;
+  final double progressGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = task.status == TaskStatus.failed;
+    // Include the space around the status line in the tap target without
+    // changing the card height or moving the progress bar on failure.
+    return Stack(
+      children: [
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(height: progressGap),
+            TaskCardProgressBar(task: task),
+            const SizedBox(height: 6),
+            Padding(
+              padding: EdgeInsetsDirectional.only(
+                end: failed ? TaskFailureIndicator.footerSize : 0,
+                bottom: bottomPadding,
+              ),
+              child: _TaskCardProgressMeta(task: task),
+            ),
+          ],
+        ),
+        if (failed) PositionedDirectional(end: 0, bottom: 0, child: TaskFailureIndicator(task: task, inFooter: true)),
+      ],
+    );
+  }
+}
+
+class _TaskCardProgressMeta extends StatelessWidget {
+  const _TaskCardProgressMeta({required this.task});
+
+  final TaskRecord task;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final metaColor = palette.taskMeta;
-    final leftColor = isError ? palette.error : metaColor;
-    final rightColor = isError ? palette.taskErrorMeta : metaColor;
     final statusText = switch (task.status) {
       TaskStatus.downloading => task.localizedRemaining(context.l10n) ?? context.l10n.downloading,
       TaskStatus.paused => task.localizedRemaining(context.l10n) ?? context.l10n.pause,
       TaskStatus.completed => context.l10n.completed,
-      TaskStatus.failed => context.l10n.failed,
+      TaskStatus.failed => null,
     };
 
     return SizedBox(
@@ -116,28 +150,29 @@ class TaskCardFooter extends StatelessWidget {
                   : task.downloaded,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: leftColor, fontSize: 10, height: 1),
+              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
             ),
           ),
           const SizedBox(width: 12),
-          if (task.speed != null) ...[
-            _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
+          if (task.speed != null) _TaskTransferSpeed(icon: Icons.south, value: task.speed!, color: metaColor),
+          if (task.speed != null && (task.uploading || statusText != null)) ...[
             const SizedBox(width: 8),
             TickDivider(color: palette.progressTrack),
             const SizedBox(width: 8),
           ],
-          if (task.uploading) ...[
-            _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
+          if (task.uploading) _TaskTransferSpeed(icon: Icons.north, value: task.uploadSpeed!, color: metaColor),
+          if (task.uploading && statusText != null) ...[
             const SizedBox(width: 8),
             TickDivider(color: palette.progressTrack),
             const SizedBox(width: 8),
           ],
-          Text(
-            statusText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: rightColor, fontSize: 10, height: 1),
-          ),
+          if (statusText != null)
+            Text(
+              statusText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: metaColor, fontSize: 10, height: 1),
+            ),
         ],
       ),
     );

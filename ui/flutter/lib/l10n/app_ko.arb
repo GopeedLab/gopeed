@@ -286,6 +286,7 @@
   "completed": "완료",
   "waiting": "대기 중",
   "taskFailed": "작업 실패",
+  "downloadDiskFull": "디스크 공간이 부족합니다",
   "unknownSize": "크기를 알 수 없음",
   "secondsRemaining": "{count}초 남음",
   "minutesRemaining": "{count}분 남음",

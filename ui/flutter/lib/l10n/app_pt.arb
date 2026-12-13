@@ -284,6 +284,7 @@
   "completed": "Concluído",
   "waiting": "Esperando",
   "taskFailed": "Tarefa falhou",
+  "downloadDiskFull": "Espaço em disco insuficiente",
   "unknownSize": "Tamanho desconhecido",
   "secondsRemaining": "Restam {count} segundos",
   "minutesRemaining": "{count} minutos restantes",

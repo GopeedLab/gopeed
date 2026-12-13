@@ -1315,8 +1315,12 @@ func TestFetcher_ExpiredLinkFailsAndKeepsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := waitResult(t, f, 60*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "403") {
-		t.Fatalf("Wait() = %v, want a 403 failure", err)
+	var coded fetcher.CodedError
+	if !errors.As(err, &coded) || coded.TaskErrorCode() != "http_403" {
+		t.Fatalf("Wait() = %v, want error code http_403", err)
+	}
+	if !strings.Contains(err.Error(), "retries=") {
+		t.Fatalf("Wait() = %v, want retry information in the error detail", err)
 	}
 	if f.getState() != stateError {
 		t.Fatalf("state = %v, want stateError", f.getState())

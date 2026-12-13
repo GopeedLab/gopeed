@@ -284,6 +284,7 @@
   "completed": "完了しました",
   "waiting": "待望の待ち合わせ",
   "taskFailed": "タスクが失敗しました",
+  "downloadDiskFull": "ディスクの空き容量が不足しています",
   "unknownSize": "未知のサイズ",
   "secondsRemaining": "{count}秒残っている",
   "minutesRemaining": "{count} 残り分",

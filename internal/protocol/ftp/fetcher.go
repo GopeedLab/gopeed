@@ -184,7 +184,8 @@ func (f *Fetcher) connections() int {
 	return n
 }
 
-func (f *Fetcher) Resolve(req *base.Request) error {
+func (f *Fetcher) Resolve(req *base.Request) (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	if err := base.ParseReqExtra[pftp.ReqExtra](req); err != nil {
 		return err
 	}
@@ -340,7 +341,8 @@ func (f *Fetcher) openFiles(fresh bool) (map[int]*os.File, error) {
 	return files, nil
 }
 
-func (f *Fetcher) Start() error {
+func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.runMu.Lock()
 	defer f.runMu.Unlock()
 	if f.runDone != nil {
@@ -806,5 +808,5 @@ func (f *Fetcher) Progress() fetcher.Progress {
 }
 
 func (f *Fetcher) Wait() error {
-	return <-f.doneCh
+	return fetcher.WithCommonErrorCode(<-f.doneCh)
 }

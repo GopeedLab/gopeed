@@ -284,6 +284,7 @@
   "completed": "Hoàn tất",
   "waiting": "Đang đợi",
   "taskFailed": "Tác vụ thất bại",
+  "downloadDiskFull": "Không đủ dung lượng đĩa",
   "unknownSize": "Kích cỡ lạ",
   "secondsRemaining": "{count} giây còn lại",
   "minutesRemaining": "Còn {count} phút nữa",

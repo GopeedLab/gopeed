@@ -284,6 +284,7 @@
   "completed": "مكتمل",
   "waiting": "الانتظار",
   "taskFailed": "فشل المهمة",
+  "downloadDiskFull": "مساحة القرص غير كافية",
   "unknownSize": "الحجم غير المعروف",
   "secondsRemaining": "{count} ثانية متبقية",
   "minutesRemaining": "{count} دقيقة متبقية",

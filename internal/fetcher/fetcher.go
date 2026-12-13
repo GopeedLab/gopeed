@@ -50,6 +50,12 @@ type DownloadCounter interface {
 	ReceivedBytes() int64
 }
 
+// PathValidator is an optional interface for fetchers that can validate target
+// file and directory paths against the download directory before task creation.
+type PathValidator interface {
+	ValidatePath(downloadDir string) error
+}
+
 // FetcherMeta defines the meta information of a fetcher.
 type FetcherMeta struct {
 	Req  *base.Request  `json:"req"`

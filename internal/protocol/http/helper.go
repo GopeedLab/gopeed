@@ -25,9 +25,7 @@ import (
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-type RequestError struct {
-	Code int
-}
+type RequestError = httpclient.StatusError
 
 // extractIfRangeValidator returns only validators that are strong enough for
 // If-Range. Any entity-tag header blocks Last-Modified fallback: a weak or
@@ -70,10 +68,6 @@ func isStrongETag(value string) bool {
 
 func NewRequestError(code int) *RequestError {
 	return &RequestError{Code: code}
-}
-
-func (re *RequestError) Error() string {
-	return fmt.Sprintf("http request fail, code:%d", re.Code)
 }
 
 func extractRequestError(err error) *RequestError {

@@ -284,6 +284,7 @@
   "completed": "завершенный",
   "waiting": "Ждать",
   "taskFailed": "Задание провалилось",
+  "downloadDiskFull": "Недостаточно места на диске",
   "unknownSize": "Неизвестный размер",
   "secondsRemaining": "Осталось {count} секунды",
   "minutesRemaining": "Осталось {count} минуты",

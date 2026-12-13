@@ -59,11 +59,9 @@ import 'package:gopeed/features/extensions/presentation/widgets/extension_icon.d
 import 'package:gopeed/features/home/presentation/widgets/primary_rail.dart';
 import 'package:gopeed/features/tasks/application/pending_update_task.dart';
 import 'package:gopeed/features/tasks/application/task_batch_selection_controller.dart';
-import 'package:gopeed/features/tasks/application/task_failure_controller.dart';
 import 'package:gopeed/features/tasks/application/task_runtime_status_provider.dart';
 import 'package:gopeed/features/tasks/application/task_stats_provider.dart';
 import 'package:gopeed/features/tasks/application/tasks_controller.dart';
-import 'package:gopeed/core/common/task_event.dart';
 import 'package:gopeed/features/settings/application/settings_controller.dart';
 import 'package:gopeed/features/settings/presentation/pages/settings_page.dart';
 import 'package:gopeed/features/settings/presentation/widgets/download_categories_setting.dart';
@@ -4301,8 +4299,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task cards show the shared failed label without an error reason', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(1024, 220));
+  testWidgets('failed task icons occupy the footer status slot and reveal the reason on hover or touch', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4315,32 +4312,61 @@ void main() {
       storagePath: '/downloads/failed.zip',
       files: [],
       uploading: false,
-      error: 'Connection refused',
+      error: api_task.TaskError(code: 'network_error', detail: 'Connection refused'),
     );
 
-    await tester.pumpWidget(
-      shad.ShadcnApp(
-        theme: AppTheme.light(),
-        materialTheme: AppTheme.materialLight(),
-        home: Padding(
-          padding: const EdgeInsets.all(24),
-          child: TaskCard(
-            task: task,
-            selected: false,
-            batchMode: false,
-            selectedInBatch: false,
-            onPressed: () {},
-            onToggleBatch: () {},
+    for (final width in [1024.0, 768.0, 390.0]) {
+      var opened = 0;
+      await _setTestSize(tester, Size(width, 220));
+      await tester.pumpWidget(
+        shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: Padding(
+            padding: const EdgeInsets.all(24),
+            child: TaskCard(
+              task: task,
+              selected: false,
+              batchMode: false,
+              selectedInBatch: false,
+              onPressed: () => opened++,
+              onToggleBatch: () {},
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pump();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Failed'), findsOneWidget);
-    expect(find.text('Connection refused'), findsNothing);
-    expect(find.text('10 B/s'), findsOneWidget);
-    expect(tester.getRect(find.text('50 B / 100 B')).left, lessThan(tester.getRect(find.text('Failed')).left));
+      final indicator = find.byIcon(Icons.error_outline_rounded);
+      expect(indicator, findsOneWidget);
+      final errorCenter = tester.getCenter(indicator);
+      expect(errorCenter.dy, tester.getCenter(find.text('50 B / 100 B')).dy);
+      expect(errorCenter.dx, greaterThan(tester.getRect(find.text('10 B/s')).right));
+      expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
+      expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
+      expect(find.text('Failed'), findsNothing);
+      expect(find.text('Connection failed'), findsNothing);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(find.text('10 B/s'), findsOneWidget);
+      expect(find.text('50 B / 100 B'), findsOneWidget);
+      TestGesture? mouse;
+      if (width == 1024) {
+        mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer();
+        await mouse.moveTo(errorCenter);
+      } else {
+        await tester.tap(indicator);
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Connection failed'), findsOneWidget);
+      expect(find.text('Connection refused'), findsNothing);
+      expect(opened, 0);
+      await mouse?.removePointer();
+      await tester.tap(find.text(task.name));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    }
   });
 
   testWidgets('speed monitor displays supplied task totals without simulated updates', (WidgetTester tester) async {
@@ -4744,7 +4770,6 @@ void main() {
       storagePath: '/downloads/failed.zip',
       files: const [],
       uploading: false,
-      error: 'Connection refused',
       createdAt: DateTime(2026, 8, 27, 12, 34, 56),
     );
 
@@ -4905,9 +4930,7 @@ void main() {
 
     await tester.ensureVisible(openAction);
     await tester.pumpAndSettle();
-    tester
-        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
-        .onPressed!();
+    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
     await tester.pumpAndSettle();
     expect(openedStorage, isTrue);
     expect(clipboardText, isNull);
@@ -5012,7 +5035,9 @@ void main() {
     final openAction = find.byKey(const ValueKey('task-details-open-storage'));
     await tester.ensureVisible(openAction);
     await tester.pumpAndSettle();
-    tester.widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton))).onPressed!();
+    tester
+        .widget<shad.IconButton>(find.descendant(of: openAction, matching: find.byType(shad.IconButton)))
+        .onPressed!();
     await tester.pumpAndSettle();
 
     expect(openedStorage, isTrue);
@@ -6025,35 +6050,23 @@ void main() {
     expect(openedCount, 0);
   });
 
-  testWidgets('a task that failed before its details view opens still shows the reason', (tester) async {
+  testWidgets('task details show the failure reason from the task response', (tester) async {
     await _setTestSize(tester, const Size(900, 700));
-    final events = StreamController<TaskEvent>.broadcast();
-    addTearDown(events.close);
     final container = ProviderContainer(
       overrides: [
         appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
         tasksControllerProvider.overrideWith(FailedTasksController.new),
         settingsControllerProvider.overrideWith(FakeSettingsController.new),
-        taskEventStreamProvider.overrideWithValue(events.stream),
       ],
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const GopeedApp()));
     await tester.pumpAndSettle();
-    // No details view has read the reasons yet, so only the app shell keeps the
-    // event subscription alive.
-    expect(find.text('Error'), findsNothing);
-
-    events.add(
-      TaskEvent(type: TaskEventType.error, taskId: 'failed', name: 'failed.zip', error: 'http request fail, code: 404'),
-    );
-    await tester.pumpAndSettle();
-
     GoRouter.of(AppRouter.rootNavigatorKey.currentContext!).go('/tasks/failed');
     await tester.pumpAndSettle();
 
     expect(find.text('Error'), findsOneWidget);
-    expect(find.text('http request fail, code: 404'), findsOneWidget);
+    expect(find.text('HTTP 404'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
@@ -6283,7 +6296,21 @@ class FailedTasksController extends TasksController {
   @override
   Future<TasksState> build() async {
     return TasksState(
-      tasks: [_taskRecord(id: 'failed', name: 'failed.zip', status: TaskStatus.failed)],
+      tasks: [
+        TaskRecord.fromApi(
+          api_task.Task.fromJson({
+            ..._apiTransferTask(
+              id: 'failed',
+              status: api_task.Status.error,
+              uploading: false,
+              speed: 0,
+              uploadSpeed: 0,
+            ).toJson(),
+            'name': 'failed.zip',
+            'error': {'code': 'http_404', 'detail': 'http request fail, code:404'},
+          }),
+        ),
+      ],
     );
   }
 }

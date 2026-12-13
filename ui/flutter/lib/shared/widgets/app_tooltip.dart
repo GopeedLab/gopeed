@@ -6,11 +6,20 @@ import 'package:flutter/widgets.dart';
 /// Flutter's tooltip is used intentionally because the shadcn tooltip does not
 /// currently inherit Gopeed's mixed Shadcn/Material theme consistently.
 class AppTooltip extends StatefulWidget {
-  const AppTooltip({super.key, required this.message, required this.child, this.focusable = false});
+  const AppTooltip({
+    super.key,
+    required this.message,
+    required this.child,
+    this.focusable = false,
+    this.triggerMode,
+    this.preferBelow,
+  });
 
   final String message;
   final Widget child;
   final bool focusable;
+  final TooltipTriggerMode? triggerMode;
+  final bool? preferBelow;
 
   @override
   State<AppTooltip> createState() => _AppTooltipState();
@@ -21,7 +30,13 @@ class _AppTooltipState extends State<AppTooltip> {
 
   @override
   Widget build(BuildContext context) {
-    final tooltip = Tooltip(key: _tooltipKey, message: widget.message, child: widget.child);
+    final tooltip = Tooltip(
+      key: _tooltipKey,
+      message: widget.message,
+      triggerMode: widget.triggerMode,
+      preferBelow: widget.preferBelow,
+      child: widget.child,
+    );
     if (!widget.focusable) return tooltip;
     return Focus(
       onFocusChange: (focused) {
