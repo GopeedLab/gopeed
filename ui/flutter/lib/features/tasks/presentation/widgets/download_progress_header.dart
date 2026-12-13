@@ -44,16 +44,7 @@ class _DownloadProgressHeaderState extends State<DownloadProgressHeader> {
                 child: Column(
                   key: _fieldsKey,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TaskInfoSummary(task: task, compact: true),
-                    if (task?.error case final error? when error.isNotEmpty)
-                      Text(
-                        error,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: AppPalette.of(context).error, fontSize: 12),
-                      ),
-                  ],
+                  children: [TaskInfoSummary(task: task, compact: true)],
                 ),
               );
             },

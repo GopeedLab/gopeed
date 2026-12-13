@@ -284,6 +284,7 @@
   "completed": "Завершений",
   "waiting": "Зареєструватися",
   "taskFailed": "Завдання не вдалося",
+  "downloadDiskFull": "Недостатньо місця на диску",
   "unknownSize": "Невідомий розмір",
   "secondsRemaining": "{count} секунди",
   "minutesRemaining": "{count} хвилин, що залишилися",

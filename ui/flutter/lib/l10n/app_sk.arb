@@ -305,6 +305,7 @@
   "completed": "Dokončené",
   "waiting": "Čakanie",
   "taskFailed": "Úloha zlyhala",
+  "downloadDiskFull": "Nedostatok miesta na disku",
   "unknownSize": "Neznáma veľkosť",
   "secondsRemaining": "{count, plural, =1{zostáva 1 sekunda} other{zostáva {count} sekúnd}}",
   "minutesRemaining": "{count, plural, =1{zostáva 1 minúta} other{zostáva {count} minút}}",

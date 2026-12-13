@@ -285,6 +285,7 @@
   "completed": "已完成",
   "waiting": "等待中",
   "taskFailed": "任务失败",
+  "downloadDiskFull": "磁盘空间不足",
   "unknownSize": "未知大小",
   "secondsRemaining": "剩余 {count} 秒",
   "minutesRemaining": "剩余 {count} 分钟",

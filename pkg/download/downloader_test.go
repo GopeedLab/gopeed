@@ -24,6 +24,7 @@ import (
 	internalblob "github.com/GopeedLab/gopeed/internal/blob"
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/internal/fetcher"
+	"github.com/GopeedLab/gopeed/internal/httpclient"
 	"github.com/GopeedLab/gopeed/internal/test"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/protocol/http"
@@ -2032,7 +2033,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	}
 	waitForTaskStatus(t, downloader, taskID, base.DownloadStatusRunning, 2*time.Second)
 
-	wantErr := errors.New("download failed before restart")
+	wantErr := fmt.Errorf("initial request: %w", &httpclient.StatusError{Code: gohttp.StatusNotFound})
+	wantFailure := TaskError{Code: "http_404", Detail: wantErr.Error()}
 	downloader.GetTask(taskID).fetcher.(*generationTestFetcher).done <- wantErr
 	select {
 	case got := <-errorEvent:
@@ -2049,8 +2051,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !exists || stored.Status != base.DownloadStatusError {
-		t.Fatalf("persisted task status = %s, exists = %t; want error", stored.Status, exists)
+	if !exists || stored.Status != base.DownloadStatusError || (stored.Error == nil || *stored.Error != wantFailure) {
+		t.Fatalf("persisted task status = %s, error = %+v, exists = %t", stored.Status, stored.Error, exists)
 	}
 	if err := downloader.Close(); err != nil {
 		t.Fatal(err)
@@ -2064,8 +2066,49 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer downloader.Clear()
-	if got := downloader.GetTask(taskID).Status; got != base.DownloadStatusError {
-		t.Fatalf("restored task status = %s, want error", got)
+	restored := downloader.GetTask(taskID)
+	if restored == nil || restored.Status != base.DownloadStatusError || restored.Error == nil || *restored.Error != wantFailure {
+		t.Fatalf("restored task = %+v, want a failed task with reason %q", restored, wantErr)
+	}
+
+	restarted := make(chan struct{}, 1)
+	downloader.Listener(func(event *Event) {
+		if event.Task.ID != taskID {
+			return
+		}
+		switch event.Key {
+		case EventKeyStart:
+			restarted <- struct{}{}
+		case EventKeyError:
+			errorEvent <- event.Err
+		}
+	})
+	if err := downloader.Continue(&TaskFilter{IDs: []string{taskID}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the task to restart")
+	}
+	if got := restored.clone(); got.Status != base.DownloadStatusRunning || (got.Error == nil || *got.Error != wantFailure) {
+		t.Fatalf("retried task status = %s, error = %+v", got.Status, got.Error)
+	}
+	nextErr := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	restored.fetcher.(*generationTestFetcher).done <- fetcher.WithCommonErrorCode(nextErr)
+	select {
+	case got := <-errorEvent:
+		if !errors.Is(got, nextErr) {
+			t.Fatalf("retry error event = %v, want %v", got, nextErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for retry failure")
+	}
+	stored = Task{}
+	exists, err = downloader.storage.Get(bucketTask, taskID, &stored)
+	wantFailure = TaskError{Code: fetcher.ErrorCodeNetwork, Detail: nextErr.Error()}
+	if err != nil || !exists || stored.Status != base.DownloadStatusError || stored.Error == nil || *stored.Error != wantFailure {
+		t.Fatalf("persisted retry status = %s, error = %+v, exists = %t, read error = %v", stored.Status, stored.Error, exists, err)
 	}
 }
 

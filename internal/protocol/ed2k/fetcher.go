@@ -79,7 +79,8 @@ func (f *Fetcher) Resolve(req *base.Request) error {
 	return nil
 }
 
-func (f *Fetcher) Start() error {
+func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	link, err := parseLink(f.meta.Req.URL)
 	if err != nil {
 		return err
@@ -287,7 +288,8 @@ func (f *Fetcher) Progress() fetcher.Progress {
 	return fetcher.Progress{handle.GetStatus().TotalReceived}
 }
 
-func (f *Fetcher) Wait() error {
+func (f *Fetcher) Wait() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	client, err := f.getClient()
 	if err != nil {
 		return err

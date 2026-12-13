@@ -116,7 +116,7 @@ class TaskRecord {
   final double? progress;
   final String url;
   final String storagePath;
-  final String? error;
+  final api_task.TaskError? error;
   final String? completedLabel;
   final int? downloadedBytes;
   final int? totalBytes;
@@ -171,6 +171,7 @@ class TaskRecord {
       browserCaptureSession: task.meta.req.labels?[Request.browserCaptureLabel],
       name: fileName,
       status: status,
+      error: task.error,
       downloaded: _formatBytes(downloadedBytes),
       total: totalBytes > 0 ? _formatBytes(totalBytes) : null,
       speed: totalBytes > 0 || task.progress.speed > 0 ? TransferRateFormatter.format(task.progress.speed).text : null,
