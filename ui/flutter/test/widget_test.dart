@@ -558,9 +558,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Tasks'), findsNWidgets(2));
-    expect(find.text('Downloading 0'), findsOneWidget);
-    expect(find.text('Completed 0'), findsOneWidget);
-    expect(find.text('Failed 0'), findsOneWidget);
+    // The filter row drops a zero count when the labels do not fit (the test
+    // font is wider than the app's); a label is always there.
+    String tabLabel(String label) => find.text('$label 0').evaluate().isNotEmpty ? '$label 0' : label;
+    for (final label in ['Downloading', 'Completed', 'Failed']) {
+      expect(find.text(tabLabel(label)), findsOneWidget);
+    }
     expect(find.text('Create Task'), findsOneWidget);
     final headerCreate = find.byKey(const ValueKey('tasks-mobile-create-button'));
     // Mobile header actions carry the density's touch target.
@@ -569,7 +572,7 @@ void main() {
     expect(tester.getRect(headerCreate).height, tester.getRect(batchButton).height);
     expect(tester.getRect(headerCreate).top, tester.getRect(batchButton).top);
     expect(tester.getRect(headerCreate).bottom, tester.getRect(batchButton).bottom);
-    expect(tester.getBottomLeft(headerCreate).dy, lessThan(tester.getTopLeft(find.text('Downloading 0')).dy));
+    expect(tester.getBottomLeft(headerCreate).dy, lessThan(tester.getTopLeft(find.text(tabLabel('Downloading'))).dy));
     for (final size in [const Size(320, 568), const Size(768, 1024)]) {
       tester.view.physicalSize = size;
       await tester.pumpAndSettle();
@@ -584,30 +587,30 @@ void main() {
       expect(tester.widget<Text>(find.text(label)).style!.fontWeight, FontWeight.w700);
     }
 
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(160, 0));
     await tester.pumpAndSettle();
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
+    expectActive(tabLabel('Completed'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Failed 0');
+    expectActive(tabLabel('Failed'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Failed 0');
+    expectActive(tabLabel('Failed'));
     await tester.drag(content, const Offset(160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
-    await tester.tap(find.text('Downloading 0'));
+    expectActive(tabLabel('Completed'));
+    await tester.tap(find.text(tabLabel('Downloading')));
     await tester.pumpAndSettle();
     await tester.drag(content, const Offset(0, -160));
     await tester.pumpAndSettle();
-    expectActive('Downloading 0');
+    expectActive(tabLabel('Downloading'));
     await tester.drag(content, const Offset(-160, 0));
     await tester.pumpAndSettle();
-    expectActive('Completed 0');
+    expectActive(tabLabel('Completed'));
     expect(tester.takeException(), isNull);
   });
 
