@@ -1,33 +1,59 @@
-# 浏览器锚点、扩展下载选项与批量设置
+# 从浏览器调用 Gopeed 扩展解析链接，按文件设置下载选项
 
 ## 背景与需求
 
-用户在 B 站打开一套 42 集的课程，想把第一集存成 360P 视频，第二集只留音频。现在通常要复制链接到 Gopeed，再改扩展的长期偏好。每集可用的画质和音轨可能不同，改一个全局设置很难满足这次下载。
+### 1. 让浏览器扩展调用 Gopeed 扩展解析网页链接
 
-需求来自 [YouTube 需求 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)。草案用 B 站验证网页入口和逐集选择，再用示例扩展验证长期多选偏好。
+Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B 站视频页时，用户拿到的是播放页链接，还需要站点扩展解析出可下载的文件。即使已经在 Gopeed 里安装了 B 站扩展，用户通常仍要复制链接，切回 Gopeed 粘贴后才能调用它。
 
-1. **在网页上直接发起下载。** 安装站点扩展后，视频页出现下载入口。工具栏延迟出现或页面切换布局时，按钮仍能跟着工具栏走。
-2. **一次挑好要下载的内容。** 网页和 Gopeed 客户端都能批量选择画质，再为某一集单独改选。选择「仅下载音频」后隐藏画质等视频设置。点击下载前能看见将要保存的文件名。
-3. **只影响本次下载。** 用户确认前不创建任务。确认后，暂停、恢复和重试都沿用本次选择，扩展长期偏好保持不变。
-4. **记住常用组合。** 用户可以在扩展设置里同时选择中英文字幕或多条音轨。扩展按每个文件实际可用的轨道给出初始选择。
+站点扩展在清单里声明支持的页面和按钮位置。用户在 Gopeed 里启用该扩展后，浏览器扩展按声明匹配当前网页，等视频工具栏出现时挂载「下载视频」按钮。用户点击后，Gopeed 调用提供该按钮的扩展解析链接，将文件列表返回浏览器。用户可以留在当前页面确认下载。
 
-[实测截图](#使用场景与实测截图) · [扩展开发 API](#扩展开发-api) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
+### 2. 解析后批量设置下载选项，并按文件调整
+
+同一个链接可能解析出一整套课程，各集支持的画质、字幕和音轨也可能不同。用户平时偏好高清，这次却只想下载 42 集中的两集，第一集存成 360P 视频，第二集只留音频。只改扩展的全局设置，很难同时满足这两个要求。
+
+站点扩展应能随解析结果返回每个文件的可选项。无论从网页发起解析，还是在 Gopeed 中粘贴链接，用户都能先批量设置，再按文件调整，并在下载前预览保存文件名。确认后才创建任务，恢复和重试沿用本次选择。用户还可以在扩展设置中保存常用的字幕和音轨组合，本次改选不会覆盖这些偏好。
+
+**两项能力可以独立使用。** 扩展只声明网页入口时，用户可以直接从网页解析并选择文件。扩展没有声明网页入口时，用户在 Gopeed 里粘贴链接也能使用它返回的下载选项。
+
+下载选项的需求见 [YouTube 扩展议题 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 PR #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)，媒体处理背景见 [Gopeed #1720](https://github.com/GopeedLab/gopeed/pull/1720)。
+
+[实测截图](#使用场景与实测截图) · [网页锚点](#锚点声明) · [解析选项](#解析协议) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
 
 ## 使用场景与实测截图
 
 截图来自本地原型，展示网页入口与原生文件树的操作。截图中的联动沿用原型现有的静态规则。新版文件回调仍待两端接入。
 
-### 浏览器体验
+### 在 B 站视频页调用 Gopeed 的解析扩展
 
-以下截图来自未登录的 Chromium 和 [B 站视频页](https://www.bilibili.com/video/BV1BJ4m1e7g8/)。这次解析得到 42 个分 P，每个分 P 都能选择 360P、480P 或仅下载音频。
+以下截图来自未登录的 Chromium 和 [B 站视频页](https://www.bilibili.com/video/BV1BJ4m1e7g8/)。Gopeed 已安装并启用哔哩哔哩扩展。
 
-安装并启用 B 站扩展后，**Gopeed 图标和「下载视频」文字**一起出现在播放器下方的「稿件举报」左侧。悬停或键盘聚焦显示「由 哔哩哔哩 扩展提供支持」。提示语随浏览器扩展的语言切换，扩展名保持原文。点击后才调用解析程序。[查看视频页](img/extension-browser-bilibili-button.png)
+浏览器扩展匹配到视频页后，**Gopeed 图标和「下载视频」文字**一起出现在播放器下方的「稿件举报」左侧。悬停或键盘聚焦显示「由 哔哩哔哩 扩展提供支持」。提示语随浏览器扩展的语言切换，扩展名保持原文。[查看视频页](img/extension-browser-bilibili-button.png)
 
 ![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
 
-**点击按钮后**，文件夹行用底色标出，点文件夹名即可收起或展开。文件按层级缩进，每行显示封面和当前保存文件名。已勾选的文件右侧直接显示画质下拉框和「仅下载音频」开关。点击控件就能修改，文件勾选状态保持不变。初次打开时全部勾选，沿用各文件默认值。此时还没有创建任务。
+点击「下载视频」后，Gopeed 调用哔哩哔哩扩展解析当前链接。这次返回了 42 个分 P，浏览器在原页面打开文件树。此时还没有创建任务。
 
 ![解析完成时，左下角显示已选 42 / 42](img/extension-browser-bilibili-list.png)
+
+两个扩展命中同一个位置时保留两个按钮。用户可选择由哪个扩展解析。对比同一按钮的[中文提示](img/extension-browser-two-providers.png)和[英文提示](img/extension-browser-two-providers-en.png)，两者都保留名称 Alpha。
+
+<details>
+<summary>同一个按钮如何适配两种布局</summary>
+
+B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿件举报」左侧。
+
+![B 站实际工具栏，下载视频按钮在稿件举报左边](img/extension-browser-bilibili-mount-primary.png)
+
+为验证备用位置，我们在同一视频页临时隐藏了右侧操作组。按钮移到左侧操作组的右边。恢复右侧操作组后，按钮回到原位，全程只显示一个。
+
+![在同一页临时隐藏右侧操作组，按钮跟随左侧操作组](img/extension-browser-bilibili-mount-fallback.png)
+
+</details>
+
+### 在解析结果中选集、选画质和音频
+
+每个分 P 都能选择 360P、480P 或仅下载音频。初次打开时全部勾选，沿用各文件默认值。点文件夹名可以收起或展开列表。每行显示封面和当前保存文件名，已勾选的文件右侧直接显示画质下拉框和「仅下载音频」开关。点击控件不会改变文件的勾选状态。
 
 **只勾选前两集**，在文件夹行批量选 360P，再打开第二集右侧的「仅下载音频」开关。第一集保留 360P 视频和音频，第二集不再参与画质选择，文件名变为 `.m4a`。左下角显示「已选 2 / 42」，点击「下载」才会创建任务。
 
@@ -41,7 +67,6 @@
 
 - [窗口宽度为 390 像素时](img/extension-browser-bilibili-narrow.png)，选项移到文件名下方并靠右排列。底部保留已选数量和下载按钮。
 - 直接打开带 `?p=27` 的视频地址时，面板省略文件夹行。[选择 360P](img/extension-browser-bilibili-quality.png) 后可切到 [仅下载音频](img/extension-browser-bilibili-audio.png)，画质随即隐藏。
-- 两个扩展命中同一个位置时保留两个按钮。用户可选择由哪个扩展解析。对比同一按钮的[中文提示](img/extension-browser-two-providers.png)和[英文提示](img/extension-browser-two-providers-en.png)，两者都保留名称 Alpha。
 
 ### 同时选择下载内容、动态范围和画质
 
@@ -79,16 +104,6 @@
 
 [查看 390 像素宽的文件树](img/extension-native-bilibili-mobile.png)。窄屏保留右侧操作，长文件名可以横向滚动。封面上的序号方便区分同名前缀的分 P。没有选项的解析结果沿用原来的文件树。
 
-### 同一个按钮适配两种布局
-
-B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿件举报」左侧。
-
-![B 站实际工具栏，下载视频按钮在稿件举报左边](img/extension-browser-bilibili-mount-primary.png)
-
-为验证备用位置，我们在同一视频页临时隐藏了右侧操作组。按钮移到左侧操作组的右边。恢复右侧操作组后，按钮回到原位，全程只显示一个。
-
-![在同一页临时隐藏右侧操作组，按钮跟随左侧操作组](img/extension-browser-bilibili-mount-fallback.png)
-
 <details>
 <summary>早期客户端设计原型</summary>
 
@@ -106,6 +121,8 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 ## 扩展开发 API
 
+在清单的 `onResolve` 脚本中声明 `anchors`，浏览器就能发起解析。在解析结果中返回 `options`，客户端就能提供本次下载的选项。
+
 | 扩展要做什么 | 写在哪里 |
 | --- | --- |
 | 在网页工具栏添加按钮 | 在 `onResolve` 脚本的 [`anchors`](#锚点声明) 中声明位置。通过 `ctx.anchor?.id` 识别用户点的入口。 |
@@ -113,24 +130,6 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | 返回可选的格式、画质或字幕 | 在 [`file.options`](#解析协议) 中给出该文件支持的选项。允许批量设置时提供 `res.options`。 |
 | 让文件名、封面、大小、候选或可见字段随选择变化 | 在同一个文件对象上声明 [`file.onOptionsChange`](#文件选项回调)。可以直接使用解析时取得的轨道。 |
 | 下载、恢复或重试 | 在 [`onStart`](#启动时读取选择) 中读取 `task.meta.req.extensionOptions`，校验轨道并更新下载地址。 |
-
-下面只展示与本次选择相关的代码。假设扩展已经获得文件请求和两项设置，`audioOnly` 是布尔开关，`quality` 是画质。开关打开后，该行只显示开关，保存名切换到 `.m4a`。
-
-```js
-const file = {
-  name: '课程.mp4', path: '', size: 0, req,
-  options: [audioOnly, quality],
-  onOptionsChange({ name, options, values }) {
-    if (!values.audioOnly) return {}
-    return {
-      name: name.replace(/\.mp4$/, '.m4a'),
-      options: options.filter(o => o.name === 'audioOnly')
-    }
-  }
-}
-```
-
-把这个对象放进 `ctx.res.files` 即可。关掉开关时返回 `{}`，恢复原始文件名与当前画质。只需静态选项的扩展可以省略整个回调。
 
 ### 锚点声明
 
@@ -249,6 +248,24 @@ gopeed.events.onResolve(async (ctx) => {
 | `res.files[].thumbnail` | 可选的 HTTPS 地址或完整的图片 Data URL。 |
 
 选项沿用现有的[扩展设置类型](../pkg/download/extension.go#L650)。字段有稳定的 `name`、用于展示的 `title`、可选说明 `description` 和 `type`。`string` 和 `number` 可提供 `options: [{ label, value }]` 作为候选，`boolean` 表示开关。`multiple: true` 表示同类型的字符串或数字多选。字段名在同级唯一，候选值在字段内唯一。`value` 是初始选值，批量字段省略它表示沿用各文件默认值。只有当前展示的 `required` 字段需要非空值，`false` 和 `0` 均为有效值。
+
+下面以视频和音频切换为例。假设扩展已经获得文件请求和两项设置，`audioOnly` 是布尔开关，`quality` 是画质。开关打开后，该行只显示开关，保存名切换到 `.m4a`。
+
+```js
+const file = {
+  name: '课程.mp4', path: '', size: 0, req,
+  options: [audioOnly, quality],
+  onOptionsChange({ name, options, values }) {
+    if (!values.audioOnly) return {}
+    return {
+      name: name.replace(/\.mp4$/, '.m4a'),
+      options: options.filter(o => o.name === 'audioOnly')
+    }
+  }
+}
+```
+
+把这个对象放进 `ctx.res.files` 即可。关掉开关时返回 `{}`，恢复原始文件名与当前画质。只需静态选项的扩展可以省略整个回调。
 
 ### 长期设置与下载选项
 
@@ -486,12 +503,6 @@ gopeed.events.onStart(async ({ task }) => {
 
 ## 客户端 API
 
-### 保存扩展偏好
-
-`PUT /api/v1/extensions/{identity}/settings` 仍按字段名做部分更新。发送 `{"settings":{"subs":["zh","en"],"tracks":[0,2]}}`，未提到的设置保持原值。任一多选值不符合声明时，整次更新失败。再次读取扩展时，选值随 `settings[].value` 返回。
-
-MCP 的 `update_extension_settings` 和 JS 测试工具都直接接收数组。CLI 可以传 `--setting 'subs=["zh","en"]'`。只有声明了多选的字段才按 JSON 数组读取命令行值。
-
 ### 浏览器与内核通信
 
 从网页入口发起时，浏览器扩展通过锚点目录找到提供方。Flutter 粘贴链接时沿用 `POST /api/v1/resolve`。两端解析得到的文件使用同一套预览更新、提交和释放规则。
@@ -596,6 +607,12 @@ MCP 的 `update_extension_settings` 和 JS 测试工具都直接接收数组。C
 ```
 
 示例省略了原请求里的身份标签等字段。调用方复制整个 `file.req` 后仅替换 `extensionOptions`，保留扩展匹配所需的标签、`rawUrl` 和请求参数。
+
+### 保存扩展偏好
+
+`PUT /api/v1/extensions/{identity}/settings` 仍按字段名做部分更新。发送 `{"settings":{"subs":["zh","en"],"tracks":[0,2]}}`，未提到的设置保持原值。任一多选值不符合声明时，整次更新失败。再次读取扩展时，选值随 `settings[].value` 返回。
+
+MCP 的 `update_extension_settings` 和 JS 测试工具都直接接收数组。CLI 可以传 `--setting 'subs=["zh","en"]'`。只有声明了多选的字段才按 JSON 数组读取命令行值。
 
 ## 内核与客户端实现
 
