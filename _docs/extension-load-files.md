@@ -8,7 +8,7 @@
 2. 勾选整个目录时由 Gopeed 自动读完该目录及其子目录的所有页。用户可以取消，读取失败后可以从失败页重试。
 3. 下载时保留相对路径和各个文件的选项。已支持完整列表的扩展可以继续原有写法。
 
-这份草案依赖 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[原型截图](#原型截图) · [加载方式](#加载方式) · [网盘分享示例](#网盘分享示例) · [初始加载层级](#初始加载层级) · [互斥类型](#互斥类型) · [内核与客户端实现](#内核与客户端实现)
+这份草案依赖 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[原型截图](#原型截图) · [加载方式](#加载方式) · [网盘分享示例](#网盘分享示例) · [根名称与任务组](#根名称与任务组) · [初始加载层级](#初始加载层级) · [互斥类型](#互斥类型) · [内核与客户端实现](#内核与客户端实现)
 
 ## 原型截图
 
@@ -33,6 +33,8 @@
 ### 加载方式
 
 **按层加载和分页都可选。** 在根资源上，`files` 和 `loadFiles` 二选一。使用 `loadFiles` 时，目录项上的回调负责展开下一层，返回值中的 `nextCursor` 负责读取当前目录的下一页。
+
+两种方式都可以省略根资源的 `name`，按普通任务下载。子目录和文件各自需要非空的 `name`。
 
 | 使用场景 | 扩展怎么写 |
 | --- | --- |
@@ -65,7 +67,7 @@ gopeed.events.onResolve(async (ctx) => {
   const root = await drive.getShare(ctx.req.url)
 
   ctx.res = {
-    name: root.name,
+    name: root.name ?? '', // 可省略，本例用分享名作为任务组名。
     initialLevel: 2,
     loadFiles: (cursor) => listFiles(root.id, cursor)
   }
@@ -85,9 +87,24 @@ async function listFiles(parentId, cursor) {
 
 设为 `initialLevel: 2` 后，面板先展示根目录，再自动展开「照片」和「攻略」，列出前 100 张照片、`交通.pdf` 和折叠的「地图」目录。向下滚动接近第 100 张照片时，Gopeed 用照片目录的游标读取第 101 至 200 张。展开「地图」时才请求地图目录，选中 `地铁.png` 后保存到 `旅行资料/攻略/地图/地铁.png`。
 
+### 根名称与任务组
+
+扩展可以省略 `ctx.res.name`，也可以传 `''`。内核将缺省、空串或全空白的根名称统一为 `''`，客户端收到的 `Resource.name` 仍是字符串。根名称为空时，文件树直接展示根下的子项，保存时保留各级子目录。
+
+以上面的多文件分享为例，即使只勾选 `地铁.png`，也按[现有的扩展资源分组规则](../ui/flutter/lib/features/tasks/application/pending_download.dart#L30)创建任务。下表的路径相对于用户选择的下载目录。
+
+| 根资源 | 批量创建方式 | 保存路径 |
+| --- | --- | --- |
+| `{ loadFiles }` 或 `{ name: '', loadFiles }` | `group: false`，各文件独立创建任务 | `攻略/地图/地铁.png` |
+| `{ name: '旅行资料', loadFiles }` | `group: true`，`groupName: '旅行资料'` | `旅行资料/攻略/地图/地铁.png` |
+
+有名称的多文件资源按根名称建组。整个资源只有一个文件时，创建普通任务，根名称仅用于保留目录层级。
+
+懒加载时，若确认下载时仍有未读页或子目录，可能只发现了一个文件。对这种总数未知且有根名称的资源，本草案建议按多文件资源建组，避免为统计数量而遍历整棵树。
+
 ### 初始加载层级
 
-根资源可选填 `initialLevel`，取正整数。根目录本身是第 0 层，根目录的直接子项是第 1 层。使用 `loadFiles` 时，默认值为 `1`。下表只统计列目录的请求。
+根资源可选填 `initialLevel`，取正整数。无论是否提供根名称，根目录本身是第 0 层，根目录的直接子项是第 1 层。使用 `loadFiles` 时，默认值为 `1`。下表只统计列目录的请求。
 
 | `initialLevel` | 自动展开的目录 | 示例中的初始请求 |
 | --- | --- | --- |
@@ -132,9 +149,12 @@ function report(name, req) {
 import type { Request, Resource } from '@gopeed/types'
 import type { ResolveFile } from 'gopeed'
 
-type ResolveResource = { initialLevel?: number } & (
-  | (Omit<Resource, 'files'> & { files: ResolveFile[], loadFiles?: never })
-  | (LazyDirectory & Pick<Resource, 'options'>)
+type ResolveResource = {
+  name?: string
+  initialLevel?: number
+} & (
+  | (Omit<Resource, 'name' | 'files'> & { files: ResolveFile[], loadFiles?: never })
+  | (Omit<LazyDirectory, 'name'> & Pick<Resource, 'options'>)
 )
 
 type LazyDirectory = {
@@ -158,18 +178,21 @@ type FileEntry = Omit<ResolveFile, 'path' | 'size'> & {
 }
 ```
 
-完整列表分支保留 `Resource` 的必填字段。懒加载分支需要目录名和回调，根目录也可以声明批量选项。子目录递归使用同一类型，文件由独立的 `req` 标识。整棵树共用根资源的 `initialLevel`。
+扩展侧的 `ResolveResource` 允许两种分支都省略根名称。完整列表沿用 `Resource` 的其他必填字段。懒加载根资源只需提供 `loadFiles`，还可以声明批量选项。子目录由 `name` 和 `loadFiles` 标识，文件由 `name` 和独立的 `req` 标识。整棵树共用根资源的 `initialLevel`。
 
 ```ts
 declare const resource: Resource
 declare const loadFiles: LazyDirectory['loadFiles']
 
 const eager: ResolveResource = resource
-const lazy: ResolveResource = { name: 'src', loadFiles }
+const lazy: ResolveResource = { loadFiles }
 const share: ResolveResource = { name: '旅行资料', initialLevel: 2, loadFiles }
 
+// @ts-expect-error 子目录必须提供 name
+const unnamedFolder: FilePage = { items: [{ loadFiles }] }
+
 // @ts-expect-error 只有根资源可以指定初始层级
-const nested: FilePage = { items: [share] }
+const nested: FilePage = { items: [{ name: '地图', initialLevel: 2, loadFiles }] }
 
 // @ts-expect-error 展开已有资源会同时带上 files 和 loadFiles
 const both: ResolveResource = { ...resource, loadFiles }
@@ -180,7 +203,7 @@ const neither: ResolveResource = { name: 'src', size: 0, range: false }
 
 `?: never` 也能拦住通过变量或对象展开传入的冲突值。开启 `exactOptionalPropertyTypes` 后，显式传入 `undefined` 也会报错。扩展应直接省略未使用的字段。
 
-为覆盖纯 JS 扩展，内核应在读取原始解析结果时校验 `files` 和 `loadFiles` 是否存在及其类型。两个字段同时出现、都缺失或值的类型不对时，返回明确错误。即使 `files` 是空数组，也不能同时提供 `loadFiles`。遇到 `initialLevel` 时，内核校验它位于根资源上，且值为大于等于 1 的整数。
+为覆盖纯 JS 扩展，内核应在读取原始解析结果时校验 `files` 和 `loadFiles` 是否存在及其类型。两个字段同时出现、都缺失或值的类型不对时，返回明确错误。即使 `files` 是空数组，也不能同时提供 `loadFiles`。根名称若提供须为字符串，子目录和文件的名称必须是非空的单个路径段。遇到 `initialLevel` 时，内核校验它位于根资源上，且值为大于等于 1 的整数。
 
 ## 内核与客户端实现
 
