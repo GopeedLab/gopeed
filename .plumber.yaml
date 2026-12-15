@@ -1,0 +1,12 @@
+extends: plumber:default
+
+github:
+  controls:
+    githubActionMustComeFromAuthorizedSources:
+      includePlumberDefaults: true
+      trustedGithubActions:
+        # Third-party actions the workflows use on purpose, each recorded in actions.lock
+        - subosito/flutter-action
+        - shogo82148/actions-upload-release-asset
+        - release-drafter/release-drafter
+        - monkeyWie/get-latest-release
