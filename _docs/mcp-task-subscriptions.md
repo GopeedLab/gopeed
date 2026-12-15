@@ -21,21 +21,29 @@ sequenceDiagram
     H->>G: resources/read · 立即读一次
     G-->>H: pending
     H-->>A: 已接管等待，本回合可以结束
-    Note over H,G: 宿主保持订阅流，下载器继续工作
+    Note over H,G: 暂停和继续时保持订阅，不推送中间状态
     G-->>H: notifications/resources/updated · URI
     H->>G: resources/read · 读取最新结果
-    G-->>H: done
+    alt 下载成功
+        G-->>H: done
+        H-->>A: 继续总结报告
+    else 下载失败
+        G-->>H: error
+        H-->>A: 告知下载失败
+    else 任务已删除
+        G-->>H: Resource not found
+        H-->>A: 告知任务已不可用
+    end
     H->>G: 关闭订阅流
-    H-->>A: 按用户原先的请求继续处理 T1
 ```
 
 **先订阅，收到确认后立即读一次。** 如果小文件在创建和订阅之间就已下完，这次读取会直接得到 `done`，宿主马上处理，无需再等通知。若先读再订阅，文件可能恰好在两个请求之间下完，客户端就会一直等下去。
 
 ## 资源约定
 
-通过 `resources/templates/list` 发布 `gopeed://tasks/{id}/done`，其中 `id` 来自 `create_task` 已有的返回值，也可以是可访问的已有任务 ID。保持工具签名、返回值和 `/mcp` 地址不变。在模板说明和服务器使用说明中写明订阅方法，不在 `resources/list` 枚举所有下载。
+通过 `resources/templates/list` 发布 `gopeed://tasks/{id}/result`，其中 `id` 来自 `create_task` 已有的返回值，也可以是可访问的已有任务 ID。保持工具签名、返回值和 `/mcp` 地址不变。在模板说明和服务器使用说明中写明订阅方法，不在 `resources/list` 枚举所有下载。
 
-资源名 `done` 沿用 Gopeed 的 `DownloadStatusDone`。只有读到 `outcome: "done"` 才表示下载成功。下载失败也会触发更新，宿主读到 `error` 后即可结束等待。
+**只有下载成功、下载失败或任务被删除时才发送更新通知。** 开始、排队、进度变化、暂停和继续都不发通知。宿主在暂停期间保持订阅，继续下载时无需重新订阅。`pending` 只表示读取时尚无结果。
 
 资源的 MIME 类型为 `application/json`。`resources/read` 返回的 `contents[0].text` 是 JSON 文本，解析后只包含任务 ID 和当前结果。
 
@@ -47,7 +55,7 @@ sequenceDiagram
 | --- | --- | --- |
 | `ready`、`wait`、`running`、`pause` | `pending` | 继续等待。暂停和排队不唤醒 Agent |
 | `done` | `done` | 下载已完成，可以结束等待。BT 继续做种不影响此结果 |
-| `error` | `error` | 本次尝试失败，结束等待。若用户发起重试，可为同一 ID 重新订阅 |
+| `error` | `error` | 本次尝试失败，结束等待。下载器接受重试请求后，宿主为同一 ID 重新订阅并补读 |
 | 任务不存在或已删除 | MCP Resource not found | 清理等待记录，向调用方说明任务已不可用，不能当作成功 |
 
 下载完成以下载器提交的 `done` 状态为准。自动解压等后续处理可能仍在进行。需要解压产物的宿主应另行确认 `extractStatus`。资源不包含下载 URL、请求头、路径或原始错误详情。任务组汇总、逐秒进度和自动解压完成通知留待后续讨论。
@@ -58,7 +66,7 @@ sequenceDiagram
 
 按 MCP [2026-07-28 订阅规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions) 和 [资源规范](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) 实现。宿主先通过 `server/discover` 确认协议版本和 `capabilities.resources.subscribe`，并检查模板。没有这些能力时沿用 `get_task_status`，也可以继续使用已有 Webhook。
 
-使用同一个 `POST /mcp`。普通请求仍返回 JSON，只有订阅请求保持 SSE 响应。HTTP 请求沿用 API 鉴权，带上 `Content-Type: application/json`、`Accept: application/json, text/event-stream`、`Mcp-Protocol-Version: 2026-07-28` 和与方法匹配的 `Mcp-Method`。读资源时另带 `Mcp-Name: gopeed://tasks/T1/done`。
+使用同一个 `POST /mcp`。普通请求仍返回 JSON，只有订阅请求保持 SSE 响应。HTTP 请求沿用 API 鉴权，带上 `Content-Type: application/json`、`Accept: application/json, text/event-stream`、`Mcp-Protocol-Version: 2026-07-28` 和与方法匹配的 `Mcp-Method`。读资源时另带 `Mcp-Name: gopeed://tasks/T1/result`。
 
 宿主打开一条订阅流。示例中的 `7` 标识本次订阅请求，`T1` 标识下载任务。
 
@@ -74,7 +82,7 @@ sequenceDiagram
       "io.modelcontextprotocol/clientCapabilities": {}
     },
     "notifications": {
-      "resourceSubscriptions": ["gopeed://tasks/T1/done"]
+      "resourceSubscriptions": ["gopeed://tasks/T1/result"]
     }
   }
 }
@@ -88,12 +96,12 @@ sequenceDiagram
   "method": "notifications/subscriptions/acknowledged",
   "params": {
     "_meta": {"io.modelcontextprotocol/subscriptionId": 7},
-    "notifications": {"resourceSubscriptions": ["gopeed://tasks/T1/done"]}
+    "notifications": {"resourceSubscriptions": ["gopeed://tasks/T1/result"]}
   }
 }
 ```
 
-结果发生变化时，Gopeed 在这条流上发出标准通知。通知只表示资源需要重读，无法单凭它判断成功或失败。
+任务成功、失败或被删除时，Gopeed 只向订阅该任务 URI 的客户端发送标准更新通知。宿主根据 URI 重新读取结果，不能把收到通知本身当作下载成功。
 
 ```json
 {
@@ -101,7 +109,7 @@ sequenceDiagram
   "method": "notifications/resources/updated",
   "params": {
     "_meta": {"io.modelcontextprotocol/subscriptionId": 7},
-    "uri": "gopeed://tasks/T1/done"
+    "uri": "gopeed://tasks/T1/result"
   }
 }
 ```
@@ -119,7 +127,7 @@ sequenceDiagram
       "io.modelcontextprotocol/clientInfo": {"name": "gopeed-rfc", "version": "1"},
       "io.modelcontextprotocol/clientCapabilities": {}
     },
-    "uri": "gopeed://tasks/T1/done"
+    "uri": "gopeed://tasks/T1/result"
   }
 }
 ```
@@ -134,8 +142,9 @@ sequenceDiagram
 
 1. **复用传输层。** [MCP 服务](../pkg/mcpserver/server.go) 保留 `Stateless: true` 和 `JSONResponse: true`。对支持新协议的请求使用同一个注册过资源模板的 `mcp.Server`，配置 `SubscribeHandler` 和 `UnsubscribeHandler`。旧版无状态请求继续使用原有工具服务，避免向旧协议客户端宣告难以维持的跨请求订阅。沿用 [现有路由](../pkg/rest/server.go) 的 MCP 开关、鉴权和跨源保护。
 2. **复用下载器状态。** 订阅与读取使用相同的 URI 解析和访问校验，拒绝空 ID、额外路径、查询参数和通配订阅。读取时调用 `Downloader.RuntimeStatus(id)`，按表映射结果，不另存一份任务状态。已订阅的任务删除后也发送更新，随后读取得到 `mcp.ResourceNotFoundError`。
-3. **保留现有监听者。** [Downloader.Listener](../pkg/download/downloader.go) 和 [Service.SubscribeTaskEvents](../pkg/api/events.go) 都只有一个监听槽。建议在 `Service.emitTaskEvent` 中、现有 Flutter 掩码和空监听判断之前，增加可注销的内部观察者。只传事件类型和任务 ID。不要覆盖 Flutter 的回调，也不要在下载器持锁的回调内查询任务或写网络。
-4. **按 URI 分发。** 在完成、错误、删除以及失败后重试使结果恢复为 `pending` 时通知。核对重试进入排队的路径，不能只依赖开始下载事件。忽略进度和重复的 `finally`。用有界队列按活跃 URI 合并待发更新，由后台调用 `Server.ResourceUpdated`。队列容量与允许的活跃 URI 数量匹配，超限拒绝新订阅，慢连接超时断开后由宿主重新订阅。关流、关闭 API 或重启服务时清理对应的订阅和观察者。
+3. **保留现有监听者。** [Downloader.Listener](../pkg/download/downloader.go) 和 [Service.SubscribeTaskEvents](../pkg/api/events.go) 都只有一个监听槽。在 `Service.emitTaskEvent` 检查完事件和任务非空后、进入现有 `switch` 前，增加可注销的内部观察者。现有 `switch` 会过滤 `finally`，因此需要先把事件类型和任务 ID 传给观察者。保留 Flutter 回调，避免在下载器持锁的回调内查询任务或写网络。
+4. **只监听两个[下载器事件](../pkg/download/event.go)。** `EventKeyFinally` 覆盖成功和失败，`EventKeyDelete` 覆盖删除。下载器会先发 `EventKeyDone` 或 `EventKeyError`，再发 `EventKeyFinally`。MCP 忽略前两个事件，避免为同一次下载结果发两次通知。重试回到 `pending` 时不发通知。
+5. **按任务 ID 分发。** 只处理已有订阅的任务。用有界队列按活跃 URI 合并待发更新，由后台调用 `Server.ResourceUpdated`。队列容量与允许的活跃 URI 数量匹配，超限拒绝新订阅，慢连接超时断开后由宿主重新订阅。关流、关闭 API 或重启服务时清理对应的订阅和观察者。
 
 ## 验证与待评审项
 
@@ -147,7 +156,9 @@ sequenceDiagram
 
 - [ ] 文件在订阅之前、确认期间、首次读取期间分别完成。确认必须是流上的首条消息，宿主最终只处理一次。
 - [ ] 两个客户端监听同一任务、不同任务和取消其中一个订阅，验证隔离、清理以及 Flutter 通知仍然正常。
-- [ ] 覆盖暂停、失败、重试排队、删除、BT 做种、自动解压和断线期间完成。
+- [ ] 开始、排队、进度、暂停和继续期间通知数为零。恢复下载后仍能收到原订阅的结果。
+- [ ] 分别模拟 `done → finally` 和 `error → finally`，各触发一次更新。删除时收到更新，回读得到资源不存在。
+- [ ] 失败后重新订阅同一 ID，验证重试排队时无推送、重试结束时收到新结果。覆盖 BT 做种、自动解压和断线期间完成。
 - [ ] 验证鉴权失败、旧客户端、并发上限、慢客户端、API 关闭和重启。无订阅时不产生轮询或额外的任务状态读取。
 
-建议先评审两个问题。单任务的下载结果能否覆盖首批宿主的需求？哪一个实际宿主可以作为首个端到端验证对象，跑通下载后恢复用户原先的任务？
+下一步需要选定一个实际宿主，验证下载结束后能否恢复用户原先交代的任务。
