@@ -33,7 +33,9 @@ sequenceDiagram
 
 ## 资源约定
 
-通过 `resources/templates/list` 发布 `gopeed://tasks/{id}/completion`，其中 `id` 来自 `create_task` 已有的返回值，也可以是可访问的已有任务 ID。保持工具签名、返回值和 `/mcp` 地址不变。在模板说明和服务器使用说明中写明订阅方法，不在 `resources/list` 枚举所有下载。
+通过 `resources/templates/list` 发布 `gopeed://tasks/{id}/done`，其中 `id` 来自 `create_task` 已有的返回值，也可以是可访问的已有任务 ID。保持工具签名、返回值和 `/mcp` 地址不变。在模板说明和服务器使用说明中写明订阅方法，不在 `resources/list` 枚举所有下载。
+
+资源名 `done` 沿用 Gopeed 的 `DownloadStatusDone`。只有读到 `outcome: "done"` 才表示下载成功。下载失败也会触发更新，宿主读到 `error` 后即可结束等待。
 
 资源的 MIME 类型为 `application/json`。`resources/read` 返回的 `contents[0].text` 是 JSON 文本，解析后只包含任务 ID 和当前结果。
 
@@ -56,7 +58,7 @@ sequenceDiagram
 
 按 MCP [2026-07-28 订阅规范](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/subscriptions) 和 [资源规范](https://modelcontextprotocol.io/specification/2026-07-28/server/resources) 实现。宿主先通过 `server/discover` 确认协议版本和 `capabilities.resources.subscribe`，并检查模板。没有这些能力时沿用 `get_task_status`，也可以继续使用已有 Webhook。
 
-使用同一个 `POST /mcp`。普通请求仍返回 JSON，只有订阅请求保持 SSE 响应。HTTP 请求沿用 API 鉴权，带上 `Content-Type: application/json`、`Accept: application/json, text/event-stream`、`Mcp-Protocol-Version: 2026-07-28` 和与方法匹配的 `Mcp-Method`。读资源时另带 `Mcp-Name: gopeed://tasks/T1/completion`。
+使用同一个 `POST /mcp`。普通请求仍返回 JSON，只有订阅请求保持 SSE 响应。HTTP 请求沿用 API 鉴权，带上 `Content-Type: application/json`、`Accept: application/json, text/event-stream`、`Mcp-Protocol-Version: 2026-07-28` 和与方法匹配的 `Mcp-Method`。读资源时另带 `Mcp-Name: gopeed://tasks/T1/done`。
 
 宿主打开一条订阅流。示例中的 `7` 标识本次订阅请求，`T1` 标识下载任务。
 
@@ -72,7 +74,7 @@ sequenceDiagram
       "io.modelcontextprotocol/clientCapabilities": {}
     },
     "notifications": {
-      "resourceSubscriptions": ["gopeed://tasks/T1/completion"]
+      "resourceSubscriptions": ["gopeed://tasks/T1/done"]
     }
   }
 }
@@ -86,7 +88,7 @@ sequenceDiagram
   "method": "notifications/subscriptions/acknowledged",
   "params": {
     "_meta": {"io.modelcontextprotocol/subscriptionId": 7},
-    "notifications": {"resourceSubscriptions": ["gopeed://tasks/T1/completion"]}
+    "notifications": {"resourceSubscriptions": ["gopeed://tasks/T1/done"]}
   }
 }
 ```
@@ -99,7 +101,7 @@ sequenceDiagram
   "method": "notifications/resources/updated",
   "params": {
     "_meta": {"io.modelcontextprotocol/subscriptionId": 7},
-    "uri": "gopeed://tasks/T1/completion"
+    "uri": "gopeed://tasks/T1/done"
   }
 }
 ```
@@ -117,7 +119,7 @@ sequenceDiagram
       "io.modelcontextprotocol/clientInfo": {"name": "gopeed-rfc", "version": "1"},
       "io.modelcontextprotocol/clientCapabilities": {}
     },
-    "uri": "gopeed://tasks/T1/completion"
+    "uri": "gopeed://tasks/T1/done"
   }
 }
 ```
