@@ -130,7 +130,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
 | [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
-| [`POST /api/v1/resolve`](#定向解析) | 调整 | `identity` 限定参与的扩展。`fallbackToProtocol` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮传 `fallbackToProtocol: false` 和 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
+| [`POST /api/v1/resolve`](#定向解析) | 调整 | `identity` 限定参与的扩展。`fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮传 `fallback: false` 和 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
 | [`POST /api/v1/resolve/options`](#预览更新协议) | 新增，待接入 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
 | [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增，待接入 | 释放本次交互的回调和运行时引用，可以重复调用。 |
 | [`PUT /api/v1/extensions/{identity}/settings`](#保存扩展偏好) | 调整 | 多选字段接受同类型字符串数组或数字数组，仍按字段名部分更新。 |
@@ -528,7 +528,7 @@ gopeed.events.onStart(async ({ task }) => {
 | --- | --- |
 | 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
 | 扩展 SDK | `gopeed` 的 `ResolveFile` 可持有函数。`@gopeed/types`、REST 和 OpenAPI 只描述可序列化的预览与请求。 |
-| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ identity, fallbackToProtocol: false, req: { url, anchor: { id }, extra: { header } } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
+| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ identity, fallback: false, req: { url, anchor: { id }, extra: { header } } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
 | 两端文件树 | 静态选项在本地处理。动态选择使用[同一个更新和释放接口](#预览更新协议)。按返回的字段渲染，确认时提交当前有效值。 |
 | 开发 Skill | `skills/gopeed-dev/references/anchors.md` 区分静态和动态示例，`references/rest.md` 说明如何更新预览、提交和释放。 |
 
@@ -579,22 +579,24 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。JS 客户端仍调用 `client.resolve()`。
 
 - `identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
-- `fallbackToProtocol` 是可选布尔值，默认 `true`。它决定扩展未命中或没有返回可下载内容时，是否继续使用 HTTP 等普通协议解析器。例如，指定扩展 A 并允许回退时，A 没有结果就进入普通协议解析，不会再试扩展 B。
+- `fallback` 是可选布尔值，默认 `true`。**回退只指转交给 HTTP 等普通协议解析器。** 当扩展未命中或没有返回可下载内容时，`true` 允许继续普通解析，`false` 直接返回业务错误。它不改变扩展的选择或执行顺序。
 - `req.anchor` 只描述触发本次解析的网页按钮。提供该字段时，必须同时指定所属扩展的 `identity`。扩展通过 `ctx.req.anchor?.id` 读取动作 ID。请求顶层原有的 `id` 仍标识一次解析。
 
 | 请求 | 执行的扩展 | 扩展没有结果时 |
 | --- | --- | --- |
 | `{ req }` | 所有命中的扩展 | 继续普通协议解析，保持旧行为 |
 | `{ identity, req }` | 仅指定的扩展 | 继续普通协议解析 |
-| `{ fallbackToProtocol: false, req }` | 所有命中的扩展 | 返回业务错误 |
-| `{ identity, fallbackToProtocol: false, req }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
+| `{ fallback: false, req }` | 所有命中的扩展 | 返回业务错误 |
+| `{ identity, fallback: false, req }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
 
-**网页按钮固定发送 `fallbackToProtocol: false`。** 例如在 B 站视频页点击「下载视频」，浏览器后台提交以下请求。请求头仅作示例。
+例如，A 和 B 都能解析同一链接。指定 `identity: "A"` 后，如果 A 返回空结果，`fallback: true` 会让 Gopeed 尝试普通协议解析，`fallback: false` 会让接口直接报错。两种情况下都不会再调用 B。
+
+**网页按钮固定发送 `fallback: false`。** 在 B 站视频页点击「下载视频」时，浏览器后台提交以下请求。请求头仅作示例。
 
 ```json
 {
   "identity": "monkeyWie@bilibili",
-  "fallbackToProtocol": false,
+  "fallback": false,
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
     "anchor": { "id": "video" },
@@ -608,7 +610,7 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 ```json
 {
   "identity": "monkeyWie@bilibili",
-  "fallbackToProtocol": false,
+  "fallback": false,
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
     "anchor": { "id": "card" },
@@ -621,7 +623,7 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 
 指定扩展不存在、已停用、锚点无效或扩展明确返回业务错误时，接口直接报错。仅在扩展无结果且允许回退时，Gopeed 才尝试普通协议解析，成功后沿用原有的资源 `id`。若其他客户端携带 `req.anchor` 并允许回退，协议解析器只接收目标 URL，不继承浏览器的 Cookie 和 User-Agent。
 
-网页按钮指定 `fallbackToProtocol: false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
+网页按钮指定 `fallback: false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
 
 ```json
 { "code": 1000, "msg": "no extension returned downloadable files", "data": null }
@@ -734,7 +736,7 @@ sequenceDiagram
     B->>H: POST /api/v1/extensions/anchors/match 复核当前页按钮
     H-->>B: 仍匹配的按钮及其 Cookie 声明
     B->>B: 校验消息与目标，仅为声明 cookies 的按钮读取 Cookie
-    B->>H: POST /api/v1/resolve 指定 identity、fallbackToProtocol=false 和 req.anchor
+    B->>H: POST /api/v1/resolve 指定 identity、fallback=false 和 req.anchor
     H->>H: 校验所属扩展和锚点，匹配目标 URL
     H->>E: onResolve(ctx) 读取 ctx.req.url 和 ctx.req.anchor.id
     E-->>H: ctx.res
@@ -855,7 +857,7 @@ sequenceDiagram
 | 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
 | 多扩展和动态页面 | 测试页验证了延迟出现、替换、移除后再插入、同位置两个提供方、按提供方解析、列表链接和路由切换清理。 |
 | 定向解析 | 两个扩展声明同名按钮且能解析同一目标。请求指定 A 时只运行 A 内的两个匹配脚本，指定 B 时只运行 B。单独指定 `identity` 也生效。A 停用、未命中或未返回结果时均未转交 B。普通粘贴仍依次执行 A 和 B。另在本机 v2 和远程 HTTP 分别安装三个同样命中目标的其他解析器，按钮仍由自己的扩展处理，两次均创建了两条字幕选择不同的任务。 |
-| 普通协议回退 | 本机 v2 实测扩展命中后返回空结果，远程 HTTP 实测目标未命中。两次网页操作均发送 `fallbackToProtocol: false`，浏览器显示业务错误，测试源站未收到普通协议请求，也没有创建任务。省略 `fallbackToProtocol` 或传 `true` 时，接口测试验证了普通解析和资源释放。 |
+| 普通协议回退 | 本机 v2 实测扩展命中后返回空结果，远程 HTTP 实测目标未命中。两次网页操作均发送 `fallback: false`，浏览器显示业务错误，测试源站未收到普通协议请求，也没有创建任务。省略 `fallback` 或传 `true` 时，接口测试验证了普通解析和资源释放。 |
 | Cookie 和 UA | 同一测试页的两个扩展分别省略和开启 `cookies`，只有开启的按钮收到测试 Cookie，两者均收到 UA。内核测试覆盖未声明、显式关闭和客户端自行添加标志。更新扩展后，撤销 Cookie 声明或删除按钮会使旧的带 Cookie 请求被拒绝。B 站扩展测试覆盖解析与启动时的请求头、扩展设置回退和媒体 CDN 隔离。 |
 | Flutter 文件树 | 320、390、700 和 1024 像素宽度下验证批量、逐行改画质、撤销覆盖、重新勾选和创建。桌面端另测画质、HDR 和开关直接切换，窄屏另测设置面板。在 1200 像素宽的窗口中直接改字幕、从「+2」改序号，再恢复跟随批量选择。多选与长期设置共用下拉组件。 |
 | 两端下载结果 | 将 Flutter 生成的单个第 27 P 批量请求提交到同一隔离内核。与网页入口同选 360P，两个 MP4 的 SHA-256 一致。 |
