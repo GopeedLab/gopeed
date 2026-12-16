@@ -130,7 +130,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
 | [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
-| [`POST /api/v1/resolve`](#定向解析) | 调整 | 保留 `req` 和原有 `id`。可选 `identity` 指定解析扩展。网页按钮另传 `anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
+| [`POST /api/v1/resolve`](#定向解析) | 调整 | `identity` 限定参与的扩展。`fallbackToProtocol` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮传 `fallbackToProtocol: false` 和 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
 | [`POST /api/v1/resolve/options`](#预览更新协议) | 新增，待接入 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
 | [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增，待接入 | 释放本次交互的回调和运行时引用，可以重复调用。 |
 | [`PUT /api/v1/extensions/{identity}/settings`](#保存扩展偏好) | 调整 | 多选字段接受同类型字符串数组或数字数组，仍按字段名部分更新。 |
@@ -140,7 +140,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | 位置 | 字段与行为 |
 | --- | --- |
 | [扩展清单](#锚点声明)、`GET /api/v1/extensions` 和 `GET /api/v1/extensions/{identity}` | 新增顶层 `browser.anchors[]`。安装与更新都校验挂载声明。扩展管理继续返回完整清单及设置。 |
-| [扩展事件](#解析协议) | `onResolve` 可读 `ctx.anchor?.id`。返回 `res.options`、`file.options`、`file.thumbnail`。文件只有一个 `name`。 |
+| [扩展事件](#解析协议) | `onResolve` 可读 `ctx.req.anchor?.id`。返回 `res.options`、`file.options`、`file.thumbnail`。文件只有一个 `name`。 |
 | [文件回调](#文件选项回调) | `file.onOptionsChange({ name, options, values })` 可同步或异步更新当前行的 `name`、`options`、`size`、`thumbnail`。函数留在内核。 |
 | [字段类型](#长期设置与下载选项) | `settings`、`res.options`、`file.options` 共用 `multiple`，支持字符串和数字下拉多选。 |
 | [任务创建与读取](#确认下载) | `POST /api/v1/tasks` 和 `POST /api/v1/tasks/batch` 的独立请求携带 `req.extensionOptions`，最终名称沿用 `opts.name`。任务详情、启动和重试都能读取保存的选值。 |
@@ -153,7 +153,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 | 扩展要做什么 | 写在哪里 |
 | --- | --- |
-| 在网页工具栏添加按钮 | 在 [`browser.anchors`](#锚点声明) 中声明页面与位置。通过 `ctx.anchor?.id` 识别用户点的入口。 |
+| 在网页工具栏添加按钮 | 在 [`browser.anchors`](#锚点声明) 中声明页面与位置。通过 `ctx.req.anchor?.id` 识别用户点的入口。 |
 | 保存常用的字幕语言或音轨 | 在清单 [`settings`](#长期设置与下载选项) 声明多选，扩展从 `gopeed.settings` 读取。 |
 | 返回可选的格式、画质或字幕 | 在 [`file.options`](#解析协议) 中给出该文件支持的选项。允许批量设置时提供 `res.options`。 |
 | 让文件名、封面、大小、候选或可见字段随选择变化 | 在同一个文件对象上声明 [`file.onOptionsChange`](#文件选项回调)。可以直接使用解析时取得的轨道。 |
@@ -201,13 +201,13 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 `browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染图标、样式和悬停提示。示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extensionOptions`，两者都不负责按钮显示。
 
-`mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
+`mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.req.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
 
 #### 字段和位置
 
 | 锚点字段 | 约定 |
 | --- | --- |
-| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。宿主用 `identity` 定位扩展，用 `anchor.id` 核对该按钮的声明。脚本可用 `ctx.anchor?.id` 区分动作。 |
+| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。宿主用 `identity` 定位扩展，用 `req.anchor.id` 核对该按钮的声明。脚本可用 `ctx.req.anchor?.id` 区分动作。 |
 | `urls`、`excludeUrls` | `urls` 必填，至少一个页面匹配规则。`excludeUrls` 可选，排除优先。两者只用于页面匹配。 |
 | `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得合法 HTTP(S) 地址的规则。 |
 | `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
@@ -259,7 +259,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 ```js
 gopeed.events.onResolve(async (ctx) => {
-  ctx.res = ctx.anchor?.id === 'series'
+  ctx.res = ctx.req.anchor?.id === 'series'
     ? await resolveSeries(ctx.req)
     : await resolveVideo(ctx.req)
 })
@@ -526,9 +526,9 @@ gopeed.events.onStart(async ({ task }) => {
 
 | 使用方 | 接口和职责 |
 | --- | --- |
-| 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
+| 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
 | 扩展 SDK | `gopeed` 的 `ResolveFile` 可持有函数。`@gopeed/types`、REST 和 OpenAPI 只描述可序列化的预览与请求。 |
-| 浏览器后台 | `client.matchBrowserAnchors({ url })` 获取当前页面的按钮。复核后调用 `client.resolve({ identity, anchor: { id }, req })`，从 DOM 取链接时补充 `anchor.pageUrl`。后台保留完整请求、预览标识和最后一次有效结果。 |
+| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ identity, fallbackToProtocol: false, req: { url, anchor: { id }, extra: { header } } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
 | 两端文件树 | 静态选项在本地处理。动态选择使用[同一个更新和释放接口](#预览更新协议)。按返回的字段渲染，确认时提交当前有效值。 |
 | 开发 Skill | `skills/gopeed-dev/references/anchors.md` 区分静态和动态示例，`references/rest.md` 说明如何更新预览、提交和释放。 |
 
@@ -576,45 +576,56 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 #### 定向解析
 
-普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。新增两个可选字段，JS 客户端仍调用 `client.resolve()`。
+普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。JS 客户端仍调用 `client.resolve()`。
 
-| 调用方式 | 请求体 | 运行范围 |
+- `identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
+- `fallbackToProtocol` 是可选布尔值，默认 `true`。它决定扩展未命中或没有返回可下载内容时，是否继续使用 HTTP 等普通协议解析器。例如，指定扩展 A 并允许回退时，A 没有结果就进入普通协议解析，不会再试扩展 B。
+- `req.anchor` 只描述触发本次解析的网页按钮。提供该字段时，必须同时指定所属扩展的 `identity`。扩展通过 `ctx.req.anchor?.id` 读取动作 ID。请求顶层原有的 `id` 仍标识一次解析。
+
+| 请求 | 执行的扩展 | 扩展没有结果时 |
 | --- | --- | --- |
-| 普通粘贴 | `{ req }` | 沿用当前已启用扩展的解析顺序和原有回退行为。 |
-| 指定扩展 | `{ identity, req }` | 仅检查该扩展的 `onResolve`。适用于没有浏览器的客户端。 |
-| 网页按钮 | `{ identity, anchor: { id, pageUrl? }, req }` | 先校验该扩展声明的按钮和页面，再由同一个扩展解析目标链接。 |
+| `{ req }` | 所有命中的扩展 | 继续普通协议解析，保持旧行为 |
+| `{ identity, req }` | 仅指定的扩展 | 继续普通协议解析 |
+| `{ fallbackToProtocol: false, req }` | 所有命中的扩展 | 返回业务错误 |
+| `{ identity, fallbackToProtocol: false, req }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
 
-`identity` 是扩展标识，例如 `monkeyWie@bilibili`。请求顶层原有的 `id` 仍用于标识一次解析。`anchor.id` 是用户点击的动作 ID，在该扩展内唯一。传了 `anchor` 必须同时传 `identity`。普通调用即使指定了扩展，脚本也收不到锚点上下文。
-
-**视频页下载当前视频。** 没有 `source` 时，`req.url` 同时是挂载页面和解析目标，省略 `pageUrl`。下面的请求头仅作示例。
+**网页按钮固定发送 `fallbackToProtocol: false`。** 例如在 B 站视频页点击「下载视频」，浏览器后台提交以下请求。请求头仅作示例。
 
 ```json
 {
   "identity": "monkeyWie@bilibili",
-  "anchor": { "id": "video" },
+  "fallbackToProtocol": false,
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
+    "anchor": { "id": "video" },
     "extra": { "header": { "User-Agent": "ExampleBrowser/1.0", "Cookie": "example=demo" } }
   }
 }
 ```
 
-**首页卡片下载视频。** [卡片按钮](#列表和固定入口)用 `source` 取链接，此时需要 `anchor.pageUrl`。Go 用它核对按钮是否允许出现在首页，用 `req.url` 匹配该扩展的解析脚本。示例中的卡片未声明 Cookie。
+**在首页卡片下载视频时**，浏览器后台先复核实际页面、按钮、目标链接和 Cookie 的同源条件，再将 [卡片按钮](#列表和固定入口)的 `source` 提取到的链接放入 `req.url`。解析请求只携带目标地址。示例中的卡片未声明 Cookie。
 
 ```json
 {
   "identity": "monkeyWie@bilibili",
-  "anchor": { "id": "card", "pageUrl": "https://www.bilibili.com/" },
+  "fallbackToProtocol": false,
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
+    "anchor": { "id": "card" },
     "extra": { "header": { "User-Agent": "ExampleBrowser/1.0" } }
   }
 }
 ```
 
-浏览器后台先检查消息发送方、顶层页面、路由和目标连接。Go 再核对扩展启用状态、清单、页面范围以及 Cookie 声明。`pageUrl` 仅提供核对所需的来源和路径，脚本只收到 `ctx.anchor = { id: "card" }`，完整目标在 `ctx.req.url`。解析请求头沿用 `ctx.req.extra.header`。
+Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须匹配该扩展的 `onResolve` 规则。多个脚本共享请求和结果，后续脚本未改写时保留前面的结果。网页入口要求每个文件都有独立请求。锚点只用于本次解析，返回的文件请求和保存的任务都不带 `anchor`。下载选值通过 `req.extensionOptions` 随任务保存。
 
-**指定扩展后，只有它的解析脚本可以执行。** 目标仍须匹配该扩展的 `onResolve` 脚本的 `match.urls`。多个脚本命中时，按清单顺序共享请求与结果，后续脚本可替换前面的有效结果，未赋值则保留原结果。扩展不存在、已停用、目标不匹配或没有可下载内容时返回错误。即使其他扩展能处理同一地址，也不会改用它们或把网页 HTML 当作下载结果。网页入口要求每个文件都有独立请求。
+指定扩展不存在、已停用、锚点无效或扩展明确返回业务错误时，接口直接报错。仅在扩展无结果且允许回退时，Gopeed 才尝试普通协议解析，成功后沿用原有的资源 `id`。若其他客户端携带 `req.anchor` 并允许回退，协议解析器只接收目标 URL，不继承浏览器的 Cookie 和 User-Agent。
+
+网页按钮指定 `fallbackToProtocol: false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
+
+```json
+{ "code": 1000, "msg": "no extension returned downloadable files", "data": null }
+```
 
 成功响应的 `data.res` 使用上文的[解析协议](#解析协议)。浏览器后台保存包含 `req` 的完整结果，向内容脚本只发送展示字段。每个预览属于发起它的文档和通信端口，页面拿不到可自由调用的 Gopeed API。关闭面板、端口断开或路由切换后丢弃预览，迟到的响应不能覆盖新面板。
 
@@ -723,10 +734,14 @@ sequenceDiagram
     B->>H: POST /api/v1/extensions/anchors/match 复核当前页按钮
     H-->>B: 仍匹配的按钮及其 Cookie 声明
     B->>B: 校验消息与目标，仅为声明 cookies 的按钮读取 Cookie
-    B->>H: POST /api/v1/resolve 提交 identity、anchor 和 req
+    B->>H: POST /api/v1/resolve 指定 identity、fallbackToProtocol=false 和 req.anchor
     H->>H: 校验所属扩展和锚点，匹配目标 URL
-    H->>E: onResolve(ctx) 传入 req 和 anchor 对象
+    H->>E: onResolve(ctx) 读取 ctx.req.url 和 ctx.req.anchor.id
     E-->>H: ctx.res
+    break 没有可下载内容
+        H-->>B: 返回业务错误，不发起普通协议请求
+        B-->>C: 显示提示，结束本次解析
+    end
     opt 文件声明了回调
         H->>E: 首次调用 file.onOptionsChange
         E-->>H: 展示名和当前字段
@@ -822,7 +837,7 @@ sequenceDiagram
 
 | 场景 | 观察结果 |
 | --- | --- |
-| 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，`anchor.pageUrl` 只含列表页来源和路径。 |
+| 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中只附带动作 `req.anchor.id`，无需再传列表页地址。 |
 | 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「由 哔哩哔哩 扩展提供支持」。测试页切换中英文后，两个扩展的名称分别保持 Alpha 和 Bravo。 |
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
@@ -840,6 +855,7 @@ sequenceDiagram
 | 下载一个分 P | 从完整列表只勾选第 27 P，选择 360P，后台提交 `quality: 16`。任务状态为 `done`。本地媒体检查确认 MP4 为 576 × 360，时长约 11 分 13 秒，同时包含视频轨和音轨。 |
 | 多扩展和动态页面 | 测试页验证了延迟出现、替换、移除后再插入、同位置两个提供方、按提供方解析、列表链接和路由切换清理。 |
 | 定向解析 | 两个扩展声明同名按钮且能解析同一目标。请求指定 A 时只运行 A 内的两个匹配脚本，指定 B 时只运行 B。单独指定 `identity` 也生效。A 停用、未命中或未返回结果时均未转交 B。普通粘贴仍依次执行 A 和 B。另在本机 v2 和远程 HTTP 分别安装三个同样命中目标的其他解析器，按钮仍由自己的扩展处理，两次均创建了两条字幕选择不同的任务。 |
+| 普通协议回退 | 本机 v2 实测扩展命中后返回空结果，远程 HTTP 实测目标未命中。两次网页操作均发送 `fallbackToProtocol: false`，浏览器显示业务错误，测试源站未收到普通协议请求，也没有创建任务。省略 `fallbackToProtocol` 或传 `true` 时，接口测试验证了普通解析和资源释放。 |
 | Cookie 和 UA | 同一测试页的两个扩展分别省略和开启 `cookies`，只有开启的按钮收到测试 Cookie，两者均收到 UA。内核测试覆盖未声明、显式关闭和客户端自行添加标志。更新扩展后，撤销 Cookie 声明或删除按钮会使旧的带 Cookie 请求被拒绝。B 站扩展测试覆盖解析与启动时的请求头、扩展设置回退和媒体 CDN 隔离。 |
 | Flutter 文件树 | 320、390、700 和 1024 像素宽度下验证批量、逐行改画质、撤销覆盖、重新勾选和创建。桌面端另测画质、HDR 和开关直接切换，窄屏另测设置面板。在 1200 像素宽的窗口中直接改字幕、从「+2」改序号，再恢复跟随批量选择。多选与长期设置共用下拉组件。 |
 | 两端下载结果 | 将 Flutter 生成的单个第 27 P 批量请求提交到同一隔离内核。与网页入口同选 360P，两个 MP4 的 SHA-256 一致。 |
