@@ -18,7 +18,7 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 下载选项的需求见 [YouTube 扩展议题 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 PR #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)，媒体处理背景见 [Gopeed #1720](https://github.com/GopeedLab/gopeed/pull/1720)。
 
-[实测截图](#使用场景与实测截图) · [类型与流程](#api-类型与调用流程) · [API 变更清单](#本期-api-变更清单) · [网页锚点](#锚点声明) · [解析选项](#解析协议) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
+[实测截图](#使用场景与实测截图) · [类型与流程](#api-类型与调用流程) · [请求继承与持久化](#请求继承与持久化) · [API 变更清单](#本期-api-变更清单) · [网页锚点](#锚点声明) · [解析选项](#解析协议) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
 
 ## 使用场景与实测截图
 
@@ -130,25 +130,40 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | 阶段 | 调用与类型 | 处理规则 |
 | --- | --- | --- |
 | 1. 匹配页面 | `matchBrowserAnchors({ url }) → MatchedAnchor[]` | Go 按 `browser.anchors[].urls` 和 `excludeUrls` 返回按钮声明与提供方。浏览器监听 DOM，按 `mounts` 挂载。此时不执行解析脚本。 |
-| 2. 解析链接 | `resolve(CreateResolve) → ResolveResult` | `extension` 只给内核调度使用。扩展从 `ctx.req` 读取目标、请求头和可选的按钮 ID。Go 用目标 URL 匹配 `onResolve`。 |
+| 2. 解析链接 | `resolve(CreateResolve) → ResolveResult` | Go 从 `req.extension` 读取调度参数，用目标 URL 匹配 `onResolve`。扩展从 `ctx.req` 读取同一份请求和可选的 `browser.anchor`。 |
 | 3. 生成文件树 | 扩展的 `ResolveResource` → 客户端的 `Resource` | 扩展写入 `ctx.res`。若文件声明回调，Go 保留函数并计算首屏。客户端只收到可序列化的数据。浏览器后台只把展示字段交给面板。 |
 | 4. 调整选项 | `{ previewId, batch, files: [{ index, overrides }] }` → 更新行或逐行错误 | 静态选项本地计算。存在动态回调时，一次发送受影响的行，内核按原始索引执行对应的 `file.onOptionsChange`。 |
-| 5. 确认下载 | `createTaskBatch(CreateTaskBatch) → CreateTaskBatchResult` | 按勾选项复制各自的 `file.req`，写入有效选值和保存名。创建完成或放弃时释放预览。 |
-| 6. 启动或重试 | `onStart({ task })` | 扩展从 `task.meta.req.extensionOptions` 读取任务选值，校验可用性并按需更新下载地址。任务可以在预览过期和服务重启后继续执行。 |
+| 5. 确认下载 | `createTaskBatch(CreateTaskBatch) → CreateTaskBatchResult` | 复制已选文件的 `file.req`，将选值写入 `req.extension.options`，保存名写入 `opts.name`。创建完成或放弃时释放预览。 |
+| 6. 启动或重试 | `onStart({ task })` | 扩展从 `task.meta.req.extension.options` 读取任务选值，校验可用性并按需更新下载地址。任务可以在预览过期和服务重启后继续执行。 |
 
 #### 解析请求与结果
 
 以下是本期目标接口。Go 和 Flutter 沿用 `ResolveTask` 作为请求模型，JSON 结构与 TypeScript 的 `CreateResolve` 一致。当前原型与目标接口的差异见[验证状态](#本次设计的验证状态)。
 
 ```ts
-import type { Request, Resource } from '@gopeed/types'
+import type { DownloadValue, ReqExtra, RequestProxy, Resource } from '@gopeed/types'
 
 interface CreateResolve {
   id?: string
   req: Request
+}
+
+interface Request {
+  url: string
+  rawUrl?: string
+  extra?: ReqExtra | null
+  labels?: Record<string, string>
+  proxy?: RequestProxy
+  skipVerifyCert?: boolean
+
+  browser?: {
+    anchor?: { id: string }
+  }
+
   extension?: {
     identity?: string
     fallback?: boolean
+    options?: Record<string, DownloadValue>
   }
 }
 
@@ -160,12 +175,46 @@ interface ResolveResult {
 }
 ```
 
-- **调度策略**只在本次解析生效。普通请求省略 `extension` 或传入 `{}` 时沿用原有解析顺序。Go 需区分省略和显式的 `false`，可用 `*bool` 表达 `fallback`。传入 `req.anchor` 时必须有 `extension.identity`，SDK 和内核都校验这项跨字段约束。
-- **两处 `req` 各有用途。** 输入的 `req.url` 是待解析链接，`req.anchor.id` 标识网页动作。网页入口或带选项的文件必须返回独立的下载请求 `file.req`。创建任务时从后者复制，保留下载所需的参数，移除临时锚点。
-- **选项声明和选值分开保存。** `settings` 是长期偏好，`res.options` 和 `file.options` 描述本次可选项。`req.extensionOptions` 的类型为 `Record<string, DownloadValue>`，只存按字段名索引的有效值。`DownloadValue` 支持 `string | number | boolean | string[] | number[]`。单行手动值优先，其次是该文件支持的批量值，最后是文件默认值。最终文件名写入 `opts.name`。
+**`CreateResolve` 顶层只保留 `id` 和 `req`。** 网页来源放在 `req.browser`，扩展标识、回退策略和选值放在 `req.extension`。从 API 到 JS 事件使用相同的字段路径。`OnResolveContext` 仍以 `ctx.req` 接收请求，以 `ctx.res` 返回资源。
+
+| 字段 | 解析时 | 创建任务后 |
+| --- | --- | --- |
+| `req.browser.anchor.id` | 对应清单 `browser.anchors[]` 中的动作 ID。普通粘贴可省略整个 `browser`。 | 保留入口信息，供后续事件识别来源。 |
+| `req.extension.identity` | 限定参与解析的扩展。带锚点时必须指定其所属扩展。 | 保存调用方指定的标识。后续任务事件仍按现有规则匹配。 |
+| `req.extension.fallback` | 扩展无结果时是否继续普通协议解析，默认 `true`。网页按钮传 `false`。 | 保留显式值，恢复或重试不会触发协议回退。 |
+| `req.extension.options` | 首次解析通常省略。扩展为每个 `file.req` 提供默认选值。 | 每个任务保存本文件最终生效的选值，供启动和重试读取。 |
+
+- **字段声明与选值。** `settings` 是长期偏好，`res.options` 和 `file.options` 描述本次可选项。`req.extension.options` 只存按字段名索引的值。`DownloadValue` 支持 `string | number | boolean | string[] | number[]`。单行手动值优先，其次是该文件支持的批量值，最后是文件默认值。最终文件名写入 `opts.name`。
 - **标识按生命周期使用。** 顶层 `id` 支持取消解析。普通协议返回的非空 `ResolveResult.id` 可作为创建任务的 `rid`。带独立文件请求的扩展结果直接用 `file.req` 创建。只有动态结果需要 `previewId`，它与文件原始 `index` 一起定位回调，不能用作 `rid`。
 
-举例来说，批量选择 360P，再把第 2 P 改为仅音频。第 2 P 的回调收到合并后的选值，返回新的 `.m4a` 文件名和可见字段。画质保留在编辑状态中以便切回视频，确认下载时该行仅写入 `{ audioOnly: true }`。后续重试无需重新打开文件树。
+#### 请求继承与持久化
+
+以 B 站第 2 P 为例，浏览器从「下载视频」按钮发起解析，用户把该行切到仅音频。三个阶段都可以沿同一路径读到入口和扩展标识。
+
+1. **解析。** 浏览器把匹配结果中的 `identity` 和 `anchor.id` 分别写入 `req.extension.identity` 和 `req.browser.anchor.id`。扩展从 `ctx.req` 读取这两项。
+2. **生成文件请求。** 网页入口或带选项的文件应提供独立的 `file.req`。即使脚本重新构造了请求，内核也会为每个文件分别复制原请求的 `browser` 和 `extension` 上下文，保留原始锚点、扩展标识和回退策略。每行的 `file.req.extension.options` 独立保存该文件的默认选值。文件的 URL、标签和协议参数以各自的 `file.req` 为准。
+3. **确认。** 浏览器后台或 Flutter 复制所选文件的完整 `file.req`。有选项时，用本行最终有效的选值整体替换 `req.extension.options`，保留其余字段。任务保存完整的最终请求。取消预览不创建任务。
+
+下面展示 `POST /api/v1/tasks/batch` 中一项请求的相关字段。为便于阅读，示例省略了文件标签和请求头。
+
+```json
+{
+  "req": {
+    "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=2",
+    "browser": { "anchor": { "id": "video" } },
+    "extension": {
+      "identity": "monkeyWie@bilibili",
+      "fallback": false,
+      "options": { "audioOnly": true }
+    }
+  },
+  "opts": { "name": "课程(P2).m4a" }
+}
+```
+
+任务恢复或重试时沿用已保存的请求。`onStart`、`onError` 和 `onDone` 通过 `task.meta.req` 读取这份上下文。调度参数仅在执行解析时生效。任务不保存 `previewId`、回调、选项声明或预览封面。
+
+**请求头单独处理。** 内核继承上述两个对象时不会自动把网页请求头复制给文件。扩展明确写入最终 `file.req.extra.header` 的 Cookie 和 UA 会随任务保存。历史锚点不能授权重新读取浏览器 Cookie。详见[请求头约定](#动态挂载与请求头)。
 
 ### 本期 API 变更清单
 
@@ -174,7 +223,7 @@ interface ResolveResult {
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
 | [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
-| [`POST /api/v1/resolve`](#定向解析) | 调整 | `extension.identity` 限定参与的扩展。`extension.fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮禁用回退并传入 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
+| [`POST /api/v1/resolve`](#定向解析) | 调整 | 顶层结构不变。`req.extension.identity` 限定参与的扩展。`req.extension.fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮禁用回退并传入 `req.browser.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
 | [`POST /api/v1/resolve/options`](#预览更新协议) | 新增，待接入 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
 | [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增，待接入 | 释放本次交互的回调和运行时引用，可以重复调用。 |
 | [`PUT /api/v1/extensions/{identity}/settings`](#保存扩展偏好) | 调整 | 多选字段接受同类型字符串数组或数字数组，仍按字段名部分更新。 |
@@ -184,10 +233,10 @@ interface ResolveResult {
 | 位置 | 字段与行为 |
 | --- | --- |
 | [扩展清单](#锚点声明)、`GET /api/v1/extensions` 和 `GET /api/v1/extensions/{identity}` | 新增顶层 `browser.anchors[]`。安装与更新都校验挂载声明。扩展管理继续返回完整清单及设置。 |
-| [扩展事件](#解析协议) | `onResolve` 可读 `ctx.req.anchor?.id`。返回 `res.options`、`file.options`、`file.thumbnail`。文件只有一个 `name`。 |
+| [扩展事件](#解析协议) | `onResolve` 可读 `ctx.req.browser?.anchor?.id` 和 `ctx.req.extension`。返回 `res.options`、`file.options`、`file.thumbnail`。文件只有一个 `name`。 |
 | [文件回调](#文件选项回调) | `file.onOptionsChange({ name, options, values })` 可同步或异步更新当前行的 `name`、`options`、`size`、`thumbnail`。函数留在内核。 |
 | [字段类型](#长期设置与下载选项) | `settings`、`res.options`、`file.options` 共用 `multiple`，支持字符串和数字下拉多选。 |
-| [任务创建与读取](#确认下载) | `POST /api/v1/tasks` 和 `POST /api/v1/tasks/batch` 的独立请求携带 `req.extensionOptions`，最终名称沿用 `opts.name`。任务详情、启动和重试都能读取保存的选值。 |
+| [任务创建与读取](#请求继承与持久化) | `POST /api/v1/tasks` 和 `POST /api/v1/tasks/batch` 保存最终文件请求中的 `req.browser` 和 `req.extension`，含该文件的有效选值。保存名沿用 `opts.name`。 |
 | [客户端与 SDK](#gopeed-js-与开发-skill) | JS 客户端增加 `matchBrowserAnchors()`，扩展 `resolve()` 的入参。浏览器和 Flutter 共用解析结果。CLI、MCP、JS 测试工具接受多选设置。 |
 | [本机传输](#大响应传输) | Native Messaging v2 支持大响应分片，不设响应总量或封面大小上限。保留旧版普通下载接管。 |
 
@@ -197,11 +246,11 @@ interface ResolveResult {
 
 | 扩展要做什么 | 写在哪里 |
 | --- | --- |
-| 在网页工具栏添加按钮 | 在 [`browser.anchors`](#锚点声明) 中声明页面与位置。通过 `ctx.req.anchor?.id` 识别用户点的入口。 |
+| 在网页工具栏添加按钮 | 在 [`browser.anchors`](#锚点声明) 中声明页面与位置。通过 `ctx.req.browser?.anchor?.id` 识别用户点的入口。 |
 | 保存常用的字幕语言或音轨 | 在清单 [`settings`](#长期设置与下载选项) 声明多选，扩展从 `gopeed.settings` 读取。 |
 | 返回可选的格式、画质或字幕 | 在 [`file.options`](#解析协议) 中给出该文件支持的选项。允许批量设置时提供 `res.options`。 |
 | 让文件名、封面、大小、候选或可见字段随选择变化 | 在同一个文件对象上声明 [`file.onOptionsChange`](#文件选项回调)。可以直接使用解析时取得的轨道。 |
-| 下载、恢复或重试 | 在 [`onStart`](#启动时读取选择) 中读取 `task.meta.req.extensionOptions`，校验轨道并更新下载地址。 |
+| 下载、恢复或重试 | 在 [`onStart`](#启动时读取选择) 中读取 `task.meta.req.extension.options`，校验轨道并更新下载地址。 |
 
 ### 锚点声明
 
@@ -243,15 +292,15 @@ interface ResolveResult {
 }
 ```
 
-`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染图标、样式和悬停提示。示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extensionOptions`，两者都不负责按钮显示。
+`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染图标、样式和悬停提示。示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extension.options`，两者都不负责按钮显示。
 
-`mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.req.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
+`mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.req.browser.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
 
 #### 字段和位置
 
 | 锚点字段 | 约定 |
 | --- | --- |
-| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。解析时宿主用 `extension.identity` 定位扩展，用 `req.anchor.id` 核对该按钮的声明。脚本可用 `ctx.req.anchor?.id` 区分动作。 |
+| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。解析时宿主用 `req.extension.identity` 定位扩展，用 `req.browser.anchor.id` 核对该按钮的声明。脚本可用 `ctx.req.browser?.anchor?.id` 区分动作。 |
 | `urls`、`excludeUrls` | `urls` 必填，至少一个页面匹配规则。`excludeUrls` 可选，排除优先。两者只用于页面匹配。 |
 | `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得合法 HTTP(S) 地址的规则。 |
 | `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
@@ -303,7 +352,7 @@ interface ResolveResult {
 
 ```js
 gopeed.events.onResolve(async (ctx) => {
-  ctx.res = ctx.req.anchor?.id === 'series'
+  ctx.res = ctx.req.browser?.anchor?.id === 'series'
     ? await resolveSeries(ctx.req)
     : await resolveVideo(ctx.req)
 })
@@ -317,7 +366,7 @@ gopeed.events.onResolve(async (ctx) => {
 | --- | --- |
 | `res.options` | 可选。声明整个结果可以批量设置的字段和偏好。 |
 | `res.files[].name` | 原始文件名。每次计算都从这个名字开始。 |
-| `res.files[].req` | 带选项的文件必须有独立请求。`req.extensionOptions` 提供默认下载所需的选值。 |
+| `res.files[].req` | 网页入口或带选项的文件须有独立请求。`file.req.extension.options` 提供默认选值，内核按文件[继承请求上下文](#请求继承与持久化)。 |
 | `res.files[].options` | 可选。该文件的完整字段、候选和初始值。 |
 | `res.files[].onOptionsChange` | 可选。只在下载扩展中存在的文件级函数。内核在返回 JSON 前取出并保留引用。 |
 | `res.files[].thumbnail` | 可选的 HTTPS 地址或完整的图片 Data URL。 |
@@ -383,7 +432,7 @@ function subtitleOption(available) {
 }
 ```
 
-- **保存偏好。** 更新 `settings` 后，后续解析从 `gopeed.settings.subs` 读到数组。扩展显式把它用作默认值。下载时只读 `task.meta.req.extensionOptions.subs`，修改本次选择不会回写长期设置。
+- **保存偏好。** 更新 `settings` 后，后续解析从 `gopeed.settings.subs` 读到数组。扩展显式把它用作默认值。下载时只读 `task.meta.req.extension.options.subs`，修改本次选择不会回写长期设置。
 - **校验。** 多选必须有候选，值为同类型且不重复的候选值数组，保留数字 `0`。可选项用 `[]` 清空，必填项在保存设置或确认下载时至少选一项。批量偏好未设置时沿用各文件默认值。布尔值保持单个开关。
 - **兼容旧设置。** 单选升级为同类型多选时，仍可用的旧值转成单元素数组。更新候选时保留还可用的值。先前的选择全部失效、类型变化或改回单选时，采用新声明的默认值。
 
@@ -417,7 +466,7 @@ export type ResolveResource = Omit<Resource, 'files'> & { files: ResolveFile[] }
 - **每次输入**都是一份新副本。`name` 是原名，`options` 包含完整的原始字段，字段的 `value` 已合并默认值、批量设置和单行修改。`values` 是同一份选值按字段名生成的映射，方便扩展直接判断。暂时隐藏的字段保留其编辑值。
 - **返回当前预览需要改变的属性**。省略 `name` 沿用原名，省略 `options` 沿用这次输入的完整字段。返回 `options` 时以整个数组为准，可筛选字段、调整顺序与候选值，`[]` 表示这一行当前没有可编辑项。每个字段的 `value` 表示这次应当生效的值。无需再返回一份选值映射。
 - **同一个文件可以改变展示**。`size` 以字节计，大小未知可用 `0`。`thumbnail` 沿用[封面规则](#封面预览)。未提供新封面时沿用原图。文件名必须是单个有效的路径段。回调不能改写 `req`、路径、勾选状态或文件集合。用户手动编辑的名字优先于自动命名。
-- **只提交生效值**。Gopeed 校验返回字段和候选，按当前字段的 `name` 与 `value` 生成 `req.extensionOptions`，省略隐藏和未填的字段。用户确认后，有效选值与展示名一起保存。回调异常、超时或返回非法值时保留上一次成功预览，标出出错行，等待重试、修改或取消勾选。
+- **只提交生效值**。Gopeed 校验返回字段和候选，按当前字段的 `name` 与 `value` 生成 `req.extension.options`，省略隐藏和未填的字段。用户确认后，有效选值与展示名一起保存。回调异常、超时或返回非法值时保留上一次成功预览，标出出错行，等待重试、修改或取消勾选。
 
 #### B 站分 P 的下载内容、画质与文件名
 
@@ -452,7 +501,8 @@ function makePart(name, req, tracks) {
 
   const defaults = Object.fromEntries(options.map(o => [o.name, o.value]))
   return {
-    name, path: '', size: 0, req: { ...req, extensionOptions: defaults }, options,
+    name, path: '', size: 0, options,
+    req: { ...req, extension: { ...req.extension, options: defaults } },
     onOptionsChange({ name, options, values }) {
       const base = name.replace(/\.mp4$/, '')
       if (values.audioOnly) {
@@ -477,7 +527,7 @@ function makePart(name, req, tracks) {
 
 在 `ctx.res.files` 放入 `makePart` 的返回值。扩展可以按用户长期偏好把默认轨道排在第一位。只有当前分 P 存在 HDR 轨道时才提供动态范围，HDR 对应独立轨道。下表给出同一文件在不同选择下的结果。示例中的 4K HDR 轨道来自模拟数据。
 
-| 操作 | 当前可见字段 | 文件名 | 提交的 `extensionOptions` |
+| 操作 | 当前可见字段 | 文件名 | 提交的 `req.extension.options` |
 | --- | --- | --- | --- |
 | 选 360P | 动态范围、画质、仅下载音频 | `课程(P1).360p.mp4` | `{"audioOnly":false,"dynamicRange":"standard","quality":16}` |
 | 切到 HDR | 动态范围、仅下载音频 | `课程(P1).4k.HDR.mp4` | `{"audioOnly":false,"dynamicRange":"hdr"}` |
@@ -499,7 +549,8 @@ const quality = (available, value) => ({
 })
 
 const file = (name, req, available, initial, thumbnail) => ({
-  name, req: { ...req, extensionOptions: { quality: initial } },
+  name,
+  req: { ...req, extension: { ...req.extension, options: { quality: initial } } },
   thumbnail, options: [quality(available, initial)],
 })
 
@@ -548,15 +599,15 @@ function onOptionsChange({ name, options, values }) {
 
 ### 启动时读取选择
 
-用户确认后，扩展可从 `task.meta.req.extensionOptions` 读取该任务的最终选择。举例来说，[媒体处理能力](https://github.com/GopeedLab/gopeed/pull/1720)使扩展可以按当前选择创建 Blob 下载流。B 站在网页路径中把 Blob 注册推迟到 `onStart`。普通解析仍提供默认可用的请求。指定的轨道下线时，应提示用户重新选择。
+用户确认后，扩展可从 `task.meta.req.extension.options` 读取该任务的最终选择。举例来说，[媒体处理能力](https://github.com/GopeedLab/gopeed/pull/1720)使扩展可以按当前选择创建 Blob 下载流。B 站在网页路径中把 Blob 注册推迟到 `onStart`。普通解析仍提供默认可用的请求。指定的轨道下线时，应提示用户重新选择。
 
 ```js
 gopeed.events.onStart(async ({ task }) => {
-  const { labels, extensionOptions } = task.meta.req
-  if (labels[gopeed.info.identity] !== '1' || labels.type !== 'merged') return
+  const { labels, extension } = task.meta.req
+  if (labels?.[gopeed.info.identity] !== '1' || labels.type !== 'merged') return
 
   const preferences = readSavedMediaPreferences(labels)
-  const chosen = extensionOptions ?? {}
+  const chosen = extension?.options ?? {}
   const selection = validateAndApplyOverrides(preferences, chosen)
   await task.meta.req.setUrl(await createDownloadURL(selection))
 })
@@ -570,9 +621,9 @@ gopeed.events.onStart(async ({ task }) => {
 
 | 使用方 | 接口和职责 |
 | --- | --- |
-| 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
+| 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.browser?.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
 | 扩展 SDK | `gopeed` 的 `ResolveFile` 可持有函数。`@gopeed/types`、REST 和 OpenAPI 只描述可序列化的预览与请求。 |
-| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ req: { url, anchor: { id: anchor.id }, extra: { header } }, extension: { identity, fallback: false } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
+| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后[调用 `client.resolve({ req })`](#定向解析)，保留完整文件请求、预览标识和最后一次有效结果。 |
 | 两端文件树 | 静态选项在本地处理。动态选择使用[同一个更新和释放接口](#预览更新协议)。按返回的字段渲染，确认时提交当前有效值。 |
 | 开发 Skill | `skills/gopeed-dev/references/anchors.md` 区分静态和动态示例，`references/rest.md` 说明如何更新预览、提交和释放。 |
 
@@ -620,29 +671,29 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 #### 定向解析
 
-普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。JS 客户端仍调用 `client.resolve()`。
+普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。JS 客户端调用 `client.resolve({ req })`，如需支持取消则附带顶层 `id`。
 
-- `extension.identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
-- `extension.fallback` 是可选布尔值，默认 `true`。**回退只指转交给 HTTP 等普通协议解析器。** 当扩展未命中或没有返回可下载内容时，`true` 允许继续普通解析，`false` 直接返回业务错误。它不改变扩展的选择或执行顺序。
-- `req.anchor` 只描述触发本次解析的网页按钮。提供该字段时，必须同时在 `extension.identity` 指定所属扩展。扩展通过 `ctx.req.anchor?.id` 读取动作 ID。请求顶层原有的 `id` 仍标识一次解析。
+- `req.extension.identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
+- `req.extension.fallback` 是可选布尔值，默认 `true`。**回退只指转交给 HTTP 等普通协议解析器。** 当扩展未命中或没有返回可下载内容时，`true` 允许继续普通解析，`false` 直接返回业务错误。它不改变扩展的选择或执行顺序。Go 需要区分省略与显式 `false`，可用 `*bool` 表达该字段。
+- `req.browser.anchor` 标识网页入口。传入锚点时必须在 `req.extension.identity` 指定所属扩展。SDK 和内核均校验这一约束。扩展通过 `ctx.req.browser?.anchor?.id` 读取动作 ID。
 
-| 请求 | 执行的扩展 | 扩展没有结果时 |
+| `req.extension` 的取值 | 执行的扩展 | 扩展没有结果时 |
 | --- | --- | --- |
-| `{ req }` | 所有命中的扩展 | 继续普通协议解析，保持旧行为 |
-| `{ req, extension: { identity } }` | 仅指定的扩展 | 继续普通协议解析 |
-| `{ req, extension: { fallback: false } }` | 所有命中的扩展 | 返回业务错误 |
-| `{ req, extension: { identity, fallback: false } }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
+| 省略或 `{}` | 所有命中的扩展 | 继续普通协议解析，保持旧行为 |
+| `{ identity }` | 仅指定的扩展 | 继续普通协议解析 |
+| `{ fallback: false }` | 所有命中的扩展 | 返回业务错误 |
+| `{ identity, fallback: false }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
 
-例如，A 和 B 都能解析同一链接。指定 `extension: { identity: "A" }` 后，如果 A 返回空结果，`fallback: true` 会让 Gopeed 尝试普通协议解析，`fallback: false` 会让接口直接报错。两种情况下都不会再调用 B。
+例如，A 和 B 都能解析同一链接。将 `req.extension.identity` 设为 `"A"` 后，如果 A 返回空结果，`fallback: true` 会让 Gopeed 尝试普通协议解析，`fallback: false` 会让接口直接报错。两种情况下都不会再调用 B。
 
-**网页按钮固定发送 `extension: { identity, fallback: false }`。** 在 B 站视频页点击「下载视频」时，浏览器后台提交以下请求。请求头仅作示例。
+**网页按钮固定将 `req.extension.fallback` 设为 `false`。** 在 B 站视频页点击「下载视频」时，浏览器后台提交以下请求。请求头仅作示例。
 
 ```json
 {
-  "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
-    "anchor": { "id": "video" },
+    "browser": { "anchor": { "id": "video" } },
+    "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
     "extra": { "header": { "User-Agent": "ExampleBrowser/1.0", "Cookie": "example=demo" } }
   }
 }
@@ -652,20 +703,20 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 ```json
 {
-  "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
-    "anchor": { "id": "card" },
+    "browser": { "anchor": { "id": "card" } },
+    "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
     "extra": { "header": { "User-Agent": "ExampleBrowser/1.0" } }
   }
 }
 ```
 
-Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须匹配该扩展的 `onResolve` 规则。多个脚本共享请求和结果，后续脚本未改写时保留前面的结果。网页入口要求每个文件都有独立请求。锚点只用于本次解析，返回的文件请求和保存的任务都不带 `anchor`。下载选值通过 `req.extensionOptions` 随任务保存。
+Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须匹配该扩展的 `onResolve` 规则。多个脚本共享请求和结果，后续脚本未改写时保留前面的结果。内核将原请求的 `browser` 和 `extension` 上下文[继承到各文件请求](#请求继承与持久化)，并保留每个文件自己的选值。
 
-指定扩展不存在、已停用、锚点无效或扩展明确返回业务错误时，接口直接报错。仅在扩展无结果且允许回退时，Gopeed 才尝试普通协议解析，成功后沿用原有的资源 `id`。若其他客户端携带 `req.anchor` 并允许回退，协议解析器只接收目标 URL，不继承浏览器的 Cookie 和 User-Agent。
+指定扩展不存在、已停用、锚点无效或扩展明确返回业务错误时，接口直接报错。仅在扩展无结果且允许回退时，Gopeed 才尝试普通协议解析，成功后沿用原有的资源 `id`。若其他客户端携带 `req.browser.anchor` 并允许回退，普通协议请求只使用目标 URL，不向目标站发送浏览器提供的 Cookie 和 User-Agent。
 
-网页按钮将 `extension.fallback` 设为 `false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
+网页按钮将 `req.extension.fallback` 设为 `false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
 
 ```json
 { "code": 1000, "msg": "no extension returned downloadable files", "data": null }
@@ -730,7 +781,7 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 }
 ```
 
-后台复核索引、目标连接、启用状态和锚点。每个已选文件都要有与最后一次编辑相符的有效结果，不能信任页面传入的任意文件名或请求。后台从保存的原始 `req` 复制请求，按最新预览写入 `req.extensionOptions` 和 `opts.name`，调用 `POST /api/v1/tasks/batch`。有名称的多文件资源按资源名分组。切换服务器、停用扩展或预览失效时需要重新解析。
+后台复核索引、目标连接、启用状态和锚点。每个已选文件都要有与最后一次编辑相符的有效结果，不能信任页面传入的任意文件名或请求。后台复制所选行的 `file.req`，按最新预览写入 `req.extension.options` 和 `opts.name`，调用 `POST /api/v1/tasks/batch`。有名称的多文件资源按资源名分组。切换服务器、停用扩展或预览失效时需要重新解析。
 
 同一预览只允许提交一次。`data.taskIds` 的数量少于请求数时提示部分创建，发送后断线且结果未知时提示先检查 Gopeed 的任务列表，避免自动重发。任务创建成功只表示已入队，媒体轨道校验和实际下载结果由任务状态反映。
 
@@ -740,13 +791,13 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 {
   "req": {
     "url": "https://example.org/media/01",
-    "extensionOptions": { "quality": 720 }
+    "extension": { "options": { "quality": 720 } }
   },
   "opts": { "name": "01 清晨出发.mp4" }
 }
 ```
 
-示例省略了原请求里的身份标签等字段。调用方复制整个 `file.req` 后仅替换 `extensionOptions`，保留扩展匹配所需的标签、`rawUrl` 和请求参数。
+此例没有网页入口。调用方复制整个 `file.req` 后仅替换 `req.extension.options`，保留已有的 `req.browser`、`req.extension.identity`、`req.extension.fallback`、标签、`rawUrl` 和协议参数。另见[网页入口的任务示例](#请求继承与持久化)。
 
 ### 保存扩展偏好
 
@@ -778,18 +829,20 @@ sequenceDiagram
     B->>H: POST /api/v1/extensions/anchors/match 复核当前页按钮
     H-->>B: 仍匹配的按钮及其 Cookie 声明
     B->>B: 校验消息与目标，仅为声明 cookies 的按钮读取 Cookie
-    B->>H: POST /api/v1/resolve 指定 extension.identity、extension.fallback=false 和 req.anchor
+    B->>H: POST /api/v1/resolve 传入 req.browser.anchor 与 req.extension，禁用回退
     H->>H: 校验所属扩展和锚点，匹配目标 URL
-    H->>E: onResolve(ctx) 读取 ctx.req.url 和 ctx.req.anchor.id
+    H->>E: onResolve(ctx) 读取 ctx.req.url、ctx.req.browser.anchor 和 ctx.req.extension
     E-->>H: ctx.res
     break 没有可下载内容
         H-->>B: 返回业务错误，不发起普通协议请求
         B-->>C: 显示提示，结束本次解析
     end
+    H->>H: 为每个 file.req 继承 browser 和 extension 上下文
     opt 文件声明了回调
         H->>E: 首次调用 file.onOptionsChange
         E-->>H: 展示名和当前字段
     end
+    H->>H: 将初始有效选值写入各文件的 req.extension.options
     H-->>B: ResolveResult，按需携带 previewId
     B-->>C: 文件名、相对路径、封面、大小、选项和默认值
     loop 用户修改选择
@@ -805,7 +858,9 @@ sequenceDiagram
     alt 用户确认
         C->>B: 已选文件索引、批量值和单行选择
         B->>H: POST /api/v1/extensions/anchors/match 复核提供方
+        B->>B: 复制已选 file.req，写入 req.extension.options 和 opts.name
         B->>H: POST /api/v1/tasks/batch
+        H->>H: 保存完整的最终请求
         H-->>B: 已创建的任务 ID
         B-->>C: 创建结果
     else 用户放弃
@@ -826,7 +881,7 @@ sequenceDiagram
 
 - 用户点击后，浏览器后台根据最新的匹配结果，按 `identity + anchor.id` 找到按钮。只有该锚点明确写了 `"cookies": true`，后台才按发起标签页和网页地址查询 Cookie。省略或写 `false` 时不查询、不发送，UA 照常传递。
 - 只为同源、路径匹配的解析目标发送 Cookie。跨站链接、无法定位存储区、非本机明文 HTTP 服务都只发送页面的 `User-Agent`。本机原生通道、回环地址及用户选定的 HTTPS 服务可接收 Cookie。
-- Gopeed 根据已安装的 manifest 再次检查。向未声明或已关闭 `cookies` 的锚点传入 Cookie 会在运行脚本前被拒绝。请求头只接受 `Cookie` 和 `User-Agent`，拒绝带换行或空字符的值。解析脚本从已有的 `ctx.req.extra.header` 读取。只有用户所选的扩展收到这份上下文。匹配结果、按钮、预览数据和 `labels` 中都不放请求头。
+- Gopeed 根据已安装的 manifest 再次检查。向未声明或已关闭 `cookies` 的锚点传入 Cookie 会在运行脚本前被拒绝。请求头只接受 `Cookie` 和 `User-Agent`，拒绝带换行或空字符的值。解析脚本从已有的 `ctx.req.extra.header` 读取。解析阶段只有用户所选扩展的匹配脚本收到这份上下文。匹配结果、按钮、面板展示数据和 `labels` 中都不放请求头。
 - B 站扩展优先使用浏览器传来的请求头，没有时沿用扩展设置和 SDK 默认值。对 `bilibili.com` 视频页，扩展会把传入的完整适用 Cookie 字符串和 UA 复制到每个文件的 `req.extra.header`。确认创建后这两项随任务保存在所选 Gopeed 服务，启动和重试时用于向 B 站重新请求播放地址。媒体请求可使用该 UA，浏览器 Cookie 不转发给媒体 CDN 或缩略图请求。用户应只向可信的下载扩展和服务发送登录信息。
 
 ### 预览中的函数与选值
@@ -848,11 +903,11 @@ sequenceDiagram
 
 每个扩展文件都通过独立的 `req` 沿用现有[任务创建路径](../ui/flutter/lib/features/tasks/application/pending_download.dart#L124)。从 Gopeed 客户端粘贴链接时继续走[普通解析](../pkg/download/downloader.go#L621)，从网页发起时在同一接口指定按钮所属的扩展和动作。两者共用文件选项与[批量创建协议](task-batch-api.md)。
 
-- **解析时**，扩展为每个文件提供默认请求。内核用当前批量偏好和默认值计算初始预览，按生效字段同步 `file.req.extensionOptions`，保证没有交互界面的调用方可以沿用默认请求。
-- **提交时**，后台或 Flutter 把最后一次有效预览的文件名写入 `opts.name`，手动改名优先。仅将该行当前可见且有效的值写入独立的 `req.extensionOptions`。静态文件直接取本地选择。任务不保存回调、预览标识、控件定义或缩略图。影响大小的选项发生变化时清除原有估算。
+- **解析时**，扩展为每个文件提供独立请求，Go 按[请求继承规则](#请求继承与持久化)补齐上下文，并将首屏有效选值写入 `file.req.extension.options`。没有交互界面的调用方可直接使用该请求。
+- **提交时**，后台或 Flutter 把最后一次有效预览的文件名写入 `opts.name`，手动改名优先。仅将该行当前可见且有效的值写入独立的 `req.extension.options`。静态文件直接取本地选择。任务不保存回调、预览标识、控件定义或缩略图。影响大小的选项发生变化时清除原有估算。
 - **启动时**，[任务视图](../pkg/download/extension.go#L803)的 `opts` 是副本。直接给 `task.meta.opts.name` 赋值不会修改下载任务。`onStart` 可以读取已确认的选值并更新地址，无需重新计算预览。内核仍会处理非法字符和文件重名。
-- **校验选值时**，浏览器、Go 和 Flutter 使用相同的类型和值规则。每个请求的 `extensionOptions` 序列化后最多 64 KiB，内核校验类型和大小。扩展用当前轨道和格式校验业务约束，错误通过现有 `onStart` 错误路径显示到任务。用户明确指定的音轨已下线时应返回可读错误。仍有效的选择按保存值执行。 [启动错误处理](../pkg/download/downloader.go#L2650)
-- **选值随 `Request` 入库**。暂停后恢复、重试或应用重启都通过 `task.meta.req.extensionOptions` 读同一份快照。普通任务或旧任务省略该字段时，扩展继续读取原来的偏好和 labels。扩展可以在 `onStart` 中据此重建 Blob URL。
+- **校验选值时**，浏览器、Go 和 Flutter 使用相同的类型和值规则。每个请求的 `req.extension.options` 序列化后最多 64 KiB，内核校验类型和大小。扩展用当前轨道和格式校验业务约束，错误通过现有 `onStart` 错误路径显示到任务。用户明确指定的音轨已下线时应返回可读错误。仍有效的选择按保存值执行。 [启动错误处理](../pkg/download/downloader.go#L2650)
+- **持久化与恢复。** `req.browser` 和 `req.extension` 作为最终文件请求的一部分入库。`onStart`、`onError`、`onDone` 均可从 `task.meta.req` 读取。暂停后恢复、重试或重启后仍可读取同一份任务选值。旧任务缺少这些字段时，扩展继续使用既有偏好和 `labels`。
 - **为兼容旧客户端**，扩展可以通过宿主能力检测决定是否提供可编辑选项，同时始终提供可消费的默认文件请求。没有选项的 Gopeed 客户端仍可拿默认 `req` 下载，已有 `rid` 创建继续按原协议传文件索引。MCP、CLI 和 REST 客户端都可以消费同一份逐文件选值，客户端的选值界面可按各自需求接入。
 
 ### 旧版浏览器扩展兼容性
@@ -869,13 +924,14 @@ sequenceDiagram
 
 ### 本次设计的验证状态
 
-**文档和原型的差异。** 本文按新的 `extension: { identity, fallback }` 结构描述接口。下方实测使用的原型仍在请求顶层传递这两个字段。截图中的联动由原型字段 `enabledWhen` 和候选项的 `fileName` 实现。目标 API 统一由文件回调处理联动，不再暴露这两个字段。
+**文档和原型的差异。** 本文的目标协议把入口放在 `req.browser.anchor`，把标识、回退策略和选值放在 `req.extension`。下方原型实测使用旧的字段布局，锚点也尚未随任务保存。截图中的联动由原型字段 `enabledWhen` 和候选项的 `fileName` 实现。目标 API 统一由文件回调处理联动。
 
 | 范围 | 结果 |
 | --- | --- |
+| 请求示例与类型 | 按本草案的目标类型在隔离环境中使用 TypeScript 严格检查。普通粘贴、定向解析、禁用回退、网页按钮和独立文件任务的示例均通过。另用 Node.js 检查了按钮请求、入口分支和 `onStart` 读取最终选值。实际内核的继承和重启恢复仍需联调。 |
 | 文件选项示例 | 在隔离的 Gopeed JS 引擎中直接执行上文的 `makePart` 示例。模拟轨道依次选择 360P、HDR、仅音频、常规，返回的可见字段数依次为 3、2、1、3，恢复的画质编号为 `16`。另用 Node.js 检查批量偏好、单行覆盖和布尔开关。 |
 | 内核与传输可行性 | 隔离测试中，Gopeed 的 JS 引擎在解析结束后仍能执行保留的命名闭包，本地 HTTP 测试服务能将单行和批量结果作为 JSON 返回。这只验证了执行和传输可行性。 |
-| 仍需接入 | Go、JS、浏览器与 Flutter 的 `extension` 分组，文件级回调、预览更新与释放接口、过期处理、两端编辑并发和正式 SDK 类型。下表记录的是现有原型的验证结果。 |
+| 仍需接入 | Go、JS、浏览器与 Flutter 的 `Request` 类型同步、逐文件继承和持久化，文件级回调、预览更新与释放接口、过期处理、两端编辑并发和正式 SDK 类型。下表记录的是现有原型的验证结果。 |
 
 ### 本地原型实测
 
@@ -883,7 +939,7 @@ sequenceDiagram
 
 | 场景 | 观察结果 |
 | --- | --- |
-| 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中只附带动作 `req.anchor.id`，无需再传列表页地址。 |
+| 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中附带按钮 ID，无需再传列表页地址。 |
 | 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「由 哔哩哔哩 扩展提供支持」。测试页切换中英文后，两个扩展的名称分别保持 Alpha 和 Bravo。 |
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
@@ -913,7 +969,7 @@ sequenceDiagram
 **需要跨组件验证的两件事**
 
 1. **回调属于产生它的脚本。** 多个匹配脚本可以先后修改同一个结果。内核需保留每个回调所属的 JS 运行时。后一个脚本替换文件时，内核应释放已失效的回调引用。按最终文件顺序分配索引，预览期间不因排序或过滤改变索引。
-2. **指定扩展只约束本次解析。** `extension.identity` 不随任务保存。`onStart` 沿用任务 URL 和标签的匹配规则。若下载扩展把 Cookie 复制到 `file.req`，需要单独验证任务持久化和后续事件中哪些扩展能读到它，不能从定向解析推断任务阶段已经隔离。
+2. **保存来源与执行调度分开验证。** 用同一入口解析两个文件，分别改选后重启服务。核对两个任务的 `req.browser.anchor.id`、`req.extension.identity` 和 `req.extension.fallback` 的显式值 `false` 均被保留，`req.extension.options` 各自独立。验证 `onStart`、`onError`、`onDone` 使用既有 URL 和标签规则，不重新执行锚点匹配。若文件请求包含 Cookie，还需检查后续事件中哪些扩展可以读取它。
 
 | 组件 | 验收重点 |
 | --- | --- |
