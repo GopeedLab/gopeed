@@ -2,94 +2,102 @@
 
 ## 背景与需求
 
-网盘分享里可能有几十层目录，单个相册也可能有 1 万张照片。用户只想下载其中一张时，打开面板和展开相册都应尽快看到可选的文件。
+假设网盘相册有 1 万张照片，用户打开面板、勾选相册，随后又取消勾选。整个过程中只需加载用户浏览过的内容。**勾选记录下载范围，点击「下载」才遍历选中的目录并补齐剩余分页。**
 
-1. 扩展可以一次返回完整列表，也可以按目录加载。两种方式都能指定初始展开层级。按目录加载时，每个目录可独立决定是否分页。
-2. 勾选整个目录时由 Gopeed 自动读完该目录及其子目录的所有页。用户可以取消，读取失败后可以从失败页重试。
-3. 下载时保留相对路径和各个文件的选项。已支持完整列表的扩展可以继续原有写法。
+扩展在根资源上实现一次 `loadFiles`。Gopeed 内核保留函数，给客户端返回可序列化的第一页。浏览器后台或 Flutter 根据返回值给文件树接入加载回调。
 
-这份草案依赖 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[原型截图](#原型截图) · [加载方式](#加载方式) · [网盘分享示例](#网盘分享示例) · [根名称与任务组](#根名称与任务组) · [初始加载层级](#初始加载层级) · [互斥类型](#互斥类型) · [内核与客户端实现](#内核与客户端实现)
-
-## 原型截图
-
-以下截图来自本地模拟仓库 `gopeed-demo`。浏览器原型通过 HTTP 连接本地 Gopeed，Flutter 组件使用同一示例的解析数据。原型使用目录标识重新调用解析器，验证范围是文件树交互、遍历和路径保留。目录内分页、初始加载层级以及 `loadFiles` 与文件选项回调共享预览的正式链路仍待联调。
-
-| 打开面板，已加载 2 个文件 | 展开 src，已加载 3 个文件 |
+| 场景 | Gopeed 的行为 |
 | --- | --- |
-| ![根目录列出三个折叠目录和两个文件](img/extension-load-files-root.png) | ![展开 src 后显示 components、utils 和 main.ts](img/extension-load-files-expand.png) |
+| 打开面板 | `res.files` 是完整列表，`res.lazyFiles` 是懒加载根目录的第一页。两者只返回一个。 |
+| 展开目录、滚动浏览 | 按需读取该目录的一页。每个目录各自记录续页位置。 |
+| 勾选、反选、取消勾选 | 只更新选择规则。未展开的目录也能整项选中。 |
+| 点击「下载」 | 内核复用已读页，遍历选中范围。解析和选项校验通过后再批量创建任务。 |
 
-| 勾选 src，读取 components 失败 | 重试成功，选中 src 下的 6 个文件 |
-| --- | --- |
-| ![失败行给出目录路径和重试按钮](img/extension-load-files-retry.png) | ![选中六个文件后可以确认下载](img/extension-load-files-selected.png) |
-
-这次浏览器测试依次请求了 `root → src → components（失败）→ components（重试）→ utils → icons`。`docs` 和 `tests` 始终没有被访问。确认前任务数为零，确认后 6 个测试文件下载完成，保留了 `gopeed-demo/src/components/icons/Folder.svg` 等相对路径。
-
-[查看 Flutter 窄屏截图](img/extension-load-files-mobile.png)
-
-![Flutter 桌面文件树显示已选 6 个文件，已加载 8 个文件](img/extension-load-files-desktop.png)
+本草案依赖 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[扩展开发 API](#扩展开发-api) · [文件树如何识别懒加载](#文件树如何识别懒加载) · [点击下载时解析选择](#点击下载时解析选择) · [原型截图](#原型截图)
 
 ## 扩展开发 API
 
 ### 加载方式
 
-**按层加载和分页都可选。** 在根资源上，`files` 和 `loadFiles` 二选一。使用 `loadFiles` 时，目录项上的回调负责展开下一层，返回值中的 `nextCursor` 负责读取当前目录的下一页。
+在 `onResolve` 中设置 `ctx.res` 时，`files` 和 `loadFiles` 二选一。根名称和 `initialLevel` 都可省略。扩展每次只返回指定目录的直接子项，Gopeed 负责调度。
 
-两种方式都可以省略根资源的 `name`，按普通任务下载。子目录和文件各自需要非空的 `name`。
-
-| 使用场景 | 扩展怎么写 |
+| 场景 | 扩展怎么写 |
 | --- | --- |
-| 一次返回整份分享 | 用 `ctx.res.files` 返回所有文件，子目录写在 `files[].path` 中，沿用按索引创建任务的方式。 |
-| 只按层加载 | 用 `loadFiles()` 返回 `{ items }`，一次列完当前目录的直接子项。每个子目录提供自己的 `loadFiles`。 |
-| 只分页 | 例如分享里只有 1 万张照片。根目录的 `loadFiles(cursor)` 每次返回一页文件，有下一页时附上 `nextCursor`。 |
-| 按层加载并分页 | 根目录和子目录各自决定是否分页。小目录一次列完，大目录滚动续载。 |
+| 全量加载 | `files` 一次给出所有文件，子目录写在 `files[].path` 中。 |
+| 只按层加载 | `loadFiles({ folderId })` 返回 `{ items }`，目录项提供 `name` 和 `folderId`。 |
+| 只分页 | `loadFiles({ cursor })` 每次返回一页文件，有下一页时附上 `nextCursor`。 |
+| 按层加载并分页 | `loadFiles({ folderId, cursor })` 同时支持两种能力。各目录独立决定是否分页。 |
 
 ### 网盘分享示例
-
-假设用户打开一份名为「旅行资料」的网盘分享。根目录、攻略和地图都能一页列完，照片目录有 1 万张照片，每页 100 张。
 
 ```text
 旅行资料/
 ├── 行程.pdf
-├── 照片/
-│   ├── IMG_00001.jpg
-│   ├── …
-│   └── IMG_10000.jpg
+├── 照片/          1 万张，每页 100 张
 └── 攻略/
     ├── 交通.pdf
     └── 地图/
         └── 地铁.png
 ```
 
-示例中的 `drive.getShare` 读取分享名称和根目录 ID，`drive.list` 列出指定目录的一页。两者由网盘扩展实现。目录 ID 保存在回调里，页大小由扩展根据网盘接口决定。
+下面三个例子使用同一个网盘适配器 `drive`。每个例子独立设置 `ctx.res`。根目录首次调用收到空对象 `{}`，子目录收到扩展之前返回的 `folderId`。文件带独立的 `req`，相对路径由 Gopeed 沿目录树生成。
+
+#### 只按层加载
+
+当网盘能一次列完当前目录时，可以省略游标。以下代码写在 `onResolve` 中，`root` 是分享根目录。
+
+```js
+function toEntry(item) {
+  if (item.isDirectory) {
+    return { name: item.name, folderId: item.id }
+  }
+  return { name: item.name, req: { url: item.downloadUrl } }
+}
+
+ctx.res = {
+  async loadFiles({ folderId = root.id }) {
+    const entries = await drive.listAll(folderId)
+    return { items: entries.map(toEntry) }
+  }
+}
+```
+
+例如第一层返回 `{ name: '攻略', folderId: '1002' }`。用户展开「攻略」时，内核再次调用根资源的 `loadFiles({ folderId: '1002' })`。返回的子目录也只需提供名称和标识。
+
+#### 只分页
+
+如果分享链接直接指向相册，可用同一个 `toEntry` 转换照片。示例中 `drive.list` 一次只取一页，页大小由扩展决定。
+
+```js
+async function listPage(folderId, cursor) {
+  const page = await drive.list(folderId, { cursor, limit: 100 })
+  const items = page.items.map(toEntry)
+  return page.nextCursor == null ? { items } : { items, nextCursor: page.nextCursor }
+}
+
+ctx.res = {
+  loadFiles: ({ cursor }) => listPage(root.id, cursor)
+}
+```
+
+#### 按层加载并分页
+
+复用上面两个辅助函数。目录 ID 和游标都由内核传回，扩展只注册这一个回调。
 
 ```js
 gopeed.events.onResolve(async (ctx) => {
   const root = await drive.getShare(ctx.req.url)
-
   ctx.res = {
-    name: root.name ?? '', // 可省略，本例用分享名作为任务组名。
+    name: root.name ?? '',
     initialLevel: 2,
-    loadFiles: (cursor) => listFiles(root.id, cursor)
+    loadFiles: ({ folderId = root.id, cursor }) => listPage(folderId, cursor)
   }
 })
-
-async function listFiles(parentId, cursor) {
-  const page = await drive.list(parentId, { cursor, limit: 100 })
-  const items = page.items.map(({ name, isDirectory, id, downloadUrl }) => {
-    if (isDirectory) {
-      return { name, loadFiles: (cursor) => listFiles(id, cursor) }
-    }
-    return { name, req: { url: downloadUrl } }
-  })
-  return page.nextCursor == null ? { items } : { items, nextCursor: page.nextCursor }
-}
 ```
-
-设为 `initialLevel: 2` 后，面板先展示根目录，再自动展开「照片」和「攻略」，列出前 100 张照片、`交通.pdf` 和折叠的「地图」目录。向下滚动接近第 100 张照片时，Gopeed 用照片目录的游标读取第 101 至 200 张。展开「地图」时才请求地图目录，选中 `地铁.png` 后保存到 `旅行资料/攻略/地图/地铁.png`。
 
 ### 根名称与任务组
 
-扩展可以省略 `ctx.res.name`，也可以传 `''`。内核将缺省、空串或全空白的根名称统一为 `''`，客户端收到的 `Resource.name` 仍是字符串。根名称为空时，文件树直接展示根下的子项，保存时保留各级子目录。
+扩展可以省略 `ctx.res.name`，也可以传 `''`。内核将缺省、空串或全空白的根名称统一为 `''`。根名称为空时，文件树直接展示根下的子项，保存时保留各级子目录。
 
 以上面的多文件分享为例，即使只勾选 `地铁.png`，也按[现有的扩展资源分组规则](../ui/flutter/lib/features/tasks/application/pending_download.dart#L30)创建任务。下表的路径相对于用户选择的下载目录。
 
@@ -98,39 +106,33 @@ async function listFiles(parentId, cursor) {
 | `{ loadFiles }` 或 `{ name: '', loadFiles }` | `group: false`，各文件独立创建任务 | `攻略/地图/地铁.png` |
 | `{ name: '旅行资料', loadFiles }` | `group: true`，`groupName: '旅行资料'` | `旅行资料/攻略/地图/地铁.png` |
 
-有名称的多文件资源按根名称建组。整个资源只有一个文件时，创建普通任务，根名称仅用于保留目录层级。
-
-懒加载时，若确认下载时仍有未读页或子目录，可能只发现了一个文件。对这种总数未知且有根名称的资源，本草案建议按多文件资源建组，避免为统计数量而遍历整棵树。
+有名称的多文件资源按根名称建组。整个资源只有一个文件时，创建普通任务，根名称仅用于保留目录层级。选中范围解析完成后，若其他分支尚未读取，整个资源的文件总数仍未知，草案建议对有根名称的资源建组，省去为计数而读取未选目录的开销。
 
 ### 初始加载层级
 
-根资源可选填 `initialLevel`，取正整数。无论是否提供根名称，根目录本身是第 0 层，根目录的直接子项是第 1 层。使用 `loadFiles` 时，默认值为 `1`。下表只统计列目录的请求。
+根资源可选填正整数 `initialLevel`。无论根名称是否存在，根目录是第 0 层，直接子项是第 1 层。下表只统计示例中的列目录请求。
 
-| `initialLevel` | 自动展开的目录 | 示例中的初始请求 |
+| `initialLevel` | 自动展开的目录 | 初始请求 |
 | --- | --- | --- |
 | 省略或 `1` | 旅行资料 | 1 次，读取根目录 |
 | `2` | 旅行资料、照片、攻略 | 3 次，额外读取照片和攻略的第一页 |
 | `3` | 旅行资料、照片、攻略、地图 | 4 次，再读取地图的第一页 |
 
-初始展开只沿各目录的第一页逐层进行。请求数取决于这一页有多少个目录。例如根目录第一页有 100 个子目录时，设为 `2` 会多发 100 次列目录请求。滚动续页或手动展开后新发现的子目录默认折叠。用户仍可继续展开任意层级，勾选整目录时会遍历全部层级和分页。
-
-使用 `files` 时，扩展已经提供所有文件。`initialLevel` 只控制初始展开层级，省略时沿用客户端原有的展开方式。
+初始展开只沿各目录的第一页逐层进行。若根目录第一页有 100 个子目录，设为 `2` 会多发 100 次请求。客户端应限制并发，优先处理手动展开。滚动续页或手动展开后新发现的子目录默认折叠。使用 `files` 时，`initialLevel` 只控制初始展开层级，省略时沿用客户端原有的展开方式。
 
 ### 目录内分页
 
-Gopeed 首次调用 `loadFiles()` 时省略游标。回调返回当前目录这一页的 `items` 和可选的 `nextCursor`。有下一页时，Gopeed 将 `nextCursor` 原样传给同一个目录回调。扩展可以返回站点的游标，也可以把页码编码成字符串。省略 `nextCursor` 表示已经到末页，即使某一页的 `items` 为空，也按游标判断能否继续。抛出异常表示本页读取失败。同一目录的分页链如果再次返回已使用的游标，内核应将该页视为读取失败，以免循环加载。目录名和文件名各占一个路径段。
-
-上游支持分页时，扩展每次只请求、转换和返回一页。只支持全量返回的上游可以用同一个回调返回单页 `{ items }`，这时仍需一次从上游读取整个目录。
+每个目录的第一页都省略 `cursor`，每次续页都传回同一目录上次返回的 `nextCursor`。扩展可以使用站点游标或编码成字符串的页码。省略 `nextCursor` 表示末页。`items` 为空但有续页时仍保留「加载更多」。抛出异常表示本页失败。上游只支持全量返回时，单页 `{ items }` 仍需读取整个当前目录。
 
 ### 文件选项
 
-`loadFiles` 每次只列出一个目录的一页。文件节点沿用 [#1723 的文件回调](extension-download-options.md#文件选项回调)。例如目录返回的报告可以选择是否嵌入图片。用户切换开关后，文件名随之更新，目录无需重新加载。
+目录项只负责标识目录。文件项沿用 [#1723 的文件回调](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#文件选项回调)。例如用户切换「嵌入图片」后，只更新报告这一行的文件名。
 
 ```js
 function report(name, req) {
   return {
     name,
-    req: { ...req, extensionOptions: { images: true } },
+    req,
     options: [{ name: 'images', title: '嵌入图片', type: 'boolean', value: true }],
     onOptionsChange({ name, values }) {
       return values.images ? {} : { name: name.replace(/\.pdf$/, '.text.pdf') }
@@ -139,110 +141,263 @@ function report(name, req) {
 }
 ```
 
-若允许批量修改，根资源在 `res.options` 中声明匹配的 `images` 字段。`onStart` 读取 `task.meta.req.extensionOptions.images`，按选值获取文件。目录节点只负责加载，文件节点只负责本行联动。
+若允许批量修改，扩展在根资源的 `options` 中声明匹配字段。`onStart` 从 `task.meta.req.extension.options.images` 读取最终选择。
 
 ### 互斥类型
 
-**设置 `ctx.res` 时，`files` 和 `loadFiles` 必须二选一。** 扩展不处理当前请求时，仍可省略整个 `ctx.res`。以下使用 #1723 提议的扩展侧 `ResolveFile`，它在 `FileInfo` 上增加可选的 `onOptionsChange`。两种文件列表共用这一文件类型。REST 响应只含可序列化数据。
+以下是扩展 SDK 的输入类型。完整列表保留 `Resource` 的其他必填字段，懒加载根资源只需提供 `loadFiles`。扩展不处理这个请求时可以省略整个 `ctx.res`。
 
 ```ts
 import type { Request, Resource } from '@gopeed/types'
 import type { ResolveFile } from 'gopeed'
 
 type ResolveResource = {
+  lazyFiles?: never
   name?: string
   initialLevel?: number
 } & (
   | (Omit<Resource, 'name' | 'files'> & { files: ResolveFile[], loadFiles?: never })
-  | (Omit<LazyDirectory, 'name'> & Pick<Resource, 'options'>)
+  | (Pick<Resource, 'options'> & { loadFiles: LoadFiles, files?: never })
 )
 
-type LazyDirectory = {
+type LoadFiles = (ctx: LoadFilesContext) => Promise<FilePage>
+
+interface LoadFilesContext {
+  folderId?: string
+  cursor?: string
+}
+
+interface FilePage {
+  items: (FolderEntry | FileEntry)[]
+  nextCursor?: string
+}
+
+interface Entry {
   name: string
+  path?: never
+  initialLevel?: never
   files?: never
-  loadFiles: (cursor?: string) => Promise<FilePage>
+  loadFiles?: never
+}
+
+interface FolderEntry extends Entry {
+  folderId: string
+  options?: never
   req?: never
   onOptionsChange?: never
 }
 
-type FilePage = {
-  items: ((LazyDirectory | FileEntry) & { initialLevel?: never })[]
-  nextCursor?: string
-}
-
-type FileEntry = Omit<ResolveFile, 'path' | 'size'> & {
+type FileEntry = Entry & Omit<ResolveFile, 'path' | 'size' | 'req'> & {
   size?: number
   req: Request
-  files?: never
-  loadFiles?: never
+  folderId?: never
 }
 ```
 
-扩展侧的 `ResolveResource` 允许两种分支都省略根名称。完整列表沿用 `Resource` 的其他必填字段。懒加载根资源只需提供 `loadFiles`，还可以声明批量选项。子目录由 `name` 和 `loadFiles` 标识，文件由 `name` 和独立的 `req` 标识。整棵树共用根资源的 `initialLevel`。
-
 ```ts
 declare const resource: Resource
-declare const loadFiles: LazyDirectory['loadFiles']
+declare const loadFiles: LoadFiles
 
 const eager: ResolveResource = resource
 const lazy: ResolveResource = { loadFiles }
 const share: ResolveResource = { name: '旅行资料', initialLevel: 2, loadFiles }
+const folder: FolderEntry = { name: '照片', folderId: '1001' }
 
-// @ts-expect-error 子目录必须提供 name
-const unnamedFolder: FilePage = { items: [{ loadFiles }] }
+// @ts-expect-error 子目录只返回数据
+const nested: FolderEntry = { ...folder, loadFiles }
 
-// @ts-expect-error 只有根资源可以指定初始层级
-const nested: FilePage = { items: [{ name: '地图', initialLevel: 2, loadFiles }] }
+// @ts-expect-error 文件和目录互斥
+const mixed: FilePage = { items: [{ ...folder, req: { url: 'https://example.org/a' } }] }
 
-// @ts-expect-error 展开已有资源会同时带上 files 和 loadFiles
+// @ts-expect-error 同时提供了 files 和 loadFiles
 const both: ResolveResource = { ...resource, loadFiles }
 
-// @ts-expect-error files 和 loadFiles 都未提供
+// @ts-expect-error 缺少 files 或 loadFiles
 const neither: ResolveResource = { name: 'src', size: 0, range: false }
 ```
 
-`?: never` 也能拦住通过变量或对象展开传入的冲突值。开启 `exactOptionalPropertyTypes` 后，显式传入 `undefined` 也会报错。扩展应直接省略未使用的字段。
+`lazyFiles` 是内核生成的响应字段。纯 JS 扩展由内核在读取原始结果时做同样的互斥和类型校验。子项名称必须是非空的单个路径段，目录的 `folderId` 是非空字符串，文件必须提供有效的独立请求。只有根资源可声明 `initialLevel`。
 
-为覆盖纯 JS 扩展，内核应在读取原始解析结果时校验 `files` 和 `loadFiles` 是否存在及其类型。两个字段同时出现、都缺失或值的类型不对时，返回明确错误。即使 `files` 是空数组，也不能同时提供 `loadFiles`。根名称若提供须为字符串，子目录和文件的名称必须是非空的单个路径段。遇到 `initialLevel` 时，内核校验它位于根资源上，且值为大于等于 1 的整数。
+## 客户端 API
+
+### 文件树如何识别懒加载
+
+**客户端看 `res.lazyFiles`，文件树组件看有没有传入 `onLoadPage`。** `loadFiles` 是留在扩展运行时的 JS 函数。内核调用一次 `loadFiles({})`，把根目录第一页放进 `res.lazyFiles`。客户端直接展示这一页。
+
+| 扩展设置 | `POST /api/v1/resolve` 返回 | 客户端如何接入文件树 |
+| --- | --- | --- |
+| `ctx.res.files` | `data.res.files` 完整文件数组 | 按文件的 `path` 建树，展开和收起都在本地完成。 |
+| `ctx.res.loadFiles` | `data.previewId` 和 `data.res.lazyFiles` 根目录第一页 | 挂载这一页，给文件树传入 `onLoadPage`。 |
+
+`previewId` 也用于完整列表的动态文件选项。`initialLevel` 在两种模式下都能设置。`folderId` 标识目录，`nextCursor` 只说明**当前目录**还有下一页。即使根目录没有续页，下面的「照片」仍可按需展开。
+
+以「旅行资料」为例，改用默认层级 `1`。以下响应示例只展示 `{ code, msg, data }` 中的 `data`。
+
+```json
+{
+  "id": "",
+  "previewId": "p1",
+  "res": {
+    "name": "旅行资料",
+    "lazyFiles": {
+      "items": [
+        { "index": 0, "name": "行程.pdf", "path": "", "size": 0, "req": { "url": "https://example.org/trip.pdf" } },
+        { "name": "照片", "folderId": "d1" },
+        { "name": "攻略", "folderId": "d2" }
+      ]
+    }
+  }
+}
+```
+
+懒加载文件都有独立请求，沿用 [#1723 的解析结果](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#解析请求与结果)中 `id: ""` 的语义。内核补齐相对路径、大小（未知时填 `0`）和预览内稳定的文件索引。客户端接收的类型如下。
+
+```ts
+import type { FileInfo } from '@gopeed/types'
+
+type PreviewFolder = { name: string, folderId: string, index?: never }
+type PreviewFile = FileInfo & { index: number, req: Request, folderId?: never }
+type PreviewPage = { items: (PreviewFolder | PreviewFile)[], nextCursor?: string }
+
+type ResolveResult = { suggestedDownloadDir?: string } & (
+  | {
+      id: string
+      previewId?: string
+      res: Resource & { initialLevel?: number, lazyFiles?: never }
+    }
+  | {
+      id: ''
+      previewId: string
+      res: Pick<Resource, 'name' | 'options'> & {
+        initialLevel?: number
+        lazyFiles: PreviewPage
+        files?: never
+      }
+    }
+)
+```
+
+扩展返回的 `folderId` 和游标可以是网盘内部值。内核给客户端的是本次预览中的引用，例如 `d1` 对应网盘目录 `1001`，`c1` 对应该目录的游标 `100`。客户端原样传回。响应中同时出现 `files` 和 `lazyFiles`、两者都缺失或懒加载缺少 `previewId` 时，客户端应报告协议错误。
+
+### 展开目录和翻页
+
+新增 `POST /api/v1/resolve/files`，请求体为 `{ previewId, folderId?, cursor? }`，返回一页 `PreviewPage`。省略 `folderId` 指根目录，省略 `cursor` 指第一页。首次解析已经给出了根目录第一页。
+
+| 操作 | 客户端请求体 | 内核调用同一个扩展函数 |
+| --- | --- | --- |
+| 展开「照片」 | `{"previewId":"p1","folderId":"d1"}` | `loadFiles({ folderId: '1001' })` |
+| 滚到第 100 张附近 | `{"previewId":"p1","folderId":"d1","cursor":"c1"}` | `loadFiles({ folderId: '1001', cursor: '100' })` |
+| 根目录本身有续页时 | `{"previewId":"p1","cursor":"r1"}` | `loadFiles({ cursor: rootCursor })` |
+
+例如「照片」第一页包含 100 项和 `nextCursor: "c1"`，第一项为 `{ index: 1, name: 'IMG_00001.jpg', path: '照片', size: 0, req: { url: '…' } }`。翻页只追加到「照片」下。展开「攻略」使用自己的目录标识和续页位置。
+
+### 文件树组件
+
+下面用 JS 示意客户端控制器如何把解析结果接给文件树。每个来源创建一次数据源，后续通过行更新通知组件。`onLoadPage?: (folderKey: string) => Promise<void>` 是客户端本地回调。浏览器面板通过消息通知后台加载，Flutter 由控制器直接调用内核 API。
+
+```js
+function treeProps({ previewId, res }) {
+  if (res.lazyFiles === undefined) {
+    return { rows: buildTree(res.files), initialLevel: res.initialLevel }
+  }
+
+  const source = createLazySource(previewId, res.lazyFiles)
+  return {
+    rows: source.rows,
+    initialLevel: res.initialLevel ?? 1,
+    onLoadPage: (folderKey) => source.loadPage(folderKey)
+  }
+}
+```
+
+控制器将带 `folderId` 的项映射成目录行。每个目录（含根）都有本地 `folderKey`。**「照片」刚出现时还没有子节点，但它的状态是 `unloaded`，所以仍显示展开箭头。** 调用回调时，控制器根据 `folderKey` 找到目录引用和游标，请求一页后更新子项与加载状态。
+
+| 目录行状态 | 文件树行为 |
+| --- | --- |
+| `unloaded` | 展开时调用 `onLoadPage(folderKey)` 读取第一页。 |
+| `loading` | 显示进度，同一页只请求一次。 |
+| `loaded` 且 `hasMore` | 有 `nextCursor`。在直接子项末尾显示「加载更多」，滚动接近或手动点击时调用同一回调。 |
+| `loaded` 且无 `hasMore` | 收起再展开只用缓存。子项为空时隐藏展开箭头。 |
+| `error` | 保留之前的子项和游标，用户点击重试时再调同一回调。 |
+
+收起目录后停止触发该目录的滚动加载。上述回调只用于浏览，勾选和取消勾选都不调用它。
+
+- 文件行用来源标识和稳定的 `index` 作键。排序、追加、折叠不改变键。浏览器后台保管 `previewId`、目录及续页引用和完整请求，按来源页面和端口隔离。页面面板只拿展示数据和本地行标识。
+- Flutter 需要先区分加载方式。懒加载首屏可能只有目录，应跳过 [`PendingDownload` 的默认全选和空文件列表回退](../ui/flutter/lib/features/tasks/application/pending_download.dart#L54)。`hasSelection` 也要识别已选的目录或根，用户无需先展开才能下载。
 
 ## 内核与客户端实现
 
 ### 文件树交互
 
-| 操作 | 浏览器和 Flutter 的预期行为 |
+| 操作 | 选择和读取行为 |
 | --- | --- |
-| 打开懒加载资源 | 先展示根目录的第一页，再按 `initialLevel` 逐层自动展开。默认不勾选。计数显示「已选 / 已加载」，总数和总大小未知时不推算。 |
-| 展开、收起、再展开 | 首次展开读取第一页，再展开时复用本次预览已加载的各页和续页位置。 |
-| 滚动到目录末尾附近 | 有下一页的展开目录（含根目录）在已加载的直接子项后显示「加载更多」行。用户滚动接近该行时自动请求该目录的下一页，也可手动触发。新页追加到该目录，保留滚动位置和已有勾选。收起的目录停止触发滚动加载。 |
-| 勾选目录 | 自动读取该目录及其后代尚未读取的所有页，复用浏览时已加载的页。显示进度，完成后选中所有后代文件。期间可以取消。 |
-| 读取某页失败 | 在对应目录显示重试入口，保留成功页和已有选择。用原游标重试失败页，失败时暂停该页的自动加载。整目录选择完成前不能提交。 |
-| 取消勾选 | 停止继续遍历该分支，清除其后代的勾选，迟到的响应不能重新勾选。 |
-| 确认下载 | 只提交选中的文件，保留相对路径。即使只选一个文件，也保留它所在的目录层级。 |
+| 打开面板 | 懒加载默认不勾选。先展示根目录第一页，再按 `initialLevel` 逐层展开。收起分支后停止该分支待执行的自动展开。 |
+| 勾选「照片」 | 记录「包含照片及所有后代」。即使目录从未展开，也立即显示勾选并允许点击「下载」。不请求目录或后续页。 |
+| 展开「照片」，取消第 2 张 | 展开时取第一页，新出现的文件继承父目录选择。取消勾选只增加一条排除规则，父目录显示部分选中。 |
+| 取消勾选整个「照片」 | 清除该目录下的旧选择和例外。若上级已全选，则记录排除此目录。迟到的页面按最新规则显示。 |
+| 逐个选完可见文件 | 只选中这些文件。只要仍有未读页或未展开的未知分支，父目录保持部分选中。 |
+| 勾选根目录或「全选」 | 范围包含根下所有文件、其余分页和子目录。下载前可以再排除个别文件或整个子目录。 |
 
-沿用 [#1723 的批量规则](extension-download-options.md#批量和文件选择的规则)。对新加载的行先计算默认预览，勾选后应用当前批量设置。单行手动值优先。确认时只把当前生效的字段写入各文件的 `req.extensionOptions`，预览名或用户手改的名字写入 `opts.name`。通过[批量创建接口](task-batch-api.md)提交并保留相对路径。已创建任务可以独立启动和重试。
+选择规则按最具体的一项生效，文件覆盖所在目录，子目录覆盖祖先，根默认未选。再次整体勾选或取消某个目录时，用新选择替换该子树的旧规则。统计时可显示「已选 1 个目录，排除 1 个文件」，避免把已加载数量当成最终文件总数。
 
-客户端限制自动展开的并发数，优先处理用户手动展开的目录。用户收起某个分支时，停止该分支待执行的自动展开，迟到的响应只写入缓存。自动展开、手动展开和整目录遍历共用同一页的请求与结果。取消遍历后，滚动加载仍可使用已经成功的页。
+### 点击下载时解析选择
 
-目录还有下一页时，客户端应保留展开入口和续页位置，即使当前页为空。追加和折叠时沿用已加载行的标识。即使用户逐个勾选了所有已加载文件，只要还有未读的页或子目录，该目录仍显示部分选中。
+完整列表沿用现有提交流程。懒加载时，如果只选了具体文件，直接使用这些文件的独立请求。**懒加载选择范围包含整目录或全选时**，客户端在点击「下载」后固定当前选择和选项，调用新增的 `POST /api/v1/resolve/selection`。浏览器和 Flutter 共用内核的遍历实现。文件树无需展开所有节点，扩展仍然一次只列一页。
+
+例如「照片」的前两页已经看过，第 2 张照片的预览索引为 `2`。用户想下载其余所有照片。首次请求如下。
+
+```json
+{
+  "previewId": "p1",
+  "selection": {
+    "folders": [{ "folderId": "d1", "selected": true }],
+    "files": [{ "index": 2, "selected": false }]
+  }
+}
+```
+
+`selection.root` 是可选布尔值，省略为 `false`。`folders` 和 `files` 只传相对于上级的例外，均可省略。下载全部内容只需 `{ "previewId": "p1", "selection": { "root": true } }`。内核跳过排除的分支，只处理其中被单独重新选中的子项。
+
+1. 内核从选中范围开始读取，复用已经缓存的页，依次沿各目录的 `nextCursor` 继续，并遍历选中的子目录。上例复用前 2 页，只需再读 98 页，得到 9,999 张照片。「攻略」和「行程.pdf」均不参与。
+2. 每次响应返回 `{ files: PreviewFile[], nextCursor?: string }`。内核限制单次处理的页数和文件数。客户端有续页时继续向同一接口发送 `{ "previewId": "p1", "cursor": "s1" }`，其中 `s1` 是上次返回的遍历游标，绑定本次预览和选择快照。它与浏览单个目录的游标分别校验。没有续页才算遍历完成。
+3. 客户端显示「正在解析，已找到 N 个文件」，按 `index` 去重，无需把所有文件插入可见树。取消时中止当前请求，停止拉取并忽略迟到的结果。读取失败时展示失败位置，使用原请求重试，复用已成功的页。选择变化后重新提交选择规则。取消、解析失败或结果为空时均不创建任务。
+4. 按 [#1723 的批量规则](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#批量和文件选择的规则)处理新增文件。手动选值优先，其次是适用的批量值，最后是文件默认值。动态选项沿用 `POST /api/v1/resolve/options`，按预览和文件索引计算。选项校验失败时定位到具体文件，允许修改后继续。
+5. 解析和校验全部完成后，复制各文件的 `req`，保存生效的 `req.extension.options`、最终的 `opts.name` 和相对目录，再通过 [`POST /api/v1/tasks/batch`](task-batch-api.md) 提交。现有接口无法向已有任务组追加成员，同一组一次提交。批量创建可能部分成功，客户端不能自动重发整批。已创建任务可以独立启动和重试。
+
+这里的分批返回限制了单次解析的工作量。沿用现有批量创建协议时，客户端仍要在提交前收齐选中的文件请求。整组选中 1 万个文件时需要验证内存占用和请求体大小。
 
 ### Go 如何调用 JS 回调
 
-目录和文件共用 [#1723 的预览更新协议](extension-download-options.md#预览更新协议)和同一个 `previewId`。下载扩展的函数都留在 Gopeed。以下以展开网盘分享中的「照片」为例。
-
-1. `onResolve` 返回 `loadFiles` 时，内核保留这次解析的运行时并调用根目录函数一次。首次响应返回根目录标识、第一页内容和可选的续页标识。两种加载方式都在 `res` 中透传扩展声明的 `initialLevel`。客户端收到首屏后按层级发起后续目录请求。
-2. 内核为每个子目录登记闭包。扩展返回 `{ name: '照片', loadFiles: (cursor) => listFiles(id, cursor) }`，客户端拿到的目录描述可表示为 `{ "name": "照片", "loadFiles": "dir_1" }`。字符串仅作传输示意。
-3. 浏览器后台或 Flutter 携带 `previewId` 和目录标识请求该目录的一页，请求续页时另带上一次响应中的续页标识。内核核对标识归属，在原运行时执行目录闭包，并把扩展返回的游标登记为该目录的下一个续页标识。内核按预览、目录和页缓存成功结果，合并同页并发请求。每个新文件获得预览内稳定的索引，重复请求同一页时复用原索引。
-4. 对带 `onOptionsChange` 的文件，内核登记文件回调并计算首屏字段。后续用 `POST /api/v1/resolve/options` 携带 `previewId`、批量值和文件索引对应的手动选择。行重排、折叠或目录返回顺序变化不改变映射。选项联动不触发目录加载。
-5. 浏览器后台保管会话标识、目录及续页标识和原始文件请求，内容脚本只接收展示信息与对应的行索引。确认后，任务没有任何闭包或预览标识依赖。
+- 内核复用 [engineSession](../pkg/download/extension_engine_session.go)，为一个 `previewId` 保留根资源的一个 `loadFiles` 函数。目录引用定位参数，文件索引定位可选的 `onOptionsChange`。两类回调在同一运行时调度，支持超时和取消。文件选项变更不会触发目录读取。
+- 自动展开、手动浏览和下载遍历共享按预览、目录和页记录的缓存。同页并发合并，成功页重试返回相同文件索引。遍历续页请求也可用同一游标重试，重复请求返回同一批结果。失败页保留重试入口，停止自动续页。内核校验目录、索引和游标归属，检测目录祖先循环和重复续页游标，防止无限遍历。
 
 ### 会话与兼容性
 
-- 内核复用 [engineSession](../pkg/download/extension_engine_session.go)。目录读取和行回调在原 JS 运行时调度，单次调用有取消与超时处理。一个分支加载失败可以重试，不提前释放其他分支。
-- 面板关闭或任务创建完成后，客户端调用 `DELETE /api/v1/resolve/preview/{previewId}`。内核同时撤销目录标识、续页标识与文件索引，释放预览引用。扩展停用或会话过期时也应清理。服务重启后需要重新解析。
-- 完整列表仍走 #1723 的协议。旧客户端遇到不支持的按层加载时，需提示升级或由扩展回退到完整列表，避免把根目录第一页误当作完整结果。
+- 客户端通过 `POST /api/v1/resolve?supportsLazyFiles=true` 声明能解析新结果。请求体沿用 #1723 的 `{ id?, req }`。这个开关只声明能力，加载方式仍由扩展选择。未声明支持的客户端可以照常接收完整列表，遇到仅支持懒加载的资源时返回明确的升级提示，避免把第一页当成全部文件。
+- 面板关闭或任务创建完成后，客户端调用 `DELETE /api/v1/resolve/preview/{previewId}`。内核释放根加载函数、文件回调、页缓存、选择快照和各类标识。预览过期、扩展停用时也清理。服务重启或切换服务器后需要重新解析。
 
 ## 评审与后续验证
 
-- **扩展接口**。重点评审函数式 `loadFiles` 的使用体验和运行时保留成本。如果需要在服务重启后继续浏览，可再评估用可序列化的目录参数配合独立事件。
-- **内核**。验证原事件结束后闭包仍能访问上下文，两个预览不能互用目录标识，续页标识也不能在不同目录之间混用。验证同页并发、失败重试、取消、超时和重复关闭不会重复登记文件、泄漏运行时或影响其他资源。
-- **客户端与 SDK**。沿用 #1723 的预览标识与释放请求，另行确定目录分页请求和能力协商方式。用网盘分享示例覆盖浏览器本机通道、远程 HTTP 和 Flutter，核对各初始层级的请求数，验证收起分支能停止自动展开、滚动时按目录追加且不重复，以及中间页失败后可重试并完成整目录勾选。同时覆盖新增文件的批量设置、单行联动、同名文件隔离以及任务重试。
+草案中的类型示例通过了 TypeScript 严格模式检查。用 Node.js 运行文中的扩展和组件示例，模拟内核调度，确认初始层级 `1`、`2`、`3` 分别读取 1、3、4 次。浏览两页照片后整目录下载并排除第 2 张，模拟中只多读取 98 页，得到 9,999 个不同的文件。以下项目仍需在实际实现中验证。
+
+- 在浏览器本机通道、远程 HTTP 与 Flutter 验证两种解析结果。覆盖带 `previewId` 的完整列表、第一页只有目录、只有文件且无续页、空页仍有续页等场景。
+- 核对三个初始层级的请求数。验证勾选和取消不会多读一页，浏览后下载能复用成功页，根目录全选、排除子树、单独重新选择和失败重试都不漏选、不重复。
+- 验证原事件结束后的闭包可用性、跨预览隔离、失效与重复关闭。用 1 万个文件实测选项预览、请求传输、批量创建成本和取消时的资源释放。
+
+## 原型截图
+
+以下截图来自早期原型，只展示文件树布局、目录读取、失败重试和路径保留。原型在勾选时立即遍历，本稿将遍历推迟到点击「下载」后。浏览器通过 HTTP 连接本地 Gopeed，按目录标识重新调用解析器。Flutter 组件使用同一模拟仓库 `gopeed-demo` 的数据。
+
+| 打开面板，已加载 2 个文件 | 展开 src，已加载 3 个文件 |
+| --- | --- |
+| ![根目录列出三个折叠目录和两个文件](img/extension-load-files-root.png) | ![展开 src 后显示 components、utils 和 main.ts](img/extension-load-files-expand.png) |
+
+| 旧原型读取 components 失败 | 重试成功，选中 src 下的 6 个文件 |
+| --- | --- |
+| ![失败行给出目录路径和重试按钮](img/extension-load-files-retry.png) | ![选中六个文件后可以确认下载](img/extension-load-files-selected.png) |
+
+这次浏览器测试依次请求了 `root → src → components（失败）→ components（重试）→ utils → icons`。`docs` 和 `tests` 始终没有被访问。确认前任务数为零，确认后 6 个测试文件下载完成，保留了 `gopeed-demo/src/components/icons/Folder.svg` 等相对路径。
+
+[查看 Flutter 窄屏截图](img/extension-load-files-mobile.png)
+
+![Flutter 桌面文件树显示已选 6 个文件，已加载 8 个文件](img/extension-load-files-desktop.png)
