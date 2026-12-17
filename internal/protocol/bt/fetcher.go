@@ -247,6 +247,12 @@ func (f *Fetcher) Pause() (err error) {
 	return
 }
 
+// Finish stops seeding and disconnects the torrent while leaving the
+// completed task record and downloaded files untouched.
+func (f *Fetcher) Finish() error {
+	return f.Close()
+}
+
 func (f *Fetcher) Close() (err error) {
 	f.closeOnce.Do(func() {
 		f.torrentDropFunc()
