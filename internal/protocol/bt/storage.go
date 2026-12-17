@@ -69,6 +69,34 @@ func (s *deferredFileStorage) pieceError() error {
 	return s.pieceErrors.err()
 }
 
+// retryVerification reports which pieces should be checked again when Start
+// retries after storage state transition errors. Known pieces are re-checked
+// as on a fresh bind, and any piece with a recorded error is included even if
+// its hash arrived later.
+func (s *deferredFileStorage) retryVerification() []bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	pieces := append([]bool(nil), s.knownHashes...)
+	for _, index := range s.pieceErrors.indexes() {
+		if index >= 0 && index < len(pieces) {
+			pieces[index] = true
+		}
+	}
+	return pieces
+}
+
+// closeWriters drops cached file handles so a retry verifies the files the
+// user left on disk instead of handles to replaced or removed files.
+func (s *deferredFileStorage) closeWriters() error {
+	s.mu.RLock()
+	closeWriters := s.torrent.CloseWriters
+	s.mu.RUnlock()
+	if closeWriters == nil {
+		return nil
+	}
+	return closeWriters()
+}
+
 func (s *deferredFileStorage) bind(opts storage.NewFileClientOpts) ([]bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -127,6 +155,17 @@ func (t *pieceErrorTracker) record(piece int, err error) {
 		t.errs = make(map[int]error)
 	}
 	t.errs[piece] = err
+}
+
+func (t *pieceErrorTracker) indexes() []int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	indexes := make([]int, 0, len(t.errs))
+	for index := range t.errs {
+		indexes = append(indexes, index)
+	}
+	sort.Ints(indexes)
+	return indexes
 }
 
 func (t *pieceErrorTracker) err() error {

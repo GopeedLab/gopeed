@@ -549,6 +549,71 @@ func TestBTDownloadExistingFinalAndPartConflictDoesNotReportDone(t *testing.T) {
 	}
 }
 
+func TestBTDownloadConflictRetryRecovers(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		resolve func(t *testing.T, finalPath, partPath string, correct []byte)
+	}{
+		{
+			name: "remove part and restore correct final",
+			resolve: func(t *testing.T, finalPath, partPath string, correct []byte) {
+				if err := os.Remove(partPath); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(finalPath, correct, 0600); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+		{
+			name: "remove conflicting final and keep part",
+			resolve: func(t *testing.T, finalPath, _ string, _ []byte) {
+				if err := os.Remove(finalPath); err != nil {
+					t.Fatal(err)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newBTFixture(t, map[string][]byte{"": btPayload(128*1024, "conflict-retry")}, 0)
+			dir := t.TempDir()
+			finalPath := filepath.Join(dir, "payload.bin")
+			partPath := finalPath + ".part"
+			damaged := append([]byte(nil), fixture.Files["payload.bin"]...)
+			damaged[20000] ^= 0xff
+			if err := os.WriteFile(finalPath, damaged, 0600); err != nil {
+				t.Fatal(err)
+			}
+			stale := btPayload(len(damaged), "stale-part")
+			if err := os.WriteFile(partPath, stale, 0600); err != nil {
+				t.Fatal(err)
+			}
+			f := btDownloadFetcher(t, nil)
+			btResolve(t, f, fixture.Magnet)
+			f.Meta().Opts = &base.Options{Path: dir}
+			if err := f.Start(); !errors.Is(err, os.ErrExist) {
+				t.Fatalf("first Start error = %v, want file-exists conflict", err)
+			}
+			if err := f.Start(); !errors.Is(err, os.ErrExist) {
+				t.Fatalf("retry before resolving conflict = %v, want file-exists conflict", err)
+			}
+			if got := mustReadFile(t, finalPath); !bytes.Equal(got, damaged) {
+				t.Fatal("existing final file was modified")
+			}
+			if got := mustReadFile(t, partPath); !bytes.Equal(got, stale) {
+				t.Fatal("existing part file was modified")
+			}
+			tc.resolve(t, finalPath, partPath, fixture.Files["payload.bin"])
+			btStart(t, f)
+			btAwaitDone(t, f)
+			fixture.AssertFiles(t, dir)
+			if fileExists(partPath) {
+				t.Fatal("part file remains after retry completed")
+			}
+		})
+	}
+}
+
 func mustReadFile(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)

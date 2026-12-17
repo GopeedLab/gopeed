@@ -175,6 +175,19 @@ func (f *Fetcher) Start() (err error) {
 	if err != nil {
 		return err
 	}
+	if hashes == nil && f.storage.pieceError() != nil {
+		// A previous Start failed on a storage state transition error, such as
+		// a part file that could not be promoted over an existing final file.
+		// Stop writes and re-verify after dropping cached handles so
+		// MarkComplete or MarkNotComplete re-evaluates the conflict against
+		// the files the user left behind, clearing the error only if that
+		// transition succeeds.
+		f.torrent.DisallowDataDownload()
+		if err := f.storage.closeWriters(); err != nil {
+			return fmt.Errorf("torrent storage failed: %w", err)
+		}
+		hashes = f.storage.retryVerification()
+	}
 	if hashes != nil {
 		// File storage infers completion from final file names and sizes. Verify
 		// before publishing that state, or peers can see an unverified file as
