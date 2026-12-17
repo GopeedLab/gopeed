@@ -40,6 +40,7 @@ import '../../../home/presentation/widgets/primary_rail.dart';
 import '../../application/settings_controller.dart';
 import '../widgets/app_update_dialog.dart';
 import '../widgets/download_categories_setting.dart';
+import '../widgets/domain_header_rules_setting.dart';
 import '../widgets/mcp_agent_setup.dart';
 import '../widgets/settings_language_select.dart';
 import '../widgets/settings_startup_window_select.dart';
@@ -589,6 +590,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: _TextSettingControl(
                       fieldKey: const ValueKey('http-user-agent-input'),
                       controller: _httpUserAgentController,
+                    ),
+                  ),
+                  SettingsItem(
+                    title: context.l10n.domainHeaderRules,
+                    subtitle: context.l10n.domainHeaderRulesDescription,
+                    child: DomainHeaderRulesControl(
+                      rules: config.domainHeaderRules,
+                      onChanged: (rules) => _mutateConfig((next) => next.domainHeaderRules = rules),
                     ),
                   ),
                   SettingsItem(

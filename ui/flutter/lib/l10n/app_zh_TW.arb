@@ -503,5 +503,17 @@
   "taskGroupDeleteImpact": "將影響 {taskCount} 個下載任務和 {fileCount} 個檔案。",
   "runInBackground": "背景執行",
   "downloadBackgroundHint": "關閉此視窗不會中斷下載任務。",
-  "extensionPasswordLeaveBlank": "留空表示保持已儲存的密碼"
+  "extensionPasswordLeaveBlank": "留空表示保持已儲存的密碼",
+  "domainHeaderRules": "網域請求標頭規則",
+  "domainHeaderRulesDescription": "為符合的網域加入自訂 HTTP 請求標頭，任務本身的標頭優先。",
+  "domainHeaderRulesEmpty": "暫無網域請求標頭規則",
+  "addDomainHeaderRule": "新增網域請求標頭規則",
+  "editDomainHeaderRule": "編輯網域請求標頭規則",
+  "domainHeaderDomain": "網域",
+  "domainHeaderDomainHint": "example.com 或 *.example.org",
+  "addHeader": "新增標頭",
+  "domainHeaderInvalidDomain": "請輸入 example.com 或 *.example.org 格式的網域",
+  "domainHeaderNameInvalid": "標頭名稱包含無效字元",
+  "domainHeaderValueInvalid": "標頭值只能為單行",
+  "domainHeaderDuplicateName": "標頭名稱重複"
 }
