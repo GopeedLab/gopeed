@@ -22,7 +22,7 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 ## 使用场景与实测截图
 
-截图来自本地原型，展示网页入口与原生文件树的操作。截图中的联动沿用原型现有的静态规则。新版文件回调仍待两端接入。
+配套实现见 [浏览器扩展 #123](https://github.com/GopeedLab/browser-extension/pull/123)、[Gopeed JS 与开发 Skill #6](https://github.com/GopeedLab/gopeed-js/pull/6) 和 [B 站扩展 #15](https://github.com/monkeyWie/gopeed-extension-bilibili/pull/15)。目录懒加载由 [#1804](https://github.com/GopeedLab/gopeed/pull/1804) 单独跟进。
 
 ### 在 B 站视频页调用 Gopeed 的解析扩展
 
@@ -138,7 +138,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 #### 解析请求与结果
 
-以下是本期目标接口。Go 和 Flutter 沿用 `ResolveTask` 作为请求模型，JSON 结构与 TypeScript 的 `CreateResolve` 一致。当前原型与目标接口的差异见[验证状态](#本次设计的验证状态)。
+Go 和 Flutter 沿用 `ResolveTask` 作为请求模型，JSON 结构与 TypeScript 的 `CreateResolve` 一致。详见[验证状态](#本次设计的验证状态)。
 
 ```ts
 import type { DownloadValue, ReqExtra, RequestProxy, Resource } from '@gopeed/types'
@@ -225,14 +225,14 @@ interface ResolveResult {
 
 ### 本期 API 变更清单
 
-网页按钮和客户端调用同一个解析接口。下表列出三项新增接口和两项调整了请求参数的接口。文件回调和两项动态预览接口仍在设计中，[验证范围](#验证范围)区分了原型实测与待接入部分。
+网页按钮和客户端调用同一个解析接口。下表列出三项新增接口和两项调整了请求参数的接口。
 
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
 | [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
 | [`POST /api/v1/resolve`](#定向解析) | 调整 | 顶层结构不变。`req.extension.identity` 限定参与的扩展。`req.extension.fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮禁用回退并传入 `req.browser.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
-| [`POST /api/v1/resolve/options`](#预览更新协议) | 新增，待接入 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
-| [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增，待接入 | 释放本次交互的回调和运行时引用，可以重复调用。 |
+| [`POST /api/v1/resolve/options`](#预览更新协议) | 新增 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
+| [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增 | 释放本次交互的回调和运行时引用，可以重复调用。 |
 | [`PUT /api/v1/extensions/{identity}/settings`](#保存扩展偏好) | 调整 | 多选字段接受同类型字符串数组或数字数组，仍按字段名部分更新。 |
 
 以下能力沿用现有接口，变化集中在传递的数据上。
@@ -672,7 +672,7 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 **哪些信息会在点击前发送？** 浏览器先检查顶层文档、接管开关和站点排除列表。通过检查后，后台只发送 HTTP(S) 地址的协议、主机、端口和完整路径，去掉查询参数和片段，不附带网页 Cookie 或页面 UA。远程模式下，即使没有命中按钮，所选服务也会收到这些路径。路径本身可能含有私人信息。
 
-浏览器后台只对同一连接、同一来源和路径复用匹配结果，原型缓存 30 秒。切换站点或路径会重新匹配。桌面端未运行时不唤醒。不支持该接口时不挂载按钮，也不读取扩展管理列表。
+浏览器后台只对同一连接、同一来源和路径复用匹配结果，缓存 30 秒。切换站点或路径会重新匹配。桌面端未运行时不唤醒。不支持该接口时不挂载按钮，也不读取扩展管理列表。
 
 **点击时重新匹配。** 后台仍然只用原页面的来源和路径查找按钮，确认当前扩展及锚点依然有效。声明 `source` 时，浏览器从点击的那一行重新读取目标链接。只有在解析时才发送该链接。
 
@@ -733,7 +733,7 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 
 ### 预览更新协议
 
-以下是拟新增的接口。浏览器后台走本机 v2 或远程 HTTP，Flutter 调用同一套 Gopeed API。静态列表在客户端直接处理。动态选项一次修改最多发一次预览请求，客户端只交换数据。
+浏览器后台走本机 v2 或远程 HTTP，Flutter 调用同一套 Gopeed API。静态列表在客户端直接处理。动态选项一次修改最多发一次预览请求，客户端只交换数据。
 
 | 时机 | 交换的数据 |
 | --- | --- |
@@ -931,16 +931,18 @@ sequenceDiagram
 
 ### 本次设计的验证状态
 
-**文档和原型的差异。** 本文的目标协议把入口放在 `req.browser.anchor`，把标识、回退策略和选值放在 `req.extension`。下方原型实测使用旧的字段布局，锚点也尚未随任务保存。截图中的联动由原型字段 `enabledWhen` 和候选项的 `fileName` 实现。目标 API 统一由文件回调处理联动。
+**本次代码验证。** Go 内核与两个客户端已使用 `req.browser.anchor` 和 `req.extension`。Chromium 通过本机 v2 解析 B 站第 27 P，切换画质和仅音频后提交了 `.m4a` 任务，选项仅含 `audioOnly: true`，随后释放预览。远程 HTTP 模式验证了 42 个分 P 的批量改选与单行覆盖。当前轮次的真实任务在队列暂停时创建，未下载整集。下方早期原型测试单独记录。
+
+**旧内核兼容性。** 在 Gopeed v2.0.0 和 v2.0.0-beta.4 标签的内核中加载 B 站扩展 2.2.0。使用匿名会话解析第 27 P，序列化并恢复文件请求，运行 `onStart` 后读取音视频合并流前 4096 字节，确认 MP4 文件头。旧版保留粘贴链接和默认画质下载，新版提供网页入口及交互选项。
 
 | 范围 | 结果 |
 | --- | --- |
 | 请求示例与类型 | 按本草案的目标类型在隔离环境中使用 TypeScript 严格检查。普通粘贴、定向解析、禁用回退、网页按钮和独立文件任务的示例均通过。另用 Node.js 检查了按钮请求、入口分支和 `onStart` 读取最终选值。实际内核的继承和重启恢复仍需联调。 |
 | 文件选项示例 | 在隔离的 Gopeed JS 引擎中直接执行上文的 `makePart` 示例。模拟轨道依次选择 360P、HDR、仅音频、常规，返回的可见字段数依次为 3、2、1、3，恢复的画质编号为 `16`。另用 Node.js 检查批量偏好、单行覆盖和布尔开关。 |
 | 内核与传输可行性 | 隔离测试中，Gopeed 的 JS 引擎在解析结束后仍能执行保留的命名闭包，本地 HTTP 测试服务能将单行和批量结果作为 JSON 返回。这只验证了执行和传输可行性。 |
-| 仍需接入 | Go、JS、浏览器与 Flutter 的 `Request` 类型同步、逐文件继承和持久化，文件级回调、预览更新与释放接口、过期处理、两端编辑并发和正式 SDK 类型。下表记录的是现有原型的验证结果。 |
+| 本次集成 | Go API 与预览生命周期测试、SDK 类型及传输测试、浏览器 54 项测试和 Flutter 91 项相关测试通过。完整桌面应用和真实 HDR 仍需验收。 |
 
-### 本地原型实测
+### 早期原型及独立场景验证
 
 使用未登录的独立 Chromium 配置，在 [B 站的 42 集公开视频](https://www.bilibili.com/video/BV1BJ4m1e7g8/) 上测试浏览器扩展、B 站扩展与 Gopeed 内核。测试覆盖了远程模式下的 HTTP 接口与本机 Native Messaging v2 两条路径。锚点测试使用实际编译的 Native Host，桌面应用的 IPC 转发由隔离测试服务模拟。B 站网页截图来自实站，双扩展截图来自独立测试页。原生截图由 Flutter 组件测试渲染，输入来自普通解析接口，封面使用同一批返回地址下载的图片。完整桌面应用、冷启动和 Firefox 实站尚未联调。
 
