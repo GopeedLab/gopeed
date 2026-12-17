@@ -3,7 +3,10 @@ package bt
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"os"
+	"sort"
 	"sync"
 
 	g "github.com/anacrolix/generics"
@@ -21,6 +24,7 @@ type deferredFileStorage struct {
 	knownHashes []bool
 	owner       storage.ClientImplCloser
 	torrent     storage.TorrentImpl
+	pieceErrors pieceErrorTracker
 	closed      bool
 }
 
@@ -45,13 +49,24 @@ func (s *deferredFileStorage) OpenTorrent(ctx context.Context, info *metainfo.In
 				// completion and updates the library's piece request priorities.
 				return metadataPiece{known: hash.Ok}
 			}
+			var piece storage.PieceImpl
 			if s.torrent.PieceWithHash != nil {
-				return s.torrent.PieceWithHash(p, hash)
+				piece = s.torrent.PieceWithHash(p, hash)
+			} else {
+				piece = s.torrent.Piece(p)
 			}
-			return s.torrent.Piece(p)
+			return trackedPiece{PieceImpl: piece, tracker: &s.pieceErrors, index: p.Index(), length: p.Length()}
 		},
 		Close: s.Close,
 	}, nil
+}
+
+// pieceError reports storage state transition failures that the library logs
+// and ignores, such as a part file that cannot be promoted over an existing
+// final file. Reporting completion while such an error is pending would leave
+// stale final data behind.
+func (s *deferredFileStorage) pieceError() error {
+	return s.pieceErrors.err()
 }
 
 func (s *deferredFileStorage) bind(opts storage.NewFileClientOpts) ([]bool, error) {
@@ -94,6 +109,71 @@ func (s *deferredFileStorage) Close() error {
 		err = s.torrent.Close()
 	}
 	return errors.Join(err, s.owner.Close())
+}
+
+type pieceErrorTracker struct {
+	mu   sync.Mutex
+	errs map[int]error
+}
+
+func (t *pieceErrorTracker) record(piece int, err error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if err == nil {
+		delete(t.errs, piece)
+		return
+	}
+	if t.errs == nil {
+		t.errs = make(map[int]error)
+	}
+	t.errs[piece] = err
+}
+
+func (t *pieceErrorTracker) err() error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if len(t.errs) == 0 {
+		return nil
+	}
+	indexes := make([]int, 0, len(t.errs))
+	for index := range t.errs {
+		indexes = append(indexes, index)
+	}
+	sort.Ints(indexes)
+	errs := make([]error, 0, len(indexes))
+	for _, index := range indexes {
+		errs = append(errs, fmt.Errorf("piece %d: %w", index, t.errs[index]))
+	}
+	return errors.Join(errs...)
+}
+
+// trackedPiece forwards piece I/O and records MarkComplete/MarkNotComplete
+// failures. The library logs those errors without exposing them through its
+// completion API, so the fetcher must retain them itself.
+type trackedPiece struct {
+	storage.PieceImpl
+	tracker *pieceErrorTracker
+	index   int
+	length  int64
+}
+
+func (p trackedPiece) MarkComplete() error {
+	err := p.PieceImpl.MarkComplete()
+	p.tracker.record(p.index, err)
+	return err
+}
+
+func (p trackedPiece) MarkNotComplete() error {
+	err := p.PieceImpl.MarkNotComplete()
+	p.tracker.record(p.index, err)
+	return err
+}
+
+func (p trackedPiece) WriteTo(w io.Writer) (int64, error) {
+	if writer, ok := p.PieceImpl.(io.WriterTo); ok {
+		return writer.WriteTo(w)
+	}
+	return io.CopyN(w, io.NewSectionReader(p, 0, p.length), p.length)
 }
 
 type metadataPiece struct {

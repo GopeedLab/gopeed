@@ -1,7 +1,9 @@
 package bt
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -503,6 +505,62 @@ func TestBTRepairCorruptedExistingFile(t *testing.T) {
 	btStart(t, f)
 	btAwaitDone(t, f)
 	fixture.AssertFiles(t, dir)
+}
+
+func TestBTDownloadExistingFinalAndPartConflictDoesNotReportDone(t *testing.T) {
+	fixture := newBTFixture(t, map[string][]byte{"": btPayload(128*1024, "conflict")}, 0)
+	dir := t.TempDir()
+	finalPath := filepath.Join(dir, "payload.bin")
+	partPath := finalPath + ".part"
+	damaged := append([]byte(nil), fixture.Files["payload.bin"]...)
+	damaged[20000] ^= 0xff
+	if err := os.WriteFile(finalPath, damaged, 0600); err != nil {
+		t.Fatal(err)
+	}
+	stale := btPayload(len(damaged), "stale-part")
+	if err := os.WriteFile(partPath, stale, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f := btDownloadFetcher(t, nil)
+	btResolve(t, f, fixture.Magnet)
+	f.Meta().Opts = &base.Options{Path: dir}
+	startErr := f.Start()
+	if startErr == nil {
+		done := make(chan error, 1)
+		go func() { done <- f.Wait() }()
+		select {
+		case err := <-done:
+			if err == nil && f.isDone() {
+				t.Fatalf("conflicting final and .part reported done; final content correct=%v, part exists=%v", bytes.Equal(mustReadFile(t, finalPath), fixture.Files["payload.bin"]), fileExists(partPath))
+			}
+			t.Fatalf("Start succeeded and Wait returned %v; want final/.part conflict rejected", err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("Start succeeded and Wait did not finish; want final/.part conflict rejected")
+		}
+	}
+	if !errors.Is(startErr, os.ErrExist) {
+		t.Fatalf("Start error = %v, want file-exists conflict", startErr)
+	}
+	if got := mustReadFile(t, finalPath); !bytes.Equal(got, damaged) {
+		t.Fatal("existing final file was modified")
+	}
+	if got := mustReadFile(t, partPath); !bytes.Equal(got, stale) {
+		t.Fatal("existing part file was modified")
+	}
+}
+
+func mustReadFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }
 
 func TestBTPatchSelectionWhilePaused(t *testing.T) {

@@ -212,6 +212,9 @@ func (f *Fetcher) Start() (err error) {
 			f.torrent.Piece(i).UpdateCompletion()
 		}
 	}
+	if err := f.storage.pieceError(); err != nil {
+		return fmt.Errorf("torrent storage failed: %w", err)
+	}
 
 	files := f.torrent.Files()
 	// If the user does not specify the file to download, all files will be downloaded by default
@@ -553,7 +556,15 @@ func (f *Fetcher) Wait() error {
 func (f *Fetcher) finishDownload() (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.torrentReady.Load() || f.meta.Opts == nil || len(f.meta.Opts.SelectFiles) == 0 || !f.isDoneLocked() {
+	if !f.torrentReady.Load() || f.meta.Opts == nil || len(f.meta.Opts.SelectFiles) == 0 {
+		return false, nil
+	}
+	if f.storage != nil {
+		if err := f.storage.pieceError(); err != nil {
+			return false, fmt.Errorf("torrent storage failed: %w", err)
+		}
+	}
+	if !f.isDoneLocked() {
 		return false, nil
 	}
 	selected := make(map[int]bool, len(f.meta.Opts.SelectFiles))
@@ -640,6 +651,9 @@ func (f *Fetcher) isDone() bool {
 
 func (f *Fetcher) isDoneLocked() bool {
 	if f.meta.Opts == nil || f.torrent == nil {
+		return false
+	}
+	if f.storage != nil && f.storage.pieceError() != nil {
 		return false
 	}
 	for _, index := range f.meta.Opts.SelectFiles {
