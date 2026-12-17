@@ -222,12 +222,12 @@ const neither: ResolveResource = { name: 'src', size: 0, range: false }
 
 ### 文件树如何识别懒加载
 
-**客户端看 `res.lazyFiles`，文件树组件看有没有传入 `onLoadPage`。** `loadFiles` 是留在扩展运行时的 JS 函数。内核调用一次 `loadFiles({})`，把根目录第一页放进 `res.lazyFiles`。客户端直接展示这一页。
+**客户端看 `res.lazyFiles`，文件树组件看有没有传入 `onLoadFiles`。** `loadFiles` 是留在扩展运行时的 JS 函数。内核调用一次 `loadFiles({})`，把根目录第一页放进 `res.lazyFiles`。客户端直接展示这一页。
 
 | 扩展设置 | `POST /api/v1/resolve` 返回 | 客户端如何接入文件树 |
 | --- | --- | --- |
 | `ctx.res.files` | `data.res.files` 完整文件数组 | 按文件的 `path` 建树，展开和收起都在本地完成。 |
-| `ctx.res.loadFiles` | `data.previewId` 和 `data.res.lazyFiles` 根目录第一页 | 挂载这一页，给文件树传入 `onLoadPage`。 |
+| `ctx.res.loadFiles` | `data.previewId` 和 `data.res.lazyFiles` 根目录第一页 | 挂载这一页，给文件树传入 `onLoadFiles`。 |
 
 `previewId` 也用于完整列表的动态文件选项。`initialLevel` 在两种模式下都能设置。`folderId` 标识目录，`nextCursor` 只说明**当前目录**还有下一页。即使根目录没有续页，下面的「照片」仍可按需展开。
 
@@ -293,7 +293,7 @@ type ResolveResult = { suggestedDownloadDir?: string } & (
 
 ### 文件树组件
 
-下面用 JS 示意客户端控制器如何把解析结果接给文件树。每个来源创建一次数据源，后续通过行更新通知组件。`onLoadPage?: (folderKey: string) => Promise<void>` 是客户端本地回调。浏览器面板通过消息通知后台加载，Flutter 由控制器直接调用内核 API。
+下面用 JS 示意客户端控制器如何把解析结果接给文件树。每个来源创建一次数据源，后续通过行更新通知组件。`onLoadFiles?: (folderKey: string) => Promise<void>` 是客户端本地回调。浏览器面板通过消息通知后台加载，Flutter 由控制器直接调用内核 API。
 
 ```js
 function treeProps({ previewId, res }) {
@@ -305,7 +305,7 @@ function treeProps({ previewId, res }) {
   return {
     rows: source.rows,
     initialLevel: res.initialLevel ?? 1,
-    onLoadPage: (folderKey) => source.loadPage(folderKey)
+    onLoadFiles: (folderKey) => source.loadFiles(folderKey)
   }
 }
 ```
@@ -314,7 +314,7 @@ function treeProps({ previewId, res }) {
 
 | 目录行状态 | 文件树行为 |
 | --- | --- |
-| `unloaded` | 展开时调用 `onLoadPage(folderKey)` 读取第一页。 |
+| `unloaded` | 展开时调用 `onLoadFiles(folderKey)` 读取第一页。 |
 | `loading` | 显示进度，同一页只请求一次。 |
 | `loaded` 且 `hasMore` | 有 `nextCursor`。在直接子项末尾显示「加载更多」，滚动接近或手动点击时调用同一回调。 |
 | `loaded` 且无 `hasMore` | 收起再展开只用缓存。子项为空时隐藏展开箭头。 |
