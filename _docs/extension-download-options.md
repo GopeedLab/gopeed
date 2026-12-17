@@ -63,6 +63,14 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 ![第一集直接选择 360P，第二集打开仅下载音频开关](img/extension-browser-bilibili-parts.png)
 
+悬停封面可放大查看。也可以点封面，或聚焦后按 Enter。预览不改变勾选，移开鼠标、滚动列表或按 Esc 会收起大图。
+
+![在文件树旁预览封面](img/extension-browser-bilibili-preview.png)
+
+提交期间列表保持原位，下载按钮显示进度。全部任务添加成功后立即关闭弹窗，页面底部提示约两秒后消失。部分成功、失败或结果不确定时保留弹窗说明。
+
+![添加成功后的页面提示](img/extension-browser-bilibili-success.png)
+
 **面板跟随浏览器扩展的主题设置**。选择明亮或暗黑时，面板使用对应的 Gopeed 配色。选择跟随系统时，面板随系统外观切换。切换主题无需重新解析，勾选、目录展开状态、选项值和滚动位置都会保留。
 
 ![同一份选择切换到暗黑主题，第一集仍为 360P，第二集仍为仅音频](img/extension-browser-bilibili-dark.png)
