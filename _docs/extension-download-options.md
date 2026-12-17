@@ -18,7 +18,7 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 下载选项的需求见 [YouTube 扩展议题 #22](https://github.com/monkeyWie/gopeed-extension-youtube/issues/22) 和 [YouTube 扩展 PR #23](https://github.com/monkeyWie/gopeed-extension-youtube/pull/23)，媒体处理背景见 [Gopeed #1720](https://github.com/GopeedLab/gopeed/pull/1720)。
 
-[实测截图](#使用场景与实测截图) · [API 变更清单](#本期-api-变更清单) · [网页锚点](#锚点声明) · [解析选项](#解析协议) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
+[实测截图](#使用场景与实测截图) · [类型与流程](#api-类型与调用流程) · [API 变更清单](#本期-api-变更清单) · [网页锚点](#锚点声明) · [解析选项](#解析协议) · [客户端 API](#客户端-api) · [内核与客户端实现](#内核与客户端实现) · [验证范围](#验证范围)
 
 ## 使用场景与实测截图
 
@@ -123,6 +123,50 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 在 manifest 顶层的 `browser.anchors` 中声明网页入口，在同一扩展的 `scripts` 中提供 `onResolve`。扩展可以为浏览器与原生客户端返回同一份文件和选项。
 
+### API 类型与调用流程
+
+**浏览器和 Flutter 共用解析、预览和任务创建。** 浏览器多做两步，先按页面地址匹配按钮，再从点击位置取得待解析的链接。客户端粘贴链接可直接从第 2 步开始。
+
+| 阶段 | 调用与类型 | 处理规则 |
+| --- | --- | --- |
+| 1. 匹配页面 | `matchBrowserAnchors({ url }) → MatchedAnchor[]` | Go 按 `browser.anchors[].urls` 和 `excludeUrls` 返回按钮声明与提供方。浏览器监听 DOM，按 `mounts` 挂载。此时不执行解析脚本。 |
+| 2. 解析链接 | `resolve(CreateResolve) → ResolveResult` | `extension` 只给内核调度使用。扩展从 `ctx.req` 读取目标、请求头和可选的按钮 ID。Go 用目标 URL 匹配 `onResolve`。 |
+| 3. 生成文件树 | 扩展的 `ResolveResource` → 客户端的 `Resource` | 扩展写入 `ctx.res`。若文件声明回调，Go 保留函数并计算首屏。客户端只收到可序列化的数据。浏览器后台只把展示字段交给面板。 |
+| 4. 调整选项 | `{ previewId, batch, files: [{ index, overrides }] }` → 更新行或逐行错误 | 静态选项本地计算。存在动态回调时，一次发送受影响的行，内核按原始索引执行对应的 `file.onOptionsChange`。 |
+| 5. 确认下载 | `createTaskBatch(CreateTaskBatch) → CreateTaskBatchResult` | 按勾选项复制各自的 `file.req`，写入有效选值和保存名。创建完成或放弃时释放预览。 |
+| 6. 启动或重试 | `onStart({ task })` | 扩展从 `task.meta.req.extensionOptions` 读取任务选值，校验可用性并按需更新下载地址。任务可以在预览过期和服务重启后继续执行。 |
+
+#### 解析请求与结果
+
+以下是本期目标接口。Go 和 Flutter 沿用 `ResolveTask` 作为请求模型，JSON 结构与 TypeScript 的 `CreateResolve` 一致。当前原型与目标接口的差异见[验证状态](#本次设计的验证状态)。
+
+```ts
+import type { Request, Resource } from '@gopeed/types'
+
+interface CreateResolve {
+  id?: string
+  req: Request
+  extension?: {
+    identity?: string
+    fallback?: boolean
+  }
+}
+
+interface ResolveResult {
+  id: string
+  res: Resource
+  suggestedDownloadDir?: string
+  previewId?: string
+}
+```
+
+- **调度策略**只在本次解析生效。普通请求省略 `extension` 或传入 `{}` 时沿用原有解析顺序。Go 需区分省略和显式的 `false`，可用 `*bool` 表达 `fallback`。传入 `req.anchor` 时必须有 `extension.identity`，SDK 和内核都校验这项跨字段约束。
+- **两处 `req` 各有用途。** 输入的 `req.url` 是待解析链接，`req.anchor.id` 标识网页动作。网页入口或带选项的文件必须返回独立的下载请求 `file.req`。创建任务时从后者复制，保留下载所需的参数，移除临时锚点。
+- **选项声明和选值分开保存。** `settings` 是长期偏好，`res.options` 和 `file.options` 描述本次可选项。`req.extensionOptions` 的类型为 `Record<string, DownloadValue>`，只存按字段名索引的有效值。`DownloadValue` 支持 `string | number | boolean | string[] | number[]`。单行手动值优先，其次是该文件支持的批量值，最后是文件默认值。最终文件名写入 `opts.name`。
+- **标识按生命周期使用。** 顶层 `id` 支持取消解析。普通协议返回的非空 `ResolveResult.id` 可作为创建任务的 `rid`。带独立文件请求的扩展结果直接用 `file.req` 创建。只有动态结果需要 `previewId`，它与文件原始 `index` 一起定位回调，不能用作 `rid`。
+
+举例来说，批量选择 360P，再把第 2 P 改为仅音频。第 2 P 的回调收到合并后的选值，返回新的 `.m4a` 文件名和可见字段。画质保留在编辑状态中以便切回视频，确认下载时该行仅写入 `{ audioOnly: true }`。后续重试无需重新打开文件树。
+
 ### 本期 API 变更清单
 
 网页按钮和客户端调用同一个解析接口。下表列出三项新增接口和两项调整了请求参数的接口。文件回调和两项动态预览接口仍在设计中，[验证范围](#验证范围)区分了原型实测与待接入部分。
@@ -130,7 +174,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
 | [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
-| [`POST /api/v1/resolve`](#定向解析) | 调整 | `identity` 限定参与的扩展。`fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮传 `fallback: false` 和 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
+| [`POST /api/v1/resolve`](#定向解析) | 调整 | `extension.identity` 限定参与的扩展。`extension.fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮禁用回退并传入 `req.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
 | [`POST /api/v1/resolve/options`](#预览更新协议) | 新增，待接入 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
 | [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增，待接入 | 释放本次交互的回调和运行时引用，可以重复调用。 |
 | [`PUT /api/v1/extensions/{identity}/settings`](#保存扩展偏好) | 调整 | 多选字段接受同类型字符串数组或数字数组，仍按字段名部分更新。 |
@@ -207,7 +251,7 @@ B 站视频页的左右两组操作都可见时，「下载视频」紧靠「稿
 
 | 锚点字段 | 约定 |
 | --- | --- |
-| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。宿主用 `identity` 定位扩展，用 `req.anchor.id` 核对该按钮的声明。脚本可用 `ctx.req.anchor?.id` 区分动作。 |
+| `id` | 必填，非空，在该扩展的 `browser.anchors` 内唯一。解析时宿主用 `extension.identity` 定位扩展，用 `req.anchor.id` 核对该按钮的声明。脚本可用 `ctx.req.anchor?.id` 区分动作。 |
 | `urls`、`excludeUrls` | `urls` 必填，至少一个页面匹配规则。`excludeUrls` 可选，排除优先。两者只用于页面匹配。 |
 | `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得合法 HTTP(S) 地址的规则。 |
 | `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
@@ -528,7 +572,7 @@ gopeed.events.onStart(async ({ task }) => {
 | --- | --- |
 | 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
 | 扩展 SDK | `gopeed` 的 `ResolveFile` 可持有函数。`@gopeed/types`、REST 和 OpenAPI 只描述可序列化的预览与请求。 |
-| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ identity, fallback: false, req: { url, anchor: { id }, extra: { header } } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
+| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后调用 `client.resolve({ req: { url, anchor: { id: anchor.id }, extra: { header } }, extension: { identity, fallback: false } })`。后台保留完整请求、预览标识和最后一次有效结果。 |
 | 两端文件树 | 静态选项在本地处理。动态选择使用[同一个更新和释放接口](#预览更新协议)。按返回的字段渲染，确认时提交当前有效值。 |
 | 开发 Skill | `skills/gopeed-dev/references/anchors.md` 区分静态和动态示例，`references/rest.md` 说明如何更新预览、提交和释放。 |
 
@@ -578,25 +622,24 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 普通粘贴、指定扩展和点击网页按钮共用 `POST /api/v1/resolve`。JS 客户端仍调用 `client.resolve()`。
 
-- `identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
-- `fallback` 是可选布尔值，默认 `true`。**回退只指转交给 HTTP 等普通协议解析器。** 当扩展未命中或没有返回可下载内容时，`true` 允许继续普通解析，`false` 直接返回业务错误。它不改变扩展的选择或执行顺序。
-- `req.anchor` 只描述触发本次解析的网页按钮。提供该字段时，必须同时指定所属扩展的 `identity`。扩展通过 `ctx.req.anchor?.id` 读取动作 ID。请求顶层原有的 `id` 仍标识一次解析。
+- `extension.identity` 限定哪些扩展可以参与解析。省略时，Gopeed 按原有顺序运行所有匹配的扩展。指定后，只在该扩展内按清单顺序运行命中目标的 `onResolve` 脚本。
+- `extension.fallback` 是可选布尔值，默认 `true`。**回退只指转交给 HTTP 等普通协议解析器。** 当扩展未命中或没有返回可下载内容时，`true` 允许继续普通解析，`false` 直接返回业务错误。它不改变扩展的选择或执行顺序。
+- `req.anchor` 只描述触发本次解析的网页按钮。提供该字段时，必须同时在 `extension.identity` 指定所属扩展。扩展通过 `ctx.req.anchor?.id` 读取动作 ID。请求顶层原有的 `id` 仍标识一次解析。
 
 | 请求 | 执行的扩展 | 扩展没有结果时 |
 | --- | --- | --- |
 | `{ req }` | 所有命中的扩展 | 继续普通协议解析，保持旧行为 |
-| `{ identity, req }` | 仅指定的扩展 | 继续普通协议解析 |
-| `{ fallback: false, req }` | 所有命中的扩展 | 返回业务错误 |
-| `{ identity, fallback: false, req }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
+| `{ req, extension: { identity } }` | 仅指定的扩展 | 继续普通协议解析 |
+| `{ req, extension: { fallback: false } }` | 所有命中的扩展 | 返回业务错误 |
+| `{ req, extension: { identity, fallback: false } }` | 仅指定的扩展 | 返回业务错误。网页按钮使用这一行 |
 
-例如，A 和 B 都能解析同一链接。指定 `identity: "A"` 后，如果 A 返回空结果，`fallback: true` 会让 Gopeed 尝试普通协议解析，`fallback: false` 会让接口直接报错。两种情况下都不会再调用 B。
+例如，A 和 B 都能解析同一链接。指定 `extension: { identity: "A" }` 后，如果 A 返回空结果，`fallback: true` 会让 Gopeed 尝试普通协议解析，`fallback: false` 会让接口直接报错。两种情况下都不会再调用 B。
 
-**网页按钮固定发送 `fallback: false`。** 在 B 站视频页点击「下载视频」时，浏览器后台提交以下请求。请求头仅作示例。
+**网页按钮固定发送 `extension: { identity, fallback: false }`。** 在 B 站视频页点击「下载视频」时，浏览器后台提交以下请求。请求头仅作示例。
 
 ```json
 {
-  "identity": "monkeyWie@bilibili",
-  "fallback": false,
+  "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
     "anchor": { "id": "video" },
@@ -609,8 +652,7 @@ Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` �
 
 ```json
 {
-  "identity": "monkeyWie@bilibili",
-  "fallback": false,
+  "extension": { "identity": "monkeyWie@bilibili", "fallback": false },
   "req": {
     "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27",
     "anchor": { "id": "card" },
@@ -623,7 +665,7 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 
 指定扩展不存在、已停用、锚点无效或扩展明确返回业务错误时，接口直接报错。仅在扩展无结果且允许回退时，Gopeed 才尝试普通协议解析，成功后沿用原有的资源 `id`。若其他客户端携带 `req.anchor` 并允许回退，协议解析器只接收目标 URL，不继承浏览器的 Cookie 和 User-Agent。
 
-网页按钮指定 `fallback: false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
+网页按钮将 `extension.fallback` 设为 `false`。扩展未命中或返回空结果时，Gopeed 在启动协议解析前返回业务错误，浏览器显示错误并停止创建任务，避免把网页当作文件。下面是此时的 HTTP 200 响应。
 
 ```json
 { "code": 1000, "msg": "no extension returned downloadable files", "data": null }
@@ -736,7 +778,7 @@ sequenceDiagram
     B->>H: POST /api/v1/extensions/anchors/match 复核当前页按钮
     H-->>B: 仍匹配的按钮及其 Cookie 声明
     B->>B: 校验消息与目标，仅为声明 cookies 的按钮读取 Cookie
-    B->>H: POST /api/v1/resolve 指定 identity、fallback=false 和 req.anchor
+    B->>H: POST /api/v1/resolve 指定 extension.identity、extension.fallback=false 和 req.anchor
     H->>H: 校验所属扩展和锚点，匹配目标 URL
     H->>E: onResolve(ctx) 读取 ctx.req.url 和 ctx.req.anchor.id
     E-->>H: ctx.res
@@ -770,7 +812,7 @@ sequenceDiagram
         C->>B: 关闭预览
     end
     opt 持有 previewId
-        B->>H: 释放预览引用
+        B->>H: DELETE /api/v1/resolve/preview/{previewId}
     end
 ```
 
@@ -827,11 +869,13 @@ sequenceDiagram
 
 ### 本次设计的验证状态
 
+**文档和原型的差异。** 本文按新的 `extension: { identity, fallback }` 结构描述接口。下方实测使用的原型仍在请求顶层传递这两个字段。截图中的联动由原型字段 `enabledWhen` 和候选项的 `fileName` 实现。目标 API 统一由文件回调处理联动，不再暴露这两个字段。
+
 | 范围 | 结果 |
 | --- | --- |
 | 文件选项示例 | 在隔离的 Gopeed JS 引擎中直接执行上文的 `makePart` 示例。模拟轨道依次选择 360P、HDR、仅音频、常规，返回的可见字段数依次为 3、2、1、3，恢复的画质编号为 `16`。另用 Node.js 检查批量偏好、单行覆盖和布尔开关。 |
 | 内核与传输可行性 | 隔离测试中，Gopeed 的 JS 引擎在解析结束后仍能执行保留的命名闭包，本地 HTTP 测试服务能将单行和批量结果作为 JSON 返回。这只验证了执行和传输可行性。 |
-| 仍需接入 | 文件级回调、预览更新与释放接口、过期处理、两端编辑并发和正式 SDK 类型。下表记录的是现有原型的验证结果。 |
+| 仍需接入 | Go、JS、浏览器与 Flutter 的 `extension` 分组，文件级回调、预览更新与释放接口、过期处理、两端编辑并发和正式 SDK 类型。下表记录的是现有原型的验证结果。 |
 
 ### 本地原型实测
 
@@ -866,9 +910,14 @@ sequenceDiagram
 
 ### 实施与验收
 
+**需要跨组件验证的两件事**
+
+1. **回调属于产生它的脚本。** 多个匹配脚本可以先后修改同一个结果。内核需保留每个回调所属的 JS 运行时。后一个脚本替换文件时，内核应释放已失效的回调引用。按最终文件顺序分配索引，预览期间不因排序或过滤改变索引。
+2. **指定扩展只约束本次解析。** `extension.identity` 不随任务保存。`onStart` 沿用任务 URL 和标签的匹配规则。若下载扩展把 Cookie 复制到 `file.req`，需要单独验证任务持久化和后续事件中哪些扩展能读到它，不能从定向解析推断任务阶段已经隔离。
+
 | 组件 | 验收重点 |
 | --- | --- |
-| Gopeed 内核 | 用锚点规则匹配页面，定向解析时只检查指定扩展的脚本。验证排除、禁用、多提供方和无结果时的行为。对同一解析结果共享运行时，覆盖首次计算、部分行失败、异步超时、越权使用其他预览的索引、重复释放、扩展停用与服务重启。释放预览后任务仍可恢复和重试。 |
+| Gopeed 内核 | 用锚点规则匹配页面，定向解析时只检查指定扩展的脚本。验证排除、禁用、多提供方和无结果时的行为。同一脚本创建的文件回调共享该脚本的运行时，覆盖首次计算、部分行失败、异步超时、越权使用其他预览的索引、重复释放、扩展停用与服务重启。释放预览后任务仍可恢复和重试。 |
 | JS SDK 与开发 Skill | 区分 `getExtensions()` 和 `matchBrowserAnchors()` 的返回类型。扩展侧允许文件携带回调。REST 类型和 JSON 均不含函数。验证仅静态选项、布尔开关、回调更新候选和无选项的既有扩展。 |
 | 浏览器扩展 | 验证动态挂载、锚点授权、同页多个入口和页面切换。快速改变选值，旧结果不能覆盖新选择。确认时逐项核对文件名与选值。补齐实际桌面 IPC 和 Firefox 联调。 |
 | Flutter | 检查批量适用数、单行覆盖、取消草稿、手动改名、隐藏后恢复、失败重试与窄屏体验。同一组操作应产生与浏览器一致的任务请求。 |
