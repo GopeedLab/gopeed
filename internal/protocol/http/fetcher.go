@@ -121,6 +121,15 @@ const (
 
 type connectionRole int
 
+// targetFile is the random-access target file of a download. Production uses
+// *os.File; tests substitute a writer whose writes can be held at a chosen
+// point.
+type targetFile interface {
+	WriteAt(p []byte, off int64) (int, error)
+	Truncate(size int64) error
+	Close() error
+}
+
 const (
 	roleResolve connectionRole = iota // Resolve connection: initial probe + temp download
 	rolePrimary                       // Primary connection: first successful takeover from Resolve
@@ -131,10 +140,16 @@ type chunk struct {
 	Begin      int64
 	End        *int64 // nil until an open-ended Range response reveals the total size
 	Downloaded int64
+	// pending is the number of bytes read from the response and handed to a
+	// write that has not finished yet. remain excludes them so a concurrent
+	// chunk split never hands in-flight bytes to another connection. Guarded by
+	// connMu and left out of persisted snapshots: only committed progress is
+	// written to disk.
+	pending int64
 }
 
 func (c *chunk) remain() int64 {
-	return *c.End - c.Begin + 1 - c.Downloaded
+	return *c.End - c.Begin + 1 - c.Downloaded - c.pending
 }
 
 func (c *chunk) openEnded() bool {
@@ -367,7 +382,7 @@ type Fetcher struct {
 	prefetchHandover atomic.Bool // The prefetch stops without closing the response
 
 	// Target file
-	file                 *os.File
+	file                 targetFile
 	fileMu               sync.Mutex
 	redirectURL          string
 	redirectLock         sync.Mutex
@@ -1763,6 +1778,10 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 					}
 				}
 				writeOffset = conn.Chunk.Begin + conn.Chunk.Downloaded
+				// Mark the bytes in flight before releasing connMu so a concurrent
+				// chunk split (helpOtherConnection or expandConnections) excludes
+				// them from remain and never hands them to another connection.
+				conn.Chunk.pending += int64(len(data))
 				f.connMu.Unlock()
 
 				f.fileMu.Lock()
@@ -1770,13 +1789,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 					_, writeErr := f.file.WriteAt(data, writeOffset)
 					if writeErr != nil {
 						f.fileMu.Unlock()
+						f.connMu.Lock()
+						conn.Chunk.pending -= int64(len(data))
+						f.connMu.Unlock()
 						return asTerminal(writeErr)
 					}
 				}
 				f.fileMu.Unlock()
 
-				// Lock again to update Downloaded atomically with the read above
 				f.connMu.Lock()
+				conn.Chunk.pending -= int64(len(data))
 				conn.Chunk.Downloaded += int64(len(data))
 				conn.Downloaded += int64(len(data))
 				// Update connection speed periodically
@@ -2139,6 +2161,9 @@ func (f *Fetcher) readResolveResp(conn *connection, resp *http.Response, cancel 
 		if n > 0 {
 			f.connMu.Lock()
 			writeOffset := conn.Chunk.Downloaded
+			// Track the bytes in flight so chunk-state readers never count them
+			// before the write has completed.
+			conn.Chunk.pending += int64(n)
 			f.connMu.Unlock()
 
 			f.fileMu.Lock()
@@ -2146,12 +2171,16 @@ func (f *Fetcher) readResolveResp(conn *connection, resp *http.Response, cancel 
 				_, writeErr := f.file.WriteAt(buf[:n], writeOffset)
 				if writeErr != nil {
 					f.fileMu.Unlock()
+					f.connMu.Lock()
+					conn.Chunk.pending -= int64(n)
+					f.connMu.Unlock()
 					return asTerminal(writeErr)
 				}
 			}
 			f.fileMu.Unlock()
 
 			f.connMu.Lock()
+			conn.Chunk.pending -= int64(n)
 			conn.Chunk.Downloaded += int64(n)
 			conn.Downloaded += int64(n)
 			f.connMu.Unlock()
