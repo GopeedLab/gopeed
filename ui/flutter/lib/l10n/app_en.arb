@@ -733,5 +733,17 @@
     }
   },
   "runInBackground": "Background",
-  "downloadBackgroundHint": "Closing this window keeps the download running."
+  "downloadBackgroundHint": "Closing this window keeps the download running.",
+  "domainHeaderRules": "Domain header rules",
+  "domainHeaderRulesDescription": "Add custom HTTP headers for matching domains. Headers set on the task itself take priority.",
+  "domainHeaderRulesEmpty": "No domain header rules",
+  "addDomainHeaderRule": "Add domain header rule",
+  "editDomainHeaderRule": "Edit domain header rule",
+  "domainHeaderDomain": "Domain",
+  "domainHeaderDomainHint": "example.com or *.example.org",
+  "addHeader": "Add header",
+  "domainHeaderInvalidDomain": "Enter a domain like example.com or *.example.org",
+  "domainHeaderNameInvalid": "Header name contains invalid characters",
+  "domainHeaderValueInvalid": "Header value must be a single line",
+  "domainHeaderDuplicateName": "Duplicate header name"
 }

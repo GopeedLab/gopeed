@@ -659,6 +659,7 @@ func (d *Downloader) ResolveWithID(id string, req *base.Request) (rr *ResolveRes
 		}
 	}()
 	ensureRequestRawURL(req)
+	d.applyDomainHeaders(req)
 	res, err := d.triggerOnResolve(req)
 	if err != nil {
 		return nil, err
@@ -775,6 +776,7 @@ func (d *Downloader) CreateDirect(req *base.Request, opts *base.Options) (taskId
 
 func (d *Downloader) createDirect(req *base.Request, opts *base.Options, groupID string) (taskId string, err error) {
 	ensureRequestRawURL(req)
+	d.applyDomainHeaders(req)
 	var fetcher fetcher.Fetcher
 	fetcher, err = d.buildFetcher(req.URL)
 	if err != nil {
@@ -1906,6 +1908,10 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)
 	}
 	if err := next.GithubMirror.Validate(); err != nil {
+		d.configLock.Unlock()
+		return err
+	}
+	if err := next.ValidateDomainHeaderRules(); err != nil {
 		d.configLock.Unlock()
 		return err
 	}

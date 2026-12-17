@@ -19,6 +19,7 @@ class DownloaderConfig {
   bool autoStartTasks;
   bool autoDeleteMissingFileTasks;
   List<DownloadCategory> categories;
+  List<DomainHeaderRule> domainHeaderRules;
   bool autoCategorize;
 
   DownloaderConfig({
@@ -27,6 +28,7 @@ class DownloaderConfig {
     this.autoStartTasks = false,
     this.autoDeleteMissingFileTasks = false,
     this.categories = const [],
+    this.domainHeaderRules = const [],
     this.autoCategorize = false,
   });
 
@@ -230,6 +232,7 @@ class ExtraConfig {
   Map<String, String> bookmarks;
   List<String> createHistory;
   bool runAsMenubarApp;
+
   /// Null until the user picks one, see [resolveStartupWindowMode].
   @JsonKey(unknownEnumValue: StartupWindowMode.normal, includeIfNull: false)
   StartupWindowMode? startupWindowMode;
@@ -283,6 +286,18 @@ class WindowStateConfig {
       json == null ? WindowStateConfig() : _$WindowStateConfigFromJson(json);
 
   Map<String, dynamic> toJson() => _$WindowStateConfigToJson(this);
+}
+
+@JsonSerializable()
+class DomainHeaderRule {
+  String domain;
+  Map<String, String> headers;
+
+  DomainHeaderRule({this.domain = '', Map<String, String>? headers}) : headers = headers ?? {};
+
+  factory DomainHeaderRule.fromJson(Map<String, dynamic> json) => _$DomainHeaderRuleFromJson(json);
+
+  Map<String, dynamic> toJson() => _$DomainHeaderRuleToJson(this);
 }
 
 @JsonSerializable()
