@@ -73,7 +73,12 @@ func (f *Fetcher) continueResolveResp(conn *connection) {
 	f.prefetchHandover.Store(true)
 	f.rangePending.Store(false)
 	if f.resolveFinished() {
-		if !f.completeFromResolveFallback(conn) && conn.ctx.Err() == nil {
+		completed, err := f.completeFromResolveFallback(conn)
+		if err != nil {
+			f.runConnectionFallback(conn, asTerminal(err))
+			return
+		}
+		if !completed && conn.ctx.Err() == nil {
 			f.runConnectionFallback(conn, errIncompleteResponse)
 		}
 		return
@@ -113,7 +118,10 @@ func (f *Fetcher) continueResolveResp(conn *connection) {
 	}
 	if f.prefetchSize.Load() >= f.knownSize() {
 		discard()
-		if !f.completeFromResolveFallback(conn) && conn.ctx.Err() == nil {
+		completed, err := f.completeFromResolveFallback(conn)
+		if err != nil {
+			f.runConnectionFallback(conn, asTerminal(err))
+		} else if !completed && conn.ctx.Err() == nil {
 			f.runConnectionFallback(conn, errIncompleteResponse)
 		}
 		return
@@ -126,7 +134,16 @@ func (f *Fetcher) continueResolveResp(conn *connection) {
 	f.connMu.Lock()
 	conn.Downloaded = f.prefetchSize.Load()
 	f.connMu.Unlock()
-	prefetched := f.stopPrefetchAndCopyData()
+	prefetched, err := f.stopPrefetchAndCopyData()
+	if err != nil {
+		// The prefix could not be persisted. Keep the temporary file (as
+		// stopPrefetchAndCopyData did) and abandon the reused response so the
+		// fallback cannot continue from an offset that was never written.
+		f.resolveFallback.Store(false)
+		discard()
+		f.runConnectionFallback(conn, asTerminal(err))
+		return
+	}
 	f.resolveDataPos.Store(prefetched)
 	f.connMu.Lock()
 	conn.Chunk = newChunk(0, 0)
