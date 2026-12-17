@@ -1,5 +1,8 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
-import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row;
+import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row, Stack;
 
 import '../../../../api/model/resource.dart';
 import '../../../../core/icons/gopeed_icons.dart';
@@ -11,14 +14,16 @@ import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/file_tree_view.dart';
 import '../../../../util/util.dart';
 import '../../domain/task_record.dart';
+import 'download_option_picker.dart';
 
 typedef PendingFileKey = (String, int);
 
 class ResolveFileTree extends StatefulWidget {
-  const ResolveFileTree({super.key, required this.sources, required this.onSelectionChanged});
+  const ResolveFileTree({super.key, required this.sources, required this.onSelectionChanged, this.onOptionsChanged});
 
   final List<PendingDownload> sources;
   final ValueChanged<Set<PendingFileKey>> onSelectionChanged;
+  final VoidCallback? onOptionsChanged;
 
   @override
   State<ResolveFileTree> createState() => _ResolveFileTreeState();
@@ -30,6 +35,9 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   late Map<String, String> _labels;
   late Map<String, PendingDownload> _sourcesById;
   late Map<String, PendingDownload> _sourcesByRootKey;
+  bool _hasOptions = false;
+  double _optionWidth = 0;
+  bool _hasThumbnails = false;
   final Set<PendingFileKey> _selected = {};
   final Set<_FileTypeFilter> _activeTypeFilters = {};
 
@@ -50,6 +58,9 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   }
 
   void _rebuildTreeItems() {
+    _hasOptions = false;
+    _optionWidth = 0;
+    _hasThumbnails = false;
     _files = {};
     _labels = {};
     _treeItems = [];
@@ -73,11 +84,17 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
       }
       final files = source.files.isEmpty ? [FileInfo(name: source.name)] : source.files;
       // A non-empty resource name is a real directory, even for one file.
-      final hasRoot = source.result!.res.name.trim().isNotEmpty;
+      final hasRoot = source.result!.res.name.trim().isNotEmpty || source.hasBatchOptions;
+      _hasOptions |= source.hasBatchOptions;
+      _optionWidth = math.max(_optionWidth, DownloadOptionPicker.inlineWidth(source.result!.res.options));
       if (hasRoot) _labels[source.id] = source.name;
       for (final entry in files.indexed) {
         final key = (source.id, entry.$1);
         final file = entry.$2;
+        final configurable = source.hasFileOptions(entry.$1);
+        _hasOptions |= configurable;
+        if (configurable) _optionWidth = math.max(_optionWidth, DownloadOptionPicker.inlineWidth(file.options));
+        _hasThumbnails |= file.thumbnail != null;
         if (!source.created) {
           _files[key] = file;
           if (source.selected.contains(entry.$1)) _selected.add(key);
@@ -87,8 +104,12 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
             key: '${source.id}:${entry.$1}',
             path: hasRoot ? '${source.id}/${file.path}' : file.path,
             namespace: hasRoot ? '' : source.id,
-            name: file.name,
-            size: file.size,
+            name: source.rowErrors.containsKey(entry.$1)
+                ? '${file.name} · ${source.rowErrors[entry.$1]}'
+                : configurable && _selected.contains(key)
+                ? source.fileName(entry.$1)
+                : file.name,
+            size: configurable ? 0 : file.size,
             data: key,
           ),
         );
@@ -109,7 +130,16 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
             initialExpandedDepth: 2,
             keyPrefix: 'resolve-tree',
             iconWidgetBuilder: _sourceIcon,
-            rowHeight: AppDensity.of(context).rowHeight,
+            iconSize: _hasThumbnails ? 40 : 18,
+            rowHeight: _hasOptions || _hasThumbnails
+                ? math.max(44.0, AppDensity.of(context).rowHeight)
+                : AppDensity.of(context).rowHeight,
+            trailingHeader: _hasOptions
+                ? Text(context.l10n.downloadSettings, maxLines: 1, overflow: TextOverflow.ellipsis)
+                : null,
+            trailingBuilder: _hasOptions ? _optionPicker : null,
+            pinTrailingColumn: _hasOptions,
+            preferredTrailingWidth: _optionWidth,
             contentTextStyle: TextStyle(fontSize: AppDensity.of(context).bodyFontSize, height: 1.25),
             headerLeading: ExcludeFocus(
               child: Checkbox(
@@ -126,6 +156,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
               final count = keys.where(_selected.contains).length;
               return ExcludeFocus(
                 child: Checkbox(
+                  key: ValueKey('resolve-check-${node.key}'),
                   state: keys.isNotEmpty && count == keys.length
                       ? CheckboxState.checked
                       : count > 0
@@ -146,7 +177,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
           selectedCount: _selected.length,
           totalCount: _files.length,
           selectedSize: _selected.fold(0, (sum, key) => sum + _files[key]!.size),
-          unknownSize: _selected.any((key) => _files[key]!.size <= 0),
+          unknownSize: _selected.any((key) => _files[key]!.size <= 0 || _sourcesById[key.$1]!.hasFileOptions(key.$2)),
           activeTypeFilters: _activeTypeFilters,
           onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video),
           onSelectAudio: () => _toggleTypeFilter(_FileTypeFilter.audio),
@@ -156,12 +187,75 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     );
   }
 
+  Widget _optionPicker(BuildContext context, FileTreeNode<PendingFileKey> node) {
+    final key = node.item?.data;
+    final source = key == null ? _sourcesByRootKey[node.key] : _sourcesById[key.$1];
+    if (source == null ||
+        source.created ||
+        (key == null ? !source.hasBatchOptions : key.$2 < 0 || !source.hasFileOptions(key.$2))) {
+      return node.size > 0 ? Text(Util.fmtByte(node.size)) : const SizedBox.shrink();
+    }
+    if (key != null && !_selected.contains(key)) return const SizedBox.shrink();
+    return DownloadOptionPicker(
+      key: ValueKey('resolve-options-${node.key}'),
+      source: source,
+      index: key?.$2,
+      onChanged: () {
+        setState(_rebuildTreeItems);
+        widget.onOptionsChanged?.call();
+      },
+    );
+  }
+
   Widget _sourceIcon(BuildContext context, FileTreeNode<PendingFileKey> node) {
     final source = node.item == null ? _sourcesByRootKey[node.key] : _sourcesById[node.item!.data.$1];
     final palette = AppPalette.of(context);
     final defaultIcon = node.isFolder ? BootstrapIcons.folder2 : taskFileTypeIcon(node.label);
     if (source == null) {
       return Icon(defaultIcon, size: 18, color: palette.textSecondary);
+    }
+    final thumbnail = _files[node.item?.data]?.thumbnail;
+    final number = node.item?.data.$2;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final showNumber = screenWidth < 520 && number != null && number >= 0 && source.files.length > 1 && _hasOptions;
+    if (showNumber && (thumbnail == null || screenWidth < 360)) {
+      return SizedBox(
+        width: 18,
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text('${number + 1}')),
+      );
+    }
+    if (thumbnail != null) {
+      Widget fallback() => Icon(defaultIcon, size: 18, color: palette.textSecondary);
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
+        child: SizedBox(
+          width: 40,
+          height: 26,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _thumbnail(thumbnail, fallback),
+              if (showNumber)
+                Align(
+                  alignment: AlignmentDirectional.bottomStart,
+                  child: Container(
+                    color: palette.primaryActionBg.withValues(alpha: .85),
+                    padding: const EdgeInsets.symmetric(horizontal: AppDesignTokens.space4),
+                    child: Text(
+                      '${number + 1}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.3,
+                        color: palette.primaryActionForeground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
     }
     final pending = source;
     final message = pending.loading
@@ -185,6 +279,29 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
               ),
       ),
     );
+  }
+
+  Widget _thumbnail(String url, Widget Function() fallback) {
+    Widget onError(BuildContext context, Object error, StackTrace? stack) => fallback();
+    if (url.startsWith('data:')) {
+      final prefix = RegExp(r'^data:image/(png|jpeg|webp);base64,').firstMatch(url);
+      if (prefix == null) return fallback();
+      try {
+        return Image.memory(
+          base64.decoder.convert(url, prefix.end),
+          fit: BoxFit.cover,
+          cacheWidth: 120,
+          errorBuilder: onError,
+        );
+      } on FormatException {
+        return fallback();
+      }
+    }
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.isScheme('https') && uri.userInfo.isEmpty && uri.host.isNotEmpty) {
+      return Image.network(url, fit: BoxFit.cover, cacheWidth: 120, errorBuilder: onError);
+    }
+    return fallback();
   }
 
   void _setSelection(Iterable<PendingFileKey> keys, bool selected) {

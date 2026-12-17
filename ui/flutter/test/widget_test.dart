@@ -3863,8 +3863,10 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  // Keep more than 720 logical pixels after padding to exercise the desktop
+  // name-only scrollbar. Narrow layouts scroll the entire tree by default.
   testWidgets('file name area scrolls horizontally while the trailing column stays fixed', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(420, 420));
+    await _setTestSize(tester, const Size(820, 420));
     const longName =
         'this-is-a-very-long-file-name-that-needs-horizontal-scrolling-to-be-read-completely.archive.tar.gz';
     await tester.pumpWidget(
@@ -3918,7 +3920,7 @@ void main() {
   });
 
   testWidgets('file name scrollbar stays hidden when measured labels fit', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(420, 420));
+    await _setTestSize(tester, const Size(820, 420));
     const shortName = 'short.zip';
     await tester.pumpWidget(
       shad.ShadcnApp(
@@ -3943,7 +3945,7 @@ void main() {
   });
 
   testWidgets('virtual tree lazily builds large file lists', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(760, 620));
+    await _setTestSize(tester, const Size(820, 620));
     final files = List.generate(
       1200,
       (index) => FileInfo(path: 'folder-${index ~/ 100}', name: 'file-$index.bin', size: index),

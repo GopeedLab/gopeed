@@ -11,10 +11,9 @@ import (
 )
 
 const (
-	maxFrameBytes    = 1 << 20
-	maxResponseBytes = 64 << 20
-	chunkBytes       = 512 << 10
-	maxConcurrent    = 8
+	maxFrameBytes = 1 << 20
+	chunkBytes    = 512 << 10
+	maxConcurrent = 8
 )
 
 type frameWriter struct {
@@ -43,12 +42,13 @@ func (w *frameWriter) reply(response Response, v2 bool) error {
 	if len(body) <= maxFrameBytes {
 		return w.frame(body)
 	}
-	if !v2 || len(body) > maxResponseBytes {
+	if !v2 {
 		small, _ := json.Marshal(Response{ID: response.ID, Code: 1, Message: "response exceeds native message size limit"})
 		return w.frame(small)
 	}
-	total := (len(body) + chunkBytes - 1) / chunkBytes
-	for seq, start := 0, 0; start < len(body); seq, start = seq+1, start+chunkBytes {
+	total := 1 + (len(body)-1)/chunkBytes
+	for seq := 0; len(body) > 0; seq++ {
+		n := min(len(body), chunkBytes)
 		// JSON encodes each byte slice as its own base64 string.
 		data, err := json.Marshal(struct {
 			ID    string `json:"_id"`
@@ -56,13 +56,14 @@ func (w *frameWriter) reply(response Response, v2 bool) error {
 			Seq   int    `json:"seq"`
 			Total int    `json:"total"`
 			Data  []byte `json:"data"`
-		}{response.ID, "chunk", seq, total, body[start:min(start+chunkBytes, len(body))]})
+		}{response.ID, "chunk", seq, total, body[:n]})
 		if err != nil {
 			return err
 		}
 		if err = w.frame(data); err != nil {
 			return err
 		}
+		body = body[n:]
 	}
 	return nil
 }
@@ -89,12 +90,16 @@ func serve(in io.ReadCloser, out io.Writer, handlers map[string]func(*Message) (
 			}
 			return err
 		}
-		if size == 0 || size > maxResponseBytes {
+		if size == 0 {
 			return fmt.Errorf("invalid native message length %d", size)
 		}
-		body := make([]byte, size)
-		if _, err := io.ReadFull(in, body); err != nil {
+		// Grow with the bytes received, never preallocate an untrusted length.
+		body, err := io.ReadAll(io.LimitReader(in, int64(size)))
+		if err != nil {
 			return err
+		}
+		if int64(len(body)) != int64(size) {
+			return io.ErrUnexpectedEOF
 		}
 		var msg Message
 		if err := json.Unmarshal(body, &msg); err != nil {

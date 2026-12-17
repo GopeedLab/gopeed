@@ -77,6 +77,8 @@ class FileTreeView<T> extends StatefulWidget {
     this.emptyLabel,
     this.showSizeColumn = true,
     this.trailingHeader,
+    this.pinTrailingColumn = false,
+    this.preferredTrailingWidth = 0,
     this.rowHeight = _treeRowHeight,
     this.contentTextStyle,
     this.iconSize = 18,
@@ -96,6 +98,10 @@ class FileTreeView<T> extends StatefulWidget {
   final String? emptyLabel;
   final bool showSizeColumn;
   final Widget? trailingHeader;
+
+  /// Keep interactive controls reachable alongside long names on small screens.
+  final bool pinTrailingColumn;
+  final double preferredTrailingWidth;
   final double rowHeight;
   final TextStyle? contentTextStyle;
   final double iconSize;
@@ -176,9 +182,6 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     final theme = Theme.of(context);
     final treeItemInset = theme.density.baseGap * theme.scaling;
     final hasTrailingColumn = widget.trailingBuilder != null || widget.trailingHeader != null || widget.showSizeColumn;
-    final trailingColumnWidth = hasTrailingColumn
-        ? (widget.trailingBuilder == null ? _treeSizeColumnWidth : _treeCustomTrailingColumnWidth)
-        : 0.0;
     final labelStyle = DefaultTextStyle.of(context).style.merge(widget.contentTextStyle);
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
@@ -201,8 +204,15 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     return LayoutBuilder(
       builder: (context, constraints) {
         final treeWidth = constraints.hasBoundedWidth ? constraints.maxWidth : _treeFallbackWidth;
+        final trailingColumnWidth = !hasTrailingColumn
+            ? 0.0
+            : widget.trailingBuilder == null
+            ? _treeSizeColumnWidth
+            : widget.pinTrailingColumn && treeWidth >= Breakpoints.mobile
+            ? math.max(_treeWideTrailingColumnWidth, math.min(widget.preferredTrailingWidth, treeWidth * .44))
+            : _treeCustomTrailingColumnWidth;
         // Folder expansion must not switch between frozen and scrolling columns.
-        final scrollWholeTree = treeWidth < Breakpoints.mobile;
+        final scrollWholeTree = treeWidth < Breakpoints.mobile && !widget.pinTrailingColumn;
         final horizontalOverflow = _horizontalOverflow(
           _nodes,
           baseNameViewport:
@@ -532,23 +542,21 @@ class _FileTreeToolbar extends StatelessWidget {
               direction: nameSortDirection,
               onPressed: onNameSort,
             ),
-            const Spacer(),
             if (trailingColumnWidth > 0)
-              SizedBox(
-                width: trailingColumnWidth,
+              Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: trailingHeader != null
-                      ? trailingHeader!
-                      : showSizeColumn
-                      ? _FileTreeSortButton(
-                          keyPrefix: keyPrefix,
-                          sortKey: 'size',
-                          label: context.l10n.size,
-                          direction: sizeSortDirection,
-                          onPressed: onSizeSort,
-                        )
-                      : const SizedBox.shrink(),
+                  child:
+                      trailingHeader ??
+                      (showSizeColumn
+                          ? _FileTreeSortButton(
+                              keyPrefix: keyPrefix,
+                              sortKey: 'size',
+                              label: context.l10n.size,
+                              direction: sizeSortDirection,
+                              onPressed: onSizeSort,
+                            )
+                          : const SizedBox.shrink()),
                 ),
               ),
           ],
@@ -1156,6 +1164,7 @@ const _treeHeaderControlHeight = 24.0;
 const _treeRowHeight = 28.0;
 const _treeSizeColumnWidth = 72.0;
 const _treeCustomTrailingColumnWidth = 116.0;
+const _treeWideTrailingColumnWidth = 188.0;
 const _treeTrailingGap = 4.0;
 const _treeHorizontalPadding = 16.0;
 const _treeNodeExpandChrome = _treeExpandButtonWidth + _treeExpandLeadingGap;

@@ -148,12 +148,9 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 			}
 			return nil, fmt.Errorf("desktop forward: %s", resp.Status)
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+		body, err := io.ReadAll(resp.Body)
 		if err != nil {
 			return nil, err
-		}
-		if len(body) > maxResponseBytes {
-			return nil, fmt.Errorf("response exceeds %d bytes", maxResponseBytes)
 		}
 		var result struct {
 			Code *int `json:"code"`
