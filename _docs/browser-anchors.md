@@ -43,7 +43,8 @@
         "id": "video",
         "urls": ["*://*.bilibili.com/video/*", "*://b23.tv/*"],
         "title": "下载视频",
-        "style": "height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-weight: 500;",
+        "tooltip": "使用 Gopeed 下载视频",
+        "style": "height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-size: 14px; font-weight: 500; --icon-color: currentColor; --icon-size: 18px;",
         "cookies": true,
         "mounts": [
           { "selector": ":is(#arc_toolbar_report, .video-toolbar-container) .video-toolbar-right", "placement": "left" },
@@ -69,7 +70,7 @@
 
 同一个按钮可以声明多个候选位置。B 站的「下载视频」优先浮在右侧操作组的左边。右侧操作组不可用时，按钮移到左侧操作组的右边。原位置恢复后，按钮自动移回。切换位置时，`id`、`title`、`source` 和 `cookies` 保持不变。需要同时显示两个入口时，请声明两个不同的锚点 ID。
 
-鼠标悬停或键盘聚焦时显示「由 哔哩哔哩 扩展提供支持」。页面初次渲染时，浮动定位能避免修改站点框架正在接管的子节点。多个扩展命中同一节点和位置时并排显示，每个按钮只调用所属扩展中匹配目标的 `onResolve` 脚本。图标、样式、交互由浏览器扩展统一提供，声明中无需图标路径。
+鼠标悬停或键盘聚焦时显示「使用 Gopeed 下载视频」。页面初次渲染时，浮动定位能避免修改站点框架正在接管的子节点。多个扩展命中同一节点和位置时并排显示，每个按钮只调用所属扩展中匹配目标的 `onResolve` 脚本。图标、样式、交互由浏览器扩展统一提供，声明中无需图标路径。
 
 ### 锚点规则
 
@@ -83,8 +84,9 @@
 | `mounts[].offset` | 可选的 `{ "x": 0, "y": 0 }`，单位为 CSS 像素，向右和向下为正。 |
 | `mounts[].all` | 默认只取第一处有效匹配。设为 `true` 时，为当前规则匹配的每个有效元素各挂载一次，后续规则仍不生效。 |
 | `style` | 可选 CSS 声明字符串，仅应用到当前按钮。支持宽高、间距、圆角、边框、纯色背景、文字颜色、字号和字重。省略时使用默认外观。 |
-| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。提供方提示始终可用。 |
-| `title` | 紧跟 Gopeed 图标显示的纯文本。留空时只显示图标。悬停或聚焦时显示本地化的提供方说明，扩展名称取清单原文。 |
+| `tooltip` | 可选的悬停和键盘聚焦提示，按纯文本显示。留空时使用本地化的提供方提示。 |
+| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。 |
+| `title` | 紧跟 Gopeed 图标显示的纯文本。留空时只显示图标。 |
 | `cookies` | 可选布尔值，默认关闭。只有当前锚点显式声明 `true`，浏览器才会在点击后查询适用的 Cookie。其他锚点不继承。 |
 | `urls`、`excludeUrls` | `urls` 必填，声明挂载页，`excludeUrls` 可选，排除优先。解析目标需要命中该扩展自己的 `onResolve` 脚本的 `match.urls`。 |
 | `source` | 省略时使用当前页面地址。声明后从目标元素出发，可先用 `closest` 向上找容器，再用 `selector` 找子元素，最后读 `attribute`。只接受 `href`、`src` 或 `data-*`。相对地址按页面的基地址解析。 |
@@ -97,6 +99,8 @@
 | `top-left`、`top-right`、`bottom-left`、`bottom-right` | 在元素内角浮动。省略 `selector` 时固定到视口角落。 |
 
 ### 按钮样式
+
+用 `color`、`font-size`、`font-weight` 和 `letter-spacing`（0–4px）调整文字。`--icon-color: currentColor` 让图标跟随文字颜色，也可指定 `--icon-color: #fff` 等独立颜色。指定颜色后使用透明镂空的单色 Gopeed 图标，省略时保留原版配色。`--icon-size` 支持 12–64px，并受按钮可用空间限制。
 
 `style` 只接受按钮的行内 CSS 声明。宽度 24–320px，高度 24–80px，内边距和间隔 0–24px，字号 10–24px，边框宽度 0–4px。圆角可用 px 或百分比。颜色支持十六进制、颜色名和常用 RGB、HSL 写法。忽略定位、外部资源、`!important` 和不支持的声明。可用 `"title": "下载", "showIcon": false` 显示纯文字。
 

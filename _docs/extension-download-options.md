@@ -28,7 +28,7 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 以下截图来自未登录的 Chromium 和 [B 站视频页](https://www.bilibili.com/video/BV1BJ4m1e7g8/)。Gopeed 已安装并启用哔哩哔哩扩展。
 
-Gopeed 匹配到视频页后，**Gopeed 图标和「下载视频」文字**一起出现在播放器下方的「稿件举报」左侧。悬停或键盘聚焦显示「由 哔哩哔哩 扩展提供支持」。提示语随浏览器扩展的语言切换，扩展名保持原文。[查看视频页](img/extension-browser-bilibili-button.png)
+Gopeed 匹配到视频页后，**Gopeed 图标和「下载视频」文字**一起出现在播放器下方的「稿件举报」左侧。悬停或键盘聚焦显示「使用 Gopeed 下载视频」。未指定提示文字时，浏览器按当前语言显示提供方名称。[查看视频页](img/extension-browser-bilibili-button.png)
 
 ![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
 
@@ -303,7 +303,7 @@ interface ResolveResult {
 }
 ```
 
-`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染 Gopeed 图标和悬停提示。按钮可用 `style` 定制外观。例如 B 站工具栏使用 `"height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-weight: 500;"`。仅接受按钮外观相关的 CSS 声明，位置仍由 `mounts` 决定。省略样式或某项无效时沿用默认外观。
+`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染 Gopeed 图标和悬停提示。按钮可用 `style` 定制外观。例如 B 站工具栏使用 `"height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-size: 14px; font-weight: 500; --icon-color: currentColor; --icon-size: 18px;"`。仅接受按钮外观相关的 CSS 声明，位置仍由 `mounts` 决定。省略样式或某项无效时沿用默认外观。
 
 示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extension.options`，两者都不负责按钮显示。
 
@@ -324,8 +324,9 @@ interface ResolveResult {
 | `source` | 省略时解析当前页面。提供时，从挂载元素出发依次执行可选的 `closest`、`selector`，最后读取 `attribute`。只接受 `href`、`src` 或 `data-*`，用页面基地址补全相对 URL。 |
 | `cookies` | 可选布尔值，默认关闭。仅 `true` 允许该锚点在点击后请求适用的 Cookie。同一扩展下的其他按钮独立声明。 |
 | `style` | 可选的按钮 CSS 声明，见[支持的样式](browser-anchors.md#按钮样式)。 |
-| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。提供方提示始终可用。 |
-| `title` | 可选的按钮文字，紧跟 Gopeed 图标显示。留空时只显示图标，读屏名称使用本地化的「下载」。悬停或键盘聚焦时只显示提供方说明，名称取扩展清单顶层的 `title`。 |
+| `tooltip` | 可选的悬停和键盘聚焦提示，按纯文本显示。留空时使用本地化的提供方提示。 |
+| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。 |
+| `title` | 可选的按钮文字，紧跟 Gopeed 图标显示。留空时只显示图标，读屏名称使用本地化的「下载」。 |
 
 | `placement` | 按钮在哪里 | 需要选择器 |
 | --- | --- | --- |
@@ -958,7 +959,7 @@ sequenceDiagram
 | 场景 | 观察结果 |
 | --- | --- |
 | 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中附带按钮 ID，无需再传列表页地址。 |
-| 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「由 哔哩哔哩 扩展提供支持」。测试页切换中英文后，两个扩展的名称分别保持 Alpha 和 Bravo。 |
+| 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「使用 Gopeed 下载视频」。测试页切换中英文后，两个扩展的名称分别保持 Alpha 和 Bravo。 |
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
 | 切换主题 | 在系统外观与扩展设置相反时检查明亮和暗黑配色。面板打开时切回跟随系统，再切换系统外观，已选的两个分 P、单集设置、展开状态和滚动位置均保留。 |

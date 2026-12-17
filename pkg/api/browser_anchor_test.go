@@ -39,7 +39,7 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 	dir := t.TempDir()
 	manifest := `{"name":"demo","title":"Demo","version":"1","settings":[{"name":"cookie","value":"secret"}],
         "browser":{"anchors":[
-           {"id":"watch","urls":["*://*.example.org/watch/*"],"title":"Save video","showIcon":false,"style":"height: 32px; border-radius: 8px;","cookies":true,"mounts":[{"selector":"#actions","placement":"left","showOn":"hover"},{"selector":"#legacy","placement":"beforeend","offset":{"x":3,"y":1}}],"excludeUrls":["*://*.example.org/watch/private/*"]},
+           {"id":"watch","urls":["*://*.example.org/watch/*"],"title":"Save video","tooltip":"Save this clip","showIcon":false,"style":"height: 32px; border-radius: 8px;","cookies":true,"mounts":[{"selector":"#actions","placement":"left","showOn":"hover"},{"selector":"#legacy","placement":"beforeend","offset":{"x":3,"y":1}}],"excludeUrls":["*://*.example.org/watch/private/*"]},
            {"id":"public","urls":["*://*.example.org/watch/*"],"mounts":[{"selector":"#actions"}]},
            {"id":"anonymous","urls":["*://*.example.org/watch/*"],"cookies":false,"mounts":[{"selector":"#actions"}]},
            {"id":"row","urls":["https://example.org/list/*"],"excludeUrls":["https://example.org/list/ads/*"],"mounts":[{"selector":"a"}],"source":{"attribute":"href"}}]},
@@ -80,6 +80,9 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 		t.Fatalf("invalid matches: %+v", matches)
 	}
 	anchors := []download.AnchorButton{matches[0].Anchor, matches[1].Anchor, matches[2].Anchor}
+	if anchors[0].Tooltip != "Save this clip" || anchors[1].Tooltip != "" {
+		t.Fatal("tooltip must stay local to its anchor")
+	}
 	if anchors[0].Style != "height: 32px; border-radius: 8px;" || anchors[1].Style != "" {
 		t.Fatal("button style was lost or shared")
 	}

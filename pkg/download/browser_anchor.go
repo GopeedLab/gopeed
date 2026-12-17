@@ -29,6 +29,7 @@ type AnchorButton struct {
 	ID       string        `json:"id"`
 	Mounts   []AnchorMount `json:"mounts"`
 	Title    string        `json:"title,omitempty"`
+	Tooltip  string        `json:"tooltip,omitempty"`
 	Style    string        `json:"style,omitempty"`
 	Source   *AnchorSource `json:"source,omitempty"`
 	Cookies  bool          `json:"cookies,omitempty"`
