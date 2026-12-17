@@ -39,7 +39,7 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 	dir := t.TempDir()
 	manifest := `{"name":"demo","title":"Demo","version":"1","settings":[{"name":"cookie","value":"secret"}],
         "browser":{"anchors":[
-           {"id":"watch","urls":["*://*.example.org/watch/*"],"title":"Save video","cookies":true,"mounts":[{"selector":"#actions","placement":"left"},{"selector":"#legacy","placement":"beforeend","offset":{"x":3,"y":1}}],"excludeUrls":["*://*.example.org/watch/private/*"]},
+           {"id":"watch","urls":["*://*.example.org/watch/*"],"title":"Save video","showIcon":false,"style":"height: 32px; border-radius: 8px;","cookies":true,"mounts":[{"selector":"#actions","placement":"left","showOn":"hover"},{"selector":"#legacy","placement":"beforeend","offset":{"x":3,"y":1}}],"excludeUrls":["*://*.example.org/watch/private/*"]},
            {"id":"public","urls":["*://*.example.org/watch/*"],"mounts":[{"selector":"#actions"}]},
            {"id":"anonymous","urls":["*://*.example.org/watch/*"],"cookies":false,"mounts":[{"selector":"#actions"}]},
            {"id":"row","urls":["https://example.org/list/*"],"excludeUrls":["https://example.org/list/ads/*"],"mounts":[{"selector":"a"}],"source":{"attribute":"href"}}]},
@@ -80,8 +80,14 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 		t.Fatalf("invalid matches: %+v", matches)
 	}
 	anchors := []download.AnchorButton{matches[0].Anchor, matches[1].Anchor, matches[2].Anchor}
+	if anchors[0].Style != "height: 32px; border-radius: 8px;" || anchors[1].Style != "" {
+		t.Fatal("button style was lost or shared")
+	}
+	if anchors[0].ShowIcon == nil || *anchors[0].ShowIcon || anchors[1].ShowIcon != nil {
+		t.Fatal("explicit false and omitted showIcon must remain distinct")
+	}
 	mounts := anchors[0].Mounts
-	if len(mounts) != 2 || mounts[0].Selector != "#actions" || mounts[0].Placement != "left" ||
+	if len(mounts) != 2 || mounts[0].ShowOn != "hover" || mounts[1].ShowOn != "" || mounts[0].Selector != "#actions" || mounts[0].Placement != "left" ||
 		mounts[1].Selector != "#legacy" || mounts[1].Placement != "beforeend" || mounts[1].Offset == nil || mounts[1].Offset.X != 3 {
 		t.Fatalf("lost ordered mount positions: %+v", mounts)
 	}
@@ -225,6 +231,8 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 		`{"id":"missing","urls":[" "],"mounts":[{"selector":"a"}]}`,
 		`{"id":"x","mounts":[{"selector":"a"}]},{"id":"x","mounts":[{"selector":"b"}]}`,
 		`{"id":"x","mounts":[]}`,
+		`{"id":"x","mounts":[{"selector":"a","showOn":"bad"}]}`,
+		`{"id":"x","mounts":[{"placement":"top-right","showOn":"hover"}]}`,
 		`{"id":"x","mounts":[{"selector":"a"},{"selector":"b","placement":"script"}]}`,
 		`{"id":"x","mounts":[{"placement":"left"}]}`,
 		`{"id":"x","mounts":[{"selector":"  ","placement":"top-right"}]}`,

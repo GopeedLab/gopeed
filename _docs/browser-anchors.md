@@ -43,6 +43,7 @@
         "id": "video",
         "urls": ["*://*.bilibili.com/video/*", "*://b23.tv/*"],
         "title": "下载视频",
+        "style": "height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-weight: 500;",
         "cookies": true,
         "mounts": [
           { "selector": ":is(#arc_toolbar_report, .video-toolbar-container) .video-toolbar-right", "placement": "left" },
@@ -77,9 +78,12 @@
 | `id` | 必填，在本扩展的 `browser.anchors` 中唯一。浏览器点击时解析脚本可通过 `ctx.req.browser.anchor.id` 区分入口。 |
 | `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得有效下载地址的规则。 |
 | `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
+| `mounts[].showOn` | 默认 `always`。设为 `hover` 时必须指定 `selector`。悬停或聚焦目标及其子元素、按钮时显示，移出后短暂延迟隐藏，触屏等不能悬停的设备上常驻。每个目标独立生效，隐藏不触发下一条候选。 |
 | `mounts[].placement` | 相对当前目标的位置，默认 `afterend`。可用值见下表。 |
 | `mounts[].offset` | 可选的 `{ "x": 0, "y": 0 }`，单位为 CSS 像素，向右和向下为正。 |
 | `mounts[].all` | 默认只取第一处有效匹配。设为 `true` 时，为当前规则匹配的每个有效元素各挂载一次，后续规则仍不生效。 |
+| `style` | 可选 CSS 声明字符串，仅应用到当前按钮。支持宽高、间距、圆角、边框、纯色背景、文字颜色、字号和字重。省略时使用默认外观。 |
+| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。提供方提示始终可用。 |
 | `title` | 紧跟 Gopeed 图标显示的纯文本。留空时只显示图标。悬停或聚焦时显示本地化的提供方说明，扩展名称取清单原文。 |
 | `cookies` | 可选布尔值，默认关闭。只有当前锚点显式声明 `true`，浏览器才会在点击后查询适用的 Cookie。其他锚点不继承。 |
 | `urls`、`excludeUrls` | `urls` 必填，声明挂载页，`excludeUrls` 可选，排除优先。解析目标需要命中该扩展自己的 `onResolve` 脚本的 `match.urls`。 |
@@ -92,6 +96,12 @@
 | `left`、`right`、`top`、`bottom` | 在外侧相应边的中点浮动，跟随滚动和大小变化。 |
 | `top-left`、`top-right`、`bottom-left`、`bottom-right` | 在元素内角浮动。省略 `selector` 时固定到视口角落。 |
 
+### 按钮样式
+
+`style` 只接受按钮的行内 CSS 声明。宽度 24–320px，高度 24–80px，内边距和间隔 0–24px，字号 10–24px，边框宽度 0–4px。圆角可用 px 或百分比。颜色支持十六进制、颜色名和常用 RGB、HSL 写法。忽略定位、外部资源、`!important` 和不支持的声明。可用 `"title": "下载", "showIcon": false` 显示纯文字。
+
+### 挂载示例
+
 只有视口角落可以省略 `selector`。这条规则必须放在 `mounts` 最后，不能开启 `all`，所属锚点也不能声明 `source`。
 
 例如，以下规则能让列表页的每张卡片使用自己的视频地址。将它加入上例的 `browser.anchors` 数组即可，卡片的选择器需要与实际站点一致。
@@ -100,7 +110,7 @@
 {
   "id": "card",
   "urls": ["https://www.bilibili.com/"],
-  "mounts": [{ "selector": ".bili-video-card__image", "placement": "top-right", "all": true }],
+  "mounts": [{ "selector": ".bili-video-card__image", "placement": "top-left", "all": true, "showOn": "hover" }],
   "source": {
     "closest": ".bili-video-card",
     "selector": "a[href*='/video/']",

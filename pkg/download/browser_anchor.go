@@ -25,16 +25,19 @@ type BrowserAnchor struct {
 
 // AnchorButton contains just the fields needed to mount and activate a button.
 type AnchorButton struct {
-	ID      string        `json:"id"`
-	Mounts  []AnchorMount `json:"mounts"`
-	Title   string        `json:"title,omitempty"`
-	Source  *AnchorSource `json:"source,omitempty"`
-	Cookies bool          `json:"cookies,omitempty"`
+	ShowIcon *bool         `json:"showIcon,omitempty"`
+	ID       string        `json:"id"`
+	Mounts   []AnchorMount `json:"mounts"`
+	Title    string        `json:"title,omitempty"`
+	Style    string        `json:"style,omitempty"`
+	Source   *AnchorSource `json:"source,omitempty"`
+	Cookies  bool          `json:"cookies,omitempty"`
 }
 
 // AnchorMount is one candidate position for a button. The first usable
 // candidate wins, even if multiple selectors match the same document.
 type AnchorMount struct {
+	ShowOn    string        `json:"showOn,omitempty"`
 	Selector  string        `json:"selector,omitempty"`
 	Placement string        `json:"placement,omitempty"`
 	Offset    *AnchorOffset `json:"offset,omitempty"`
@@ -84,6 +87,15 @@ func (a BrowserAnchor) validate() error {
 	for i, mount := range a.Mounts {
 		if mount.Selector != "" && strings.TrimSpace(mount.Selector) == "" {
 			return errors.New("empty selector")
+		}
+		switch mount.ShowOn {
+		case "", "always":
+		case "hover":
+			if mount.Selector == "" {
+				return errors.New("hover requires an element selector")
+			}
+		default:
+			return errors.New("unsupported showOn")
 		}
 		switch mount.Placement {
 		case "", "beforebegin", "afterbegin", "beforeend", "afterend", "left", "right", "top", "bottom":

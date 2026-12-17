@@ -32,6 +32,10 @@ Gopeed 匹配到视频页后，**Gopeed 图标和「下载视频」文字**一�
 
 ![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
 
+B 站首页只在悬停或聚焦某一张视频封面时显示左上角下载图标。相邻卡片保持原样。
+
+![首页卡片悬停](img/extension-browser-bilibili-card.png)
+
 点击「下载视频」后，Gopeed 调用哔哩哔哩扩展解析当前链接。这次返回了 42 个分 P，浏览器在原页面打开文件树。此时还没有创建任务。
 
 ![解析完成时，左下角显示已选 42 / 42](img/extension-browser-bilibili-list.png)
@@ -299,7 +303,9 @@ interface ResolveResult {
 }
 ```
 
-`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染图标、样式和悬停提示。示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extension.options`，两者都不负责按钮显示。
+`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染 Gopeed 图标和悬停提示。按钮可用 `style` 定制外观。例如 B 站工具栏使用 `"height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-weight: 500;"`。仅接受按钮外观相关的 CSS 声明，位置仍由 `mounts` 决定。省略样式或某项无效时沿用默认外观。
+
+示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extension.options`，两者都不负责按钮显示。
 
 `mounts` 按优先级列出同一个按钮的候选位置。每条规则将 `selector` 与自己的 `placement` 配对。目标消失或隐藏时，浏览器尝试下一条。优先位置恢复时，按钮自动移回。切换位置不改变 `ctx.req.browser.anchor.id`、按钮文字、下载目标的取法或 Cookie 声明。若希望两个入口同时出现，分别声明两个锚点，给它们不同的 `id`。
 
@@ -311,11 +317,14 @@ interface ResolveResult {
 | `urls`、`excludeUrls` | `urls` 必填，至少一个页面匹配规则。`excludeUrls` 可选，排除优先。两者只用于页面匹配。 |
 | `mounts` | 必填，至少一条。按数组顺序查找，只使用第一条有可见元素且能取得合法 HTTP(S) 地址的规则。 |
 | `mounts[].selector` | 单个 CSS 选择器。可用 `:is(...)` 合并位置和优先级相同的选择器。用 `video-card >>> .actions` 进入开放的 Shadow DOM 查找元素。 |
+| `mounts[].showOn` | 默认 `always`。设为 `hover` 时必须指定 `selector`。悬停或聚焦目标及其子元素、按钮时显示，移出后短暂延迟隐藏，触屏等不能悬停的设备上常驻。每个目标独立生效，隐藏不触发下一条候选。 |
 | `mounts[].placement` | 相对当前目标的位置，默认 `afterend`。可用值见下表。 |
 | `mounts[].offset` | 可选的 `{ "x": 0, "y": 0 }`，单位为 CSS 像素，向右和向下为正。 |
 | `mounts[].all` | 默认只取第一处有效匹配。设为 `true` 时，为当前规则匹配的每个有效元素各挂载一次，后续规则仍不生效。 |
 | `source` | 省略时解析当前页面。提供时，从挂载元素出发依次执行可选的 `closest`、`selector`，最后读取 `attribute`。只接受 `href`、`src` 或 `data-*`，用页面基地址补全相对 URL。 |
 | `cookies` | 可选布尔值，默认关闭。仅 `true` 允许该锚点在点击后请求适用的 Cookie。同一扩展下的其他按钮独立声明。 |
+| `style` | 可选的按钮 CSS 声明，见[支持的样式](browser-anchors.md#按钮样式)。 |
+| `showIcon` | 默认 `true`。配合非空 `title` 设置为 `false` 可显示纯文字按钮。文字为空时保留图标。提供方提示始终可用。 |
 | `title` | 可选的按钮文字，紧跟 Gopeed 图标显示。留空时只显示图标，读屏名称使用本地化的「下载」。悬停或键盘聚焦时只显示提供方说明，名称取扩展清单顶层的 `title`。 |
 
 | `placement` | 按钮在哪里 | 需要选择器 |
@@ -338,7 +347,7 @@ interface ResolveResult {
   {
     "id": "card",
     "urls": ["https://www.bilibili.com/"],
-    "mounts": [{ "selector": ".video-card .cover", "placement": "top-right", "all": true }],
+    "mounts": [{ "selector": ".video-card .cover", "placement": "top-left", "all": true, "showOn": "hover" }],
     "source": {
       "closest": ".video-card",
       "selector": "a[href*='/video/']",
