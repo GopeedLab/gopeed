@@ -981,3 +981,227 @@ func TestDownloader_PatchReservesRenamedStagedTarget(t *testing.T) {
 		fetch.done <- nil
 	}
 }
+
+func TestIncompleteStagingForTaskEdgeCases(t *testing.T) {
+	d := newSetupCategoryDownloader(t)
+	downloadDir := t.TempDir()
+	putIncompleteConfig(t, d, downloadDir, "", "", false)
+	staging, err := d.incompleteStagingForTask("", "http")
+	if err != nil || staging != nil {
+		t.Fatalf("disabled staging = (%v, %v), want (nil, nil)", staging, err)
+	}
+
+	incompleteDir := t.TempDir()
+	putIncompleteConfig(t, d, downloadDir, incompleteDir, ".part", true)
+	if _, err := d.incompleteStagingForTask("", "http"); err == nil {
+		t.Fatal("empty task id must be rejected when staging is enabled")
+	}
+}
+
+func TestStagedFinalTargetEdgeCases(t *testing.T) {
+	if got := stagedFinalTarget(nil); got != "" {
+		t.Fatalf("nil meta target = %q, want empty", got)
+	}
+	if got := stagedFinalTarget(&fetcher.FetcherMeta{}); got != "" {
+		t.Fatalf("nil opts target = %q, want empty", got)
+	}
+	// A reset task lost its resource but keeps the prepared name in Opts.
+	reset := &fetcher.FetcherMeta{Opts: &base.Options{Path: "/downloads", Name: "reset.bin"}}
+	if got, want := stagedFinalTarget(reset), filepath.Join("/downloads", "reset.bin"); got != want {
+		t.Fatalf("reset task target = %q, want %q", got, want)
+	}
+	partialReset := &fetcher.FetcherMeta{Opts: &base.Options{Path: "/downloads"}}
+	if got := stagedFinalTarget(partialReset); got != "" {
+		t.Fatalf("reset task without name target = %q, want empty", got)
+	}
+	folder := &fetcher.FetcherMeta{
+		Opts: &base.Options{Path: "/downloads"},
+		Res:  &base.Resource{Name: "folder"},
+	}
+	if got, want := stagedFinalTarget(folder), filepath.Join("/downloads", "folder"); got != want {
+		t.Fatalf("folder target = %q, want %q", got, want)
+	}
+	renamedFolder := &fetcher.FetcherMeta{
+		Opts: &base.Options{Path: "/downloads", Name: "renamed"},
+		Res:  &base.Resource{Name: "folder"},
+	}
+	if got, want := stagedFinalTarget(renamedFolder), filepath.Join("/downloads", "renamed"); got != want {
+		t.Fatalf("renamed folder target = %q, want %q", got, want)
+	}
+	emptyRes := &fetcher.FetcherMeta{
+		Opts: &base.Options{Path: "/downloads"},
+		Res:  &base.Resource{},
+	}
+	if got := stagedFinalTarget(emptyRes); got != "" {
+		t.Fatalf("empty resource target = %q, want empty", got)
+	}
+}
+
+func TestStagedTargetReservationEdgeCases(t *testing.T) {
+	d := newSetupCategoryDownloader(t)
+	if got := stagedTargetKey(""); got != "" {
+		t.Fatalf("empty target key = %q, want empty", got)
+	}
+	d.reserveStagedTarget("task-1", "")
+	if d.stagedTargetReserved("", "task-2") {
+		t.Fatal("empty candidate must not match a reservation")
+	}
+	if d.stagedTargetReserved("/downloads/file.bin", "task-2") {
+		t.Fatal("empty reservation must not block a real candidate")
+	}
+	d.reserveStagedTarget("task-1", "/downloads/file.bin")
+	if !d.stagedTargetReserved("/downloads/file.bin", "task-2") {
+		t.Fatal("reservation should block another task")
+	}
+	d.releaseStagedTarget("task-1")
+	if d.stagedTargetReserved("/downloads/file.bin", "task-2") {
+		t.Fatal("released reservation should not block")
+	}
+}
+
+func TestMoveStagedFilesEdgeCases(t *testing.T) {
+	finalDir := t.TempDir()
+	if renamed, err := moveStagedFiles(filepath.Join(t.TempDir(), "missing"), finalDir, ".part", ""); err != nil || renamed != "" {
+		t.Fatalf("missing stage dir = (%q, %v), want empty nil", renamed, err)
+	}
+
+	notDir := filepath.Join(t.TempDir(), "stage.file")
+	if err := os.WriteFile(notDir, []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := moveStagedFiles(notDir, finalDir, ".part", ""); err == nil {
+		t.Fatal("stage path that is a file must be rejected")
+	}
+
+	stageDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(stageDir, "keep.bin"), []byte("keep"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stageDir, ".part"), []byte("suffix-only"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stageDir, "data.bin.part"), []byte("data"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := moveStagedFiles(stageDir, finalDir, "", ""); err != nil {
+		t.Fatalf("empty suffix move = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(finalDir, "data.bin.part")); err == nil {
+		t.Fatal("empty suffix must leave staged files untouched")
+	}
+	if _, err := moveStagedFiles(stageDir, finalDir, ".part", ""); err != nil {
+		t.Fatalf("suffix move = %v", err)
+	}
+	assertFileContent(t, filepath.Join(finalDir, "data.bin"), []byte("data"))
+	assertNotExists(t, filepath.Join(finalDir, "keep.bin"))
+	assertNotExists(t, filepath.Join(finalDir, "keep.bin.part"))
+
+	escapeStage := t.TempDir()
+	if err := os.WriteFile(filepath.Join(escapeStage, "data.bin.part"), []byte("data"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := moveStagedFiles(escapeStage, t.TempDir(), ".part", "../escape.bin"); err == nil {
+		t.Fatal("single file name escaping the download directory must be rejected")
+	}
+}
+
+func TestMoveFileWithErrorPaths(t *testing.T) {
+	failRename := func(string, string) error { return errors.New("cross-device link") }
+
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "dst.bin")
+	if err := moveFileWith(filepath.Join(dir, "missing.bin"), dst, failRename); err == nil {
+		t.Fatal("missing source must fail")
+	}
+	assertNotExists(t, dst)
+
+	srcDir := filepath.Join(dir, "src-dir")
+	if err := os.Mkdir(srcDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	dst2 := filepath.Join(dir, "dst2.bin")
+	if err := moveFileWith(srcDir, dst2, failRename); err == nil {
+		t.Fatal("copying a directory must fail")
+	}
+	assertNotExists(t, dst2)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), ".gopeed-move-") {
+			t.Fatalf("temporary copy %q was not cleaned up", entry.Name())
+		}
+	}
+
+	if _, err := moveToFreeDestination(filepath.Join(dir, "missing.bin"), filepath.Join(dir, "free.bin")); err == nil {
+		t.Fatal("moving a missing source must fail")
+	}
+	assertNotExists(t, filepath.Join(dir, "free.bin"))
+
+	blocker := filepath.Join(dir, "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := freeDestination(filepath.Join(blocker, "child.bin")); err == nil {
+		t.Fatal("destination under a regular file must fail")
+	}
+}
+
+func TestCommitStagedTaskGuards(t *testing.T) {
+	d := newSetupCategoryDownloader(t)
+	if err := d.commitStagedTask(nil, nil); err != nil {
+		t.Fatalf("nil task commit = %v", err)
+	}
+	noLifetime := &Task{}
+	if err := d.commitStagedTask(noLifetime, nil); err != nil {
+		t.Fatalf("task without lifetime commit = %v", err)
+	}
+
+	newTask := func() *Task {
+		return &Task{
+			ID:         "staged-task",
+			Status:     base.DownloadStatusRunning,
+			lock:       new(sync.Mutex),
+			statusLock: new(sync.Mutex),
+			lifetime:   &taskLifetime{},
+			Meta:       &fetcher.FetcherMeta{StageDir: t.TempDir(), StageSuffix: ".part", Opts: &base.Options{}},
+		}
+	}
+
+	notStaged := newTask()
+	notStaged.Meta.StageDir = ""
+	if err := d.commitStagedTask(notStaged, nil); err != nil {
+		t.Fatalf("non-staged task commit = %v", err)
+	}
+	notRunning := newTask()
+	notRunning.Status = base.DownloadStatusDone
+	if err := d.commitStagedTask(notRunning, nil); err != nil {
+		t.Fatalf("done task commit = %v", err)
+	}
+	deleted := newTask()
+	deleted.lifetime.deleted.Store(true)
+	if err := d.commitStagedTask(deleted, nil); err != nil {
+		t.Fatalf("deleted task commit = %v", err)
+	}
+
+	emptyOpts := newTask()
+	emptyOpts.Meta.Opts = nil
+	if err := d.commitStagedTask(emptyOpts, nil); err == nil {
+		t.Fatal("staged task without download directory must fail")
+	}
+
+	badStage := newTask()
+	if err := os.WriteFile(badStage.Meta.StageDir+".file", []byte("x"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(badStage.Meta.StageDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(badStage.Meta.StageDir, []byte("not a dir"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.commitStagedTask(badStage, nil); err == nil {
+		t.Fatal("staged task whose stage path is a file must fail")
+	}
+}
