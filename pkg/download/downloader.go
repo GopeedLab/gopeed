@@ -130,7 +130,11 @@ type Downloader struct {
 	configLock         *sync.RWMutex
 	fetcherMapLock     *sync.RWMutex
 	checkDuplicateLock *sync.Mutex
-	closed             atomic.Bool
+	// stagedTargets maps staged task ids to their reserved final destination.
+	// Guarded by stagedTargetsLock so deletion does not need checkDuplicateLock.
+	stagedTargets     map[string]string
+	stagedTargetsLock sync.Mutex
+	closed            atomic.Bool
 
 	// claimedExtractions tracks which multi-part archives have been claimed for extraction
 	// Key: fullBaseName (e.g., "/path/archive.7z"), Value: taskID that claimed it
@@ -166,6 +170,7 @@ func NewDownloader(cfg *DownloaderConfig) *Downloader {
 		configLock:         &sync.RWMutex{},
 		fetcherMapLock:     &sync.RWMutex{},
 		checkDuplicateLock: &sync.Mutex{},
+		stagedTargets:      make(map[string]string),
 
 		extensions: make([]*Extension, 0),
 	}
@@ -1686,6 +1691,11 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 		if err := d.storage.Delete(bucketSave, task.ID); err != nil {
 			return err
 		}
+		// Incomplete staged files are temporary: always remove them so a
+		// deleted task never leaves an orphan behind in the incomplete folder.
+		if err := removeStagedFiles(task.Meta); err != nil {
+			return err
+		}
 		if force && !task.NeedsPreparation && task.Meta.Res != nil {
 			if task.Meta.Res.Name != "" {
 				if err := os.RemoveAll(task.Meta.FolderPath()); err != nil {
@@ -1697,6 +1707,7 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 				}
 			}
 		}
+		d.releaseStagedTarget(task.ID)
 		d.emit(EventKeyDelete, task)
 		task = nil
 		return nil
@@ -1909,6 +1920,16 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 		d.configLock.Unlock()
 		return err
 	}
+	if next.Incomplete != nil {
+		if err := next.Incomplete.Validate(); err != nil {
+			d.configLock.Unlock()
+			return err
+		}
+		if next.Incomplete.Enabled && !d.isDownloadPathAllowed(util.ReplacePathPlaceholders(dartTrimSpace(next.Incomplete.Dir))) {
+			d.configLock.Unlock()
+			return errors.New("incomplete directory is not in white list")
+		}
+	}
 	if next.ProtocolConfig == nil {
 		next.ProtocolConfig = map[string]any{}
 	}
@@ -2107,6 +2128,13 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 			}
 		}
 
+		if err := d.commitStagedTask(task, f); err != nil {
+			d.handleOnErrorForFetcher(task, err, false, f)
+			if d.taskStatus(task) == base.DownloadStatusRunning {
+				continue
+			}
+			return
+		}
 		if !d.markTaskDoneForFetcher(task, f) {
 			return
 		}
@@ -2301,7 +2329,11 @@ func (d *Downloader) resetTaskFetcher(task *Task) error {
 	// source. HTTP opens existing targets without truncating them, so remove the
 	// old single-file target before installing a fresh fetcher.
 	if task.Meta.Res != nil && task.Meta.Opts != nil && len(task.Meta.Res.Files) > 0 {
-		if err := util.SafeRemove(task.Meta.SingleFilepath()); err != nil {
+		if task.Meta.Staged() {
+			if err := os.RemoveAll(task.Meta.StageDir); err != nil {
+				return err
+			}
+		} else if err := util.SafeRemove(task.Meta.SingleFilepath()); err != nil {
 			return err
 		}
 	}
@@ -2553,7 +2585,15 @@ func (d *Downloader) prepareTask(task *Task) error {
 	}
 	preparedMeta.Opts.Path = dir
 
+	// Incomplete staging only applies to tasks whose fetcher renames
+	// duplicates. That lock is held by the caller for the whole preparation
+	// and start, so the final destination reservation below is safe.
+	var staging *incompleteStaging
 	if task.fetcherManager.AutoRename() {
+		staging, err = d.incompleteStagingForTask(task.ID, task.fetcherManager.Name())
+		if err != nil {
+			return err
+		}
 		// Single files can have a relative subdirectory on another volume.
 		parent := dir
 		resourceName := &preparedMeta.Res.Name
@@ -2568,10 +2608,22 @@ func (d *Downloader) prepareTask(task *Task) error {
 			name = *resourceName
 		}
 		*resourceName = limit.SafeFilename(*resourceName)
-		preparedOpts.Name, err = limit.UniqueName(parent, name)
+		var reserved func(candidate string) bool
+		if staging != nil {
+			reserved = func(candidate string) bool {
+				return d.stagedTargetReserved(filepath.Join(parent, candidate), task.ID)
+			}
+		}
+		preparedOpts.Name, err = limit.UniqueNameReserved(parent, name, reserved)
 		if err != nil {
 			return err
 		}
+	}
+	preparedMeta.StageDir = ""
+	preparedMeta.StageSuffix = ""
+	if staging != nil {
+		preparedMeta.StageDir = staging.dir
+		preparedMeta.StageSuffix = staging.suffix
 	}
 
 	preparedMeta.Res.CalcSize(preparedMeta.Opts.SelectFiles)
@@ -2596,6 +2648,9 @@ func (d *Downloader) prepareTask(task *Task) error {
 	}
 	if err := d.saveTaskLocked(&preparedTask); err != nil {
 		return err
+	}
+	if staging != nil {
+		d.reserveStagedTarget(task.ID, stagedFinalTarget(&preparedMeta))
 	}
 	task.statusLock.Lock()
 	*task.Meta = preparedMeta
@@ -2655,6 +2710,8 @@ func (d *Downloader) doStart(task *Task) (err error) {
 			task.fetcher.Meta().Req = task.Meta.Req
 			task.fetcher.Meta().Res = task.Meta.Res
 			task.fetcher.Meta().Opts = task.Meta.Opts
+			task.fetcher.Meta().StageDir = task.Meta.StageDir
+			task.fetcher.Meta().StageSuffix = task.Meta.StageSuffix
 		}
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
@@ -2700,10 +2757,23 @@ func (d *Downloader) doStart(task *Task) (err error) {
 			if err := d.prepareTask(task); err != nil {
 				return err
 			}
-		} else if _, err := d.initDownloadPathForTask(task.Meta.Opts.Path, task.group); err != nil {
-			// A prepared task keeps its directory, but the directory still has
-			// to pass the white list on every start.
-			return err
+		} else {
+			if _, err := d.initDownloadPathForTask(task.Meta.Opts.Path, task.group); err != nil {
+				// A prepared task keeps its directory, but the directory still has
+				// to pass the white list on every start.
+				return err
+			}
+			if task.Meta.Staged() && !d.isDownloadPathAllowed(filepath.Dir(task.Meta.StageDir)) {
+				return errors.New("incomplete directory is not in white list")
+			}
+		}
+		if task.fetcher != nil {
+			fm := task.fetcher.Meta()
+			fm.Req = task.Meta.Req
+			fm.Res = task.Meta.Res
+			fm.Opts = task.Meta.Opts
+			fm.StageDir = task.Meta.StageDir
+			fm.StageSuffix = task.Meta.StageSuffix
 		}
 
 		task.lifetime.mu.Lock()

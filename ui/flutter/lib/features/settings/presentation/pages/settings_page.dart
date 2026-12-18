@@ -69,6 +69,8 @@ class SettingsPage extends ConsumerStatefulWidget {
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _downloadDirController = TextEditingController();
+  final _incompleteDirController = TextEditingController();
+  final _incompleteExtensionController = TextEditingController();
   final _maxRunningController = TextEditingController();
   final _httpUserAgentController = TextEditingController();
   final _httpConnectionsController = TextEditingController();
@@ -106,6 +108,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   List<TextEditingController> get _textControllers => [
     _downloadDirController,
+    _incompleteDirController,
+    _incompleteExtensionController,
     _maxRunningController,
     _httpUserAgentController,
     _httpConnectionsController,
@@ -528,6 +532,45 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       onChanged: (value) => _mutateConfig((next) => next.autoCategorize = value),
                     ),
                   ),
+                  SettingsItem(
+                    title: context.l10n.incompleteDownloads,
+                    subtitle: context.l10n.incompleteDownloadsDescription,
+                    child: shad.Switch(
+                      key: const ValueKey('incomplete-downloads-switch'),
+                      value: config.incomplete.enabled,
+                      onChanged: (value) => _mutateConfig((next) {
+                        next.incomplete.enabled = value;
+                        if (value && next.incomplete.dir.trim().isEmpty) {
+                          final downloadDir = next.downloadDir.trim();
+                          if (downloadDir.isNotEmpty) {
+                            next.incomplete.dir = path.join(downloadDir, '.gopeed-incomplete');
+                            _incompleteDirController.text = next.incomplete.dir;
+                          }
+                        }
+                      }),
+                    ),
+                  ),
+                  if (config.incomplete.enabled) ...[
+                    SettingsItem(
+                      title: context.l10n.incompleteDownloadDir,
+                      subtitle: context.l10n.incompleteDownloadDirDescription,
+                      child: AppPathPickerField(
+                        fieldKey: const ValueKey('incomplete-download-dir-input'),
+                        pickerKey: const ValueKey('incomplete-download-dir-picker'),
+                        controller: _incompleteDirController,
+                        desktopWidth: AppDesignTokens.settingsFormControlWidth,
+                        onPick: DownloadDirectoryPicker.canPick ? () => unawaited(_pickIncompleteDownloadDir()) : null,
+                      ),
+                    ),
+                    SettingsItem(
+                      title: context.l10n.incompleteFileExtension,
+                      subtitle: context.l10n.incompleteFileExtensionDescription,
+                      child: _TextSettingControl(
+                        fieldKey: const ValueKey('incomplete-file-extension-input'),
+                        controller: _incompleteExtensionController,
+                      ),
+                    ),
+                  ],
                   SettingsItem(
                     title: context.l10n.maxRunning,
                     subtitle: context.l10n.maxRunningDescription,
@@ -1082,6 +1125,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
+  Future<void> _pickIncompleteDownloadDir() async {
+    final picked = await DownloadDirectoryPicker.pick(context, currentPath: _incompleteDirController.text.trim());
+    if (!mounted || picked == null || picked.isEmpty) return;
+    if (picked != _incompleteDirController.text) {
+      _incompleteDirController.text = picked;
+    }
+  }
+
   void _syncConfig(DownloaderConfig config) {
     final signature = _signature(config);
     if (_loadedSignature == signature && _config != null) {
@@ -1092,6 +1143,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _syncingControllers = true;
     _downloadDirController.text = _config!.downloadDir;
     _appliedDownloadDir = _config!.downloadDir;
+    _incompleteDirController.text = _config!.incomplete.dir;
+    _incompleteExtensionController.text = _config!.incomplete.extension;
     _maxRunningController.text = _config!.maxRunning.clamp(1, 256).toString();
     _httpUserAgentController.text = _config!.protocolConfig.http.userAgent;
     _httpConnectionsController.text = _config!.protocolConfig.http.connections.clamp(1, 256).toString();
@@ -1205,6 +1258,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       }
     }
     config.downloadDir = downloadDir;
+    config.incomplete.dir = _incompleteDirController.text.trim();
+    final incompleteExtension = _incompleteExtensionController.text.trim();
+    config.incomplete.extension = incompleteExtension.isEmpty ? IncompleteConfig.defaultExtension : incompleteExtension;
     config.maxRunning = _boundedInt(_maxRunningController, fallback: config.maxRunning, min: 1, max: 256);
     config.protocolConfig.http.userAgent = _httpUserAgentController.text.trim();
     config.protocolConfig.http.connections = _boundedInt(

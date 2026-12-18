@@ -34,6 +34,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        false,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -56,6 +57,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        false,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -82,6 +84,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        false,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -108,6 +111,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        false,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -133,6 +137,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        false,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -142,6 +147,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        true,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 			&DownloaderStoreConfig{
 				GithubMirror:   DefaultGithubMirrorConfig(),
@@ -158,6 +164,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 					AutoExtract:        true,
 					DeleteAfterExtract: false,
 				},
+				Incomplete: &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 		{
@@ -172,6 +179,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 				Script:         &ScriptConfig{},
 				AutoTorrent:    &AutoTorrentConfig{},
 				Archive:        &ArchiveConfig{},
+				Incomplete:     &IncompleteConfig{Extension: IncompleteExtensionDefault},
 			},
 		},
 	}
@@ -189,6 +197,7 @@ func TestDownloaderStoreConfig_Init(t *testing.T) {
 				Script:         tt.fields.Script,
 				AutoTorrent:    tt.fields.AutoTorrent,
 				Archive:        tt.fields.Archive,
+				Incomplete:     tt.fields.Incomplete,
 			}
 			if got := cfg.Init(); !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("Init() = %v, want %v", got, tt.want)

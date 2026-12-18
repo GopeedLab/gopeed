@@ -43,6 +43,13 @@ func CheckDuplicateAndRename(path string) (string, error) {
 // UniqueName sanitizes a basename and checks each candidate on disk, reserving the
 // suffix as the number grows from (9) to (10) and beyond.
 func (l FilenameLimit) UniqueName(dir, name string) (string, error) {
+	return l.UniqueNameReserved(dir, name, nil)
+}
+
+// UniqueNameReserved behaves like UniqueName and also treats candidates for
+// which reserved reports true as already taken, e.g. names claimed by staged
+// downloads that have not reached the directory yet.
+func (l FilenameLimit) UniqueNameReserved(dir, name string, reserved func(candidate string) bool) (string, error) {
 	name = ReplaceInvalidFilename(name)
 	for i := 0; ; i++ {
 		suffix := ""
@@ -55,6 +62,9 @@ func (l FilenameLimit) UniqueName(dir, name string) (string, error) {
 		candidate := l.fit(name, suffix)
 		if candidate == "" || candidate == "." || candidate == ".." {
 			return "", errors.New("invalid download name")
+		}
+		if reserved != nil && reserved(candidate) {
+			continue
 		}
 		_, err := os.Stat(filepath.Join(dir, candidate))
 		if errors.Is(err, os.ErrNotExist) {

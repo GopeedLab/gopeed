@@ -27,6 +27,7 @@ DownloaderConfig _$DownloaderConfigFromJson(Map<String, dynamic> json) =>
       ..script = ScriptConfig.fromJson(json['script'] as Map<String, dynamic>?)
       ..autoTorrent = AutoTorrentConfig.fromJson(json['autoTorrent'] as Map<String, dynamic>?)
       ..archive = ArchiveConfig.fromJson(json['archive'] as Map<String, dynamic>?)
+      ..incomplete = IncompleteConfig.fromJson(json['incomplete'] as Map<String, dynamic>?)
       ..api = ApiServerConfig.fromJson(json['api'] as Map<String, dynamic>?);
 
 Map<String, dynamic> _$DownloaderConfigToJson(DownloaderConfig instance) => <String, dynamic>{
@@ -40,6 +41,7 @@ Map<String, dynamic> _$DownloaderConfigToJson(DownloaderConfig instance) => <Str
   'script': instance.script.toJson(),
   'autoTorrent': instance.autoTorrent.toJson(),
   'archive': instance.archive.toJson(),
+  'incomplete': instance.incomplete.toJson(),
   'api': instance.api.toJson(),
   'autoStartTasks': instance.autoStartTasks,
   'autoDeleteMissingFileTasks': instance.autoDeleteMissingFileTasks,
@@ -344,6 +346,18 @@ AutoTorrentConfig _$AutoTorrentConfigFromJson(Map<String, dynamic> json) => Auto
 Map<String, dynamic> _$AutoTorrentConfigToJson(AutoTorrentConfig instance) => <String, dynamic>{
   'enable': instance.enable,
   'deleteAfterDownload': instance.deleteAfterDownload,
+};
+
+IncompleteConfig _$IncompleteConfigFromJson(Map<String, dynamic> json) => IncompleteConfig(
+  enabled: json['enabled'] as bool? ?? false,
+  dir: json['dir'] as String? ?? '',
+  extension: json['extension'] as String? ?? IncompleteConfig.defaultExtension,
+);
+
+Map<String, dynamic> _$IncompleteConfigToJson(IncompleteConfig instance) => <String, dynamic>{
+  'enabled': instance.enabled,
+  'dir': instance.dir,
+  'extension': instance.extension,
 };
 
 ArchiveConfig _$ArchiveConfigFromJson(Map<String, dynamic> json) => ArchiveConfig(

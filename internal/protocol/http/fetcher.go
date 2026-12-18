@@ -1001,7 +1001,7 @@ func (f *Fetcher) doStart() error {
 			// though every connection reported Completed. Truncate the
 			// corrupt file so stale bytes cannot linger if the retry is
 			// interrupted before every connection re-writes its chunk.
-			if err := os.Truncate(f.meta.SingleFilepath(), 0); err != nil && !os.IsNotExist(err) {
+			if err := os.Truncate(f.meta.WriteSingleFilepath(), 0); err != nil && !os.IsNotExist(err) {
 				return fmt.Errorf("failed to reset file after checksum mismatch: %w", err)
 			}
 			f.prepareFullRedownload()
@@ -1027,7 +1027,7 @@ func (f *Fetcher) doStart() error {
 	}
 
 	// Open or create target file first (needed for prefetch copy)
-	name := f.meta.SingleFilepath()
+	name := f.meta.WriteSingleFilepath()
 	var err error
 	var file *os.File
 	_, err = os.Stat(name)
@@ -1117,7 +1117,7 @@ func (f *Fetcher) downloadLoop(done chan struct{}) {
 	defer func() {
 		// Update file last modified time before closing
 		if f.config.UseServerCtime && f.meta.Res.Files[0].Ctime != nil {
-			setft.SetFileTime(f.meta.SingleFilepath(), time.Now(), *f.meta.Res.Files[0].Ctime, *f.meta.Res.Files[0].Ctime)
+			setft.SetFileTime(f.meta.WriteSingleFilepath(), time.Now(), *f.meta.Res.Files[0].Ctime, *f.meta.Res.Files[0].Ctime)
 		}
 
 		// Signal that downloadLoop has exited
@@ -2584,7 +2584,7 @@ func (f *Fetcher) verifyChecksum() error {
 		return fmt.Errorf("unsupported checksum algorithm: %s", chk.Algorithm)
 	}
 
-	filePath := f.meta.SingleFilepath()
+	filePath := f.meta.WriteSingleFilepath()
 	file, err := os.Open(filePath)
 	if err != nil {
 		return fmt.Errorf("open file for checksum verification failed: %w", err)

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -231,6 +232,7 @@ type DownloaderStoreConfig struct {
 	API                        *APIServerConfig       `json:"api"`                        // API is the optional REST server configuration
 	AutoStartTasks             bool                   `json:"autoStartTasks"`             // AutoStartTasks continues all unfinished tasks when the backend starts
 	AutoDeleteMissingFileTasks bool                   `json:"autoDeleteMissingFileTasks"` // AutoDeleteMissingFileTasks enables automatic deletion of tasks with missing files
+	Incomplete                 *IncompleteConfig      `json:"incomplete"`                 // Incomplete is the incomplete download staging configuration
 }
 
 func (cfg *DownloaderStoreConfig) Init() *DownloaderStoreConfig {
@@ -264,6 +266,10 @@ func (cfg *DownloaderStoreConfig) Init() *DownloaderStoreConfig {
 			DeleteAfterExtract: false,
 		}
 	}
+	if cfg.Incomplete == nil {
+		cfg.Incomplete = &IncompleteConfig{}
+	}
+	cfg.Incomplete.Init()
 	// Seed the built-in categories for deployments that never run the flutter
 	// startup flow, e.g. headless api servers.
 	if len(cfg.Categories) == 0 && cfg.DownloadDir != "" {
@@ -377,6 +383,9 @@ func (cfg *DownloaderStoreConfig) Merge(beforeCfg *DownloaderStoreConfig) *Downl
 	if cfg.Archive == nil {
 		cfg.Archive = beforeCfg.Archive
 	}
+	if cfg.Incomplete == nil {
+		cfg.Incomplete = beforeCfg.Incomplete
+	}
 	if cfg.Categories == nil {
 		cfg.Categories = beforeCfg.Categories
 	}
@@ -429,6 +438,73 @@ type AutoTorrentConfig struct {
 type ArchiveConfig struct {
 	AutoExtract        bool `json:"autoExtract"`        // AutoExtract enables automatic extraction of archives after download
 	DeleteAfterExtract bool `json:"deleteAfterExtract"` // DeleteAfterExtract deletes the archive after successful extraction
+}
+
+const IncompleteExtensionDefault = ".part"
+
+// IncompleteConfig stages unfinished downloads in a separate directory and
+// marks their files with a temporary extension until the task completes.
+type IncompleteConfig struct {
+	Enabled   bool   `json:"enabled"`   // Enabled turns incomplete download staging on; defaults to off
+	Dir       string `json:"dir"`       // Dir is the directory that holds incomplete downloads
+	Extension string `json:"extension"` // Extension is appended to staged files, e.g. ".part"
+}
+
+// Init fills the default extension. An empty config keeps staging disabled.
+func (cfg *IncompleteConfig) Init() *IncompleteConfig {
+	if cfg == nil {
+		cfg = &IncompleteConfig{}
+	}
+	if strings.TrimSpace(cfg.Extension) == "" {
+		cfg.Extension = IncompleteExtensionDefault
+	}
+	return cfg
+}
+
+// EffectiveExtension returns the temporary extension with a leading dot.
+func (cfg *IncompleteConfig) EffectiveExtension() string {
+	ext := IncompleteExtensionDefault
+	if cfg != nil {
+		if raw := strings.TrimSpace(cfg.Extension); raw != "" {
+			ext = raw
+		}
+	}
+	if !strings.HasPrefix(ext, ".") {
+		ext = "." + ext
+	}
+	return ext
+}
+
+// Validate checks the structural constraints of the staging configuration.
+func (cfg *IncompleteConfig) Validate() error {
+	if cfg == nil || !cfg.Enabled {
+		return nil
+	}
+	if strings.TrimSpace(cfg.Dir) == "" {
+		return fmt.Errorf("incomplete directory is required when incomplete downloads are enabled")
+	}
+	if strings.ContainsRune(cfg.Dir, 0) {
+		return fmt.Errorf("incomplete directory is invalid")
+	}
+	raw := strings.TrimSpace(cfg.Extension)
+	if raw == "" {
+		return nil
+	}
+	if raw == "." || raw == ".." {
+		return fmt.Errorf("invalid incomplete file extension %q", cfg.Extension)
+	}
+	if len(raw) > 32 {
+		return fmt.Errorf("incomplete file extension is too long")
+	}
+	for _, r := range raw {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case r == '.', r == '_', r == '-':
+		default:
+			return fmt.Errorf("invalid incomplete file extension %q", cfg.Extension)
+		}
+	}
+	return nil
 }
 
 // DownloadCategory is a download directory category that files can be routed to by extension

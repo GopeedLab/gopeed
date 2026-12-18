@@ -20,6 +20,7 @@ class DownloaderConfig {
   bool autoDeleteMissingFileTasks;
   List<DownloadCategory> categories;
   bool autoCategorize;
+  IncompleteConfig incomplete = IncompleteConfig();
 
   DownloaderConfig({
     this.downloadDir = '',
@@ -33,6 +34,22 @@ class DownloaderConfig {
   factory DownloaderConfig.fromJson(Map<String, dynamic> json) => _$DownloaderConfigFromJson(json);
 
   Map<String, dynamic> toJson() => _$DownloaderConfigToJson(this);
+}
+
+@JsonSerializable()
+class IncompleteConfig {
+  static const defaultExtension = '.part';
+
+  bool enabled;
+  String dir;
+  String extension;
+
+  IncompleteConfig({this.enabled = false, this.dir = '', this.extension = defaultExtension});
+
+  factory IncompleteConfig.fromJson(Map<String, dynamic>? json) =>
+      json == null ? IncompleteConfig() : _$IncompleteConfigFromJson(json);
+
+  Map<String, dynamic> toJson() => _$IncompleteConfigToJson(this);
 }
 
 @JsonSerializable()
