@@ -18,9 +18,11 @@ import 'package:gopeed/app/application/app_runtime_controller.dart';
 import 'package:gopeed/core/common/api_server_state.dart';
 import 'package:gopeed/core/common/start_config.dart';
 import 'package:gopeed/core/common/task_event.dart';
+import 'package:gopeed/util/log_util.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  initLogger();
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   final calls = <MethodCall>[];
   var permissionGranted = true;
@@ -95,6 +97,40 @@ void main() {
     final container = await start(enabled: true);
 
     expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+  });
+
+  test('notification initialization failure does not fail controller startup', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'initialize') {
+        throw PlatformException(code: 'dbus-error', message: 'org.freedesktop.Notifications unavailable');
+      }
+      return permissionGranted;
+    });
+
+    final container = await start(enabled: true);
+
+    expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+  });
+
+  test('notification show failure is contained and later events still notify', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'show') {
+        throw PlatformException(code: 'dbus-error', message: 'org.freedesktop.Notifications unavailable');
+      }
+      return permissionGranted;
+    });
+    final container = await start(enabled: true);
+
+    events.add(const TaskEvent(type: TaskEventType.done, taskId: 'single', name: 'archive.zip'));
+    await pumpEventQueue();
+    expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+    expect(calls.where((call) => call.method == 'show'), hasLength(1));
+
+    events.add(const TaskEvent(type: TaskEventType.error, taskId: 'single', name: 'failed.zip'));
+    await pumpEventQueue();
+    expect(calls.where((call) => call.method == 'show'), hasLength(2));
   });
 
   test('terminal task events notify once after enabling and stop after disabling', () async {

@@ -1,10 +1,16 @@
 package ed2k
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/monkeyWie/goed2k"
 )
 
 const testLink = "ed2k://|file|cn_windows_10_multi-edition_vl_version_1709_updated_sept_2017_x64_dvd_100090774.iso|4630972416|8867C5E54405FF9452225B66EFEE690A|/"
@@ -41,3 +47,126 @@ func TestFetcherManager_ParseName(t *testing.T) {
 		t.Fatalf("ParseName() = %q, want %q", got, want)
 	}
 }
+
+// localFetcher keeps the ED2K core offline: bootstrap sources stay empty so the
+// test never talks to real servers.
+func localFetcher(t *testing.T, dir string) (*Fetcher, *FetcherManager) {
+	t.Helper()
+	fm := &FetcherManager{}
+	f, ok := fm.Build().(*Fetcher)
+	if !ok {
+		t.Fatal("Build() did not return *Fetcher")
+	}
+	f.Setup(controller.NewController())
+	f.config = &config{}
+	f.Meta().Opts = &base.Options{Path: dir}
+	t.Cleanup(func() { _ = fm.Close() })
+	return f, fm
+}
+
+// blockingDiskTask stalls the core disk worker until the test releases it, which
+// keeps the file release queued by Close pending deterministically.
+type blockingDiskTask struct {
+	block chan struct{}
+}
+
+func (b *blockingDiskTask) Transfer() *goed2k.Transfer {
+	return nil
+}
+
+func (b *blockingDiskTask) Call() goed2k.AsyncOperationResult {
+	<-b.block
+	return nil
+}
+
+func TestFetcherCloseWaitsForTransferFileRelease(t *testing.T) {
+	dir := t.TempDir()
+	f, _ := localFetcher(t, dir)
+
+	if err := f.Resolve(&base.Request{URL: testLink}); err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	handle := f.currentHandle()
+	if !handle.IsValid() {
+		t.Fatal("Start() did not register a transfer")
+	}
+	// A running download keeps the target file open until the core releases it.
+	file := handle.GetFile()
+	if file == nil {
+		t.Fatal("transfer file handle was not opened")
+	}
+	blocker := &blockingDiskTask{block: make(chan struct{})}
+	var releaseOnce sync.Once
+	releaseBlock := func() { releaseOnce.Do(func() { close(blocker.block) }) }
+	defer releaseBlock()
+	f.liveClient().Session().SubmitDiskTask(blocker)
+
+	closed := make(chan error, 1)
+	go func() { closed <- f.Close() }()
+	select {
+	case err := <-closed:
+		t.Fatalf("Close() = %v before the pending transfer file release was processed", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	releaseBlock()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatalf("Close() error = %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Close() did not return after the disk queue drained")
+	}
+
+	if _, err := file.Stat(); !errors.Is(err, os.ErrClosed) {
+		t.Fatalf("transfer file handle still open after Close(): %v", err)
+	}
+	// Force delete removes the download folder right after Close().
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatalf("RemoveAll() after Close() error = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, testFileName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("download file survived force delete: %v", err)
+	}
+}
+
+func TestFetcherCloseAndPauseAreIdempotent(t *testing.T) {
+	f, _ := localFetcher(t, t.TempDir())
+	if err := f.Resolve(&base.Request{URL: testLink}); err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatalf("Start() error = %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	// A failed delete pauses the fetcher after Close removed the transfer.
+	if err := f.Pause(); err != nil {
+		t.Fatalf("Pause() after Close() error = %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("second Close() error = %v", err)
+	}
+}
+
+func TestFetcherCloseWithoutTransferDoesNotStartClient(t *testing.T) {
+	f, fm := localFetcher(t, t.TempDir())
+	if err := f.Resolve(&base.Request{URL: testLink}); err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	if err := f.Pause(); err != nil {
+		t.Fatalf("Pause() error = %v", err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatalf("Close() error = %v", err)
+	}
+	if fm.currentClient() != nil {
+		t.Fatal("Pause()/Close() started an ED2K client without a transfer")
+	}
+}
+
+const testFileName = "cn_windows_10_multi-edition_vl_version_1709_updated_sept_2017_x64_dvd_100090774.iso"
