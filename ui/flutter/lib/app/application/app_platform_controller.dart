@@ -245,7 +245,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         ),
         MenuItem(label: version),
         MenuItem.separator(),
-        MenuItem(label: locale.exit, onClick: (_) => _exit()),
+        MenuItem(
+          label: locale.exit,
+          onClick: (_) => unawaited(
+            _exit().catchError((Object error, StackTrace stackTrace) {
+              logger.w('tray exit failed', error, stackTrace);
+            }),
+          ),
+        ),
       ],
     );
 
