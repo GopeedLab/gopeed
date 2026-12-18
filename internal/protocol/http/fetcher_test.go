@@ -1440,7 +1440,7 @@ func testFetcherUnknownSizeRange(t *testing.T, hint int64) {
 	}
 	defer f.Close()
 
-	if f.meta.Res.Size != hint || f.hasKnownSize() || !f.meta.Res.Range {
+	if f.meta.Opts.Size != hint || f.meta.Res.Size != 0 || f.meta.Res.Files[0].Size != 0 || f.hasKnownSize() || !f.meta.Res.Range {
 		t.Fatalf("resolved resource = %+v, want unknown size with Range support", f.meta.Res)
 	}
 	if err := f.Start(); err != nil {

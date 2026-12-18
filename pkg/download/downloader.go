@@ -1052,6 +1052,13 @@ func (d *Downloader) createResolved(rrId string, opts *base.Options, groupID str
 	if res := fetcher.Meta().Res; res != nil {
 		res.CalcSize(fetcher.Meta().Opts.SelectFiles)
 	}
+	// Apply the submitted option while this creation still owns the resolved
+	// fetcher. A failed patch must not publish a task.
+	if taskOpts.Size > 0 {
+		if err := fetcher.Patch(nil, &base.Options{Size: taskOpts.Size}); err != nil {
+			return "", err
+		}
+	}
 	taskId, err = d.doCreate(fetcher, nil, groupID)
 	return
 }
@@ -2420,9 +2427,10 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 				return
 			}
 		}
-		// Save the HTTP length authority even if this resolved task is queued
-		// before its first start (a confirmed zero must override the hint).
-		if task.hasSizeHint() && task.Meta.Res != nil {
+		// Only a confirmed empty response needs a checkpoint before the
+		// first start. The task record alone cannot distinguish it from
+		// an unknown length when restoring a queued task with a hint.
+		if task.hasSizeHint() && task.hasConfirmedEmptyResponse() {
 			err = d.saveTask(task)
 		} else {
 			err = d.putTaskRecord(task, task.clone())

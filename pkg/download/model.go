@@ -193,6 +193,15 @@ func (t *Task) hasSizeHint() bool {
 		t.Meta != nil && t.Meta.Opts != nil && t.Meta.Opts.Size > 0
 }
 
+func (t *Task) hasConfirmedEmptyResponse() bool {
+	f, ok := t.fetcher.(*http.Fetcher)
+	if !ok {
+		return false
+	}
+	res, known := f.ResourceSnapshot()
+	return known && res.Size == 0
+}
+
 // displayMeta returns a view for both task JSON and runtime polling. Never
 // synthesize a resource for an unresolved task or change the stored option.
 func (t *Task) displayMeta() (*fetcher.FetcherMeta, int64) {
