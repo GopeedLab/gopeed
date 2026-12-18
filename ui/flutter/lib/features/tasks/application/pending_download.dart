@@ -6,6 +6,7 @@ import 'package:path/path.dart' as path;
 import '../../../api/model/create_task_batch.dart';
 import '../../../api/model/options.dart';
 import '../../../api/model/request.dart';
+import '../../../api/model/extension.dart' show Setting;
 import '../../../api/model/resource.dart';
 import '../../../api/model/resolve_result.dart';
 import '../../../api/model/resolve_task.dart';
@@ -43,6 +44,32 @@ class PendingDownload {
   int _generation = 0;
   final _confirmed = <int, String>{};
 
+  void _replacePreview(Map<String, dynamic> output) {
+    final res = Resource.fromJson(output['res'] as Map<String, dynamic>);
+    final previous = (output['previousIndexes'] as List).cast<int>();
+    if (res.files.isEmpty || previous.length != res.files.length || previous.any((i) => i < -1 || i >= files.length)) {
+      throw StateError('Invalid preview mapping');
+    }
+    final checked = Set.of(selected);
+    final edits = Map.of(downloadOptions.overrides);
+    result!.res = res;
+    downloadOptions.batch.clear();
+    downloadOptions.overrides.clear();
+    selected.clear();
+    _configured.clear();
+    _confirmed.clear();
+    final batch = {
+      for (final field in res.options ?? const <Setting>[])
+        if (field.value != null) field.name: field.value,
+    };
+    for (final (index, old) in previous.indexed) {
+      if (old < 0 || checked.contains(old)) selected.add(index);
+      if (edits.containsKey(old)) downloadOptions.overrides[index] = edits[old]!;
+      if (hasFileOptions(index)) _configured.add(index);
+      _confirmed[index] = jsonEncode([batch, downloadOptions.overrides[index] ?? {}]);
+    }
+  }
+
   Future<void> refreshOptions(GopeedService service) async {
     final id = result?.previewId;
     if (id == null || created || _cancelled) return;
@@ -70,6 +97,10 @@ class PendingDownload {
       if (generation != _generation || _cancelled) return;
       final output = await service.updateResolveOptions({'previewId': id, 'batch': batch, 'files': changes});
       if (generation != _generation || _cancelled) return;
+      if (output['res'] != null) {
+        _replacePreview(output);
+        return;
+      }
       final updates = <int, FileInfo>{};
       final errors = <int, String>{};
       for (final row in (output['files'] as List).cast<Map<String, dynamic>>()) {
@@ -90,6 +121,7 @@ class PendingDownload {
           ..name = row.name
           ..options = row.options
           ..thumbnail = row.thumbnail
+          ..sizeEstimated = row.sizeEstimated
           ..size = row.size;
       });
       for (final index in updates.keys) {
@@ -160,7 +192,12 @@ class PendingDownload {
       }
       downloadOptions.confirmed = result!.previewId != null;
       if (downloadOptions.confirmed) {
+        final batch = {
+          for (final field in result!.res.options ?? const <Setting>[])
+            if (field.value != null) field.name: field.value,
+        };
         for (final i in files.asMap().keys) {
+          _confirmed[i] = jsonEncode([batch, {}]);
           if (hasFileOptions(i)) _configured.add(i);
         }
       }
@@ -234,7 +271,7 @@ class PendingDownload {
       if (captureSession != null) {
         req.labels = {...?req.labels, Request.browserCaptureLabel: captureSession};
       }
-      member.size = selection == null && httpUrl.hasMatch(req.url) ? file.size : 0;
+      member.size = selection == null && !file.sizeEstimated && httpUrl.hasMatch(req.url) ? file.size : 0;
       if (RegExp(r'^(ftps?|ftpes):', caseSensitive: false).hasMatch(req.url)) {
         final extra = OptsExtraFtp.fromJson(Map<String, dynamic>.from(member.extra as Map? ?? const {}));
         extra.connections = extra.connections.clamp(0, 32);

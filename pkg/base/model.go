@@ -168,6 +168,7 @@ func (p *RequestProxy) ToHandler() func(r *http.Request) (*url.URL, error) {
 
 // Resource download resource
 type Resource struct {
+	OnOptionsChange any `json:"onOptionsChange,omitempty"`
 	// if name is not empty, the resource is a folder and the name is the folder name
 	Name string `json:"name"`
 	Size int64  `json:"size"`
@@ -210,6 +211,8 @@ func (r *Resource) CalcSize(selectFiles []int) {
 }
 
 type FileInfo struct {
+	SizeEstimated   bool       `json:"sizeEstimated,omitempty"`
+	Key             string     `json:"key,omitempty"`             // Stable within a dynamic resolve preview.
 	OnOptionsChange any        `json:"onOptionsChange,omitempty"` // Detached before returning the resource.
 	Name            string     `json:"name"`
 	Path            string     `json:"path"`

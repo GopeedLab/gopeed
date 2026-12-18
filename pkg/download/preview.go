@@ -10,9 +10,8 @@ import (
 	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/base"
-	"github.com/GopeedLab/gopeed/pkg/download/engine"
 	"github.com/GopeedLab/gopeed/pkg/util"
-	"github.com/dop251/goja"
+
 	gonanoid "github.com/matoous/go-nanoid/v2"
 )
 
@@ -26,15 +25,18 @@ type PreviewEdit struct {
 	Overrides map[string]any `json:"overrides"`
 }
 type PreviewOutput struct {
-	Files []PreviewRow `json:"files"`
+	Res             *base.Resource `json:"res,omitempty"`
+	PreviousIndexes []int          `json:"previousIndexes,omitempty"`
+	Files           []PreviewRow   `json:"files"`
 }
 type PreviewRow struct {
-	Index     int             `json:"index"`
-	Name      string          `json:"name"`
-	Size      int64           `json:"size"`
-	Thumbnail string          `json:"thumbnail,omitempty"`
-	Options   []*base.Setting `json:"options"`
-	Error     string          `json:"error,omitempty"`
+	SizeEstimated bool            `json:"sizeEstimated,omitempty"`
+	Index         int             `json:"index"`
+	Name          string          `json:"name"`
+	Size          int64           `json:"size"`
+	Thumbnail     string          `json:"thumbnail,omitempty"`
+	Options       []*base.Setting `json:"options"`
+	Error         string          `json:"error,omitempty"`
 }
 type fileHook struct {
 	fn      any
@@ -52,6 +54,10 @@ type filePreview struct {
 	rows      []PreviewRow
 	callbacks []fileHook
 	batch     []*base.Setting
+	global    fileHook
+	req       *base.Request
+	resource  *base.Resource
+	lastBatch map[string]any
 }
 
 func newFilePreview(d *Downloader) *filePreview {
@@ -69,11 +75,7 @@ func (p *filePreview) capture(src, dst *base.FileInfo, s *engineSession, owner s
 		s.Retain()
 		p.refs[s] = owner
 	}
-	fn := src.OnOptionsChange
-	if f, ok := fn.(func(goja.FunctionCall) goja.Value); ok {
-		fn = engine.JSFunction(f)
-	}
-	p.hooks[dst] = fileHook{fn, s}
+	p.hooks[dst] = fileHook{previewFunction(src.OnOptionsChange), s}
 }
 func (p *filePreview) close() {
 	p.cancel()
@@ -106,10 +108,17 @@ func (d *Downloader) dropPreviews(owner string) {
 const previewLifetime = 15 * time.Minute
 
 func (p *filePreview) open(d *Downloader, res *base.Resource) error {
-	if len(p.hooks) == 0 {
+	if len(p.hooks) == 0 && p.global.session == nil {
 		return nil
 	}
 	used := make(map[*engineSession]bool)
+	p.resource = res
+	if p.global.session != nil {
+		used[p.global.session] = true
+		if err := validateFileKeys(res.Files); err != nil {
+			return err
+		}
+	}
 	for i, f := range res.Files {
 		h := p.hooks[f]
 		if h.session != nil {
@@ -128,7 +137,7 @@ func (p *filePreview) open(d *Downloader, res *base.Resource) error {
 				}
 			}
 		}
-		p.rows = append(p.rows, PreviewRow{Index: i, Name: f.Name, Size: f.Size, Options: fields, Thumbnail: f.Thumbnail})
+		p.rows = append(p.rows, PreviewRow{Index: i, Name: f.Name, Size: f.Size, SizeEstimated: f.SizeEstimated, Options: fields, Thumbnail: f.Thumbnail})
 	}
 	p.hooks = nil
 	if len(used) == 0 {
@@ -156,6 +165,7 @@ func (p *filePreview) open(d *Downloader, res *base.Resource) error {
 		if err != nil {
 			return err
 		}
+		f.SizeEstimated = row.SizeEstimated
 		f.Name, f.Size, f.Options, f.Thumbnail = row.Name, row.Size, row.Options, row.Thumbnail
 		cfg := f.Req.ExtensionConfig()
 		cfg.Options = fieldValues(row.Options)
@@ -165,6 +175,14 @@ func (p *filePreview) open(d *Downloader, res *base.Resource) error {
 		}
 	}
 	res.CalcSize(nil)
+	p.lastBatch = fieldValues(p.batch)
+	if p.global.session != nil {
+		copyRes, err := clonePreview(res)
+		if err != nil {
+			return err
+		}
+		p.resource = copyRes
+	}
 	id, err := gonanoid.New()
 	if err != nil {
 		return err
@@ -245,7 +263,7 @@ func previewFields(input []*base.Setting) ([]*base.Setting, error) {
 	}
 	return fields, nil
 }
-func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow, error) {
+func (p *filePreview) prepare(edit PreviewEdit, batch map[string]any) (PreviewRow, error) {
 	row := p.rows[edit.Index]
 	fields, err := previewFields(row.Options)
 	if err != nil {
@@ -275,6 +293,13 @@ func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow
 		}
 	}
 	row.Options = fields
+	return row, nil
+}
+func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow, error) {
+	row, err := p.prepare(edit, batch)
+	if err != nil {
+		return row, err
+	}
 	h := p.callbacks[edit.Index]
 	if h.session == nil {
 		return row, nil
@@ -282,7 +307,10 @@ func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow
 	ctx, cancel := context.WithTimeout(p.ctx, p.timeout)
 	defer cancel()
 	// Give JS plain objects, never pointers to the stored resource or request.
-	raw, err := json.Marshal(map[string]any{"name": row.Name, "options": fields, "values": values})
+	file := *p.resource.Files[edit.Index]
+	file.SizeEstimated = row.SizeEstimated
+	file.Name, file.Options, file.Size, file.Thumbnail = row.Name, row.Options, row.Size, row.Thumbnail
+	raw, err := json.Marshal(map[string]any{"req": file.Req, "file": file, "options": fieldValues(row.Options)})
 	if err != nil {
 		return row, err
 	}
@@ -299,10 +327,11 @@ func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow
 		return row, err
 	}
 	var patch struct {
-		Name      *string         `json:"name"`
-		Size      *int64          `json:"size"`
-		Thumbnail *string         `json:"thumbnail"`
-		Options   []*base.Setting `json:"options"`
+		SizeEstimated *bool           `json:"sizeEstimated"`
+		Name          *string         `json:"name"`
+		Size          *int64          `json:"size"`
+		Thumbnail     *string         `json:"thumbnail"`
+		Options       []*base.Setting `json:"options"`
 	}
 	if len(raw) == 0 || raw[0] != '{' || json.Unmarshal(raw, &patch) != nil {
 		return row, errors.New("invalid preview response")
@@ -312,6 +341,9 @@ func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow
 	}
 	if patch.Size != nil {
 		row.Size = *patch.Size
+	}
+	if patch.SizeEstimated != nil {
+		row.SizeEstimated = *patch.SizeEstimated
 	}
 	if row.Name == "" || util.ReplaceInvalidFilename(row.Name) != row.Name || row.Size < 0 {
 		return row, errors.New("invalid preview name or size")
@@ -359,9 +391,28 @@ func (d *Downloader) PreviewOptions(input PreviewInput) (PreviewOutput, error) {
 			return PreviewOutput{}, errors.New("invalid preview index")
 		}
 		seen[edit.Index] = true
+	}
+	if p.global.session != nil {
+		// Missing and null batch values both leave that field at its file default.
+		batch := map[string]any{}
+		for name, v := range input.Batch {
+			if v != nil {
+				batch[name] = v
+			}
+		}
+		input.Batch = batch
+	}
+	if p.global.session != nil && !reflect.DeepEqual(p.lastBatch, input.Batch) {
+		return p.renderResource(input)
+	}
+	for _, edit := range input.Files {
 		row, err := p.render(edit, input.Batch)
 		if err != nil {
 			row = PreviewRow{Index: edit.Index, Error: err.Error()}
+		} else if p.global.session != nil {
+			f := p.resource.Files[edit.Index]
+			f.SizeEstimated = row.SizeEstimated
+			f.Name, f.Size, f.Thumbnail, f.Options = row.Name, row.Size, row.Thumbnail, row.Options
 		}
 		out.Files = append(out.Files, row)
 	}

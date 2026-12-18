@@ -182,7 +182,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
             SizedBox(
               height: (screen.height * 0.48).clamp(120.0, 440.0),
               child: IgnorePointer(
-                ignoring: _submitting,
+                ignoring: _submitting || widget.sources.any((s) => s.updating),
                 child: ResolveFileTree(
                   sources: List.of(widget.sources),
                   onOptionsChanged: () async {
@@ -192,7 +192,16 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
                     if (!mounted || _cancelled) return;
                     setState(() {
                       _errorText = widget.sources.map((s) => s.previewError).whereType<String>().firstOrNull;
-                      if (_originalFileName == null) return;
+                      if (widget.sources.length != 1) return;
+                      final source = widget.sources.single;
+                      if (source.files.length != 1) {
+                        _originalFileName = null;
+                        return;
+                      }
+                      if (_originalFileName == null) {
+                        _prepareRename(source);
+                        return;
+                      }
                       final next = widget.sources.single.fileName(0);
                       if (_renameController.text == _originalFileName) _renameController.text = next;
                       _originalFileName = next;

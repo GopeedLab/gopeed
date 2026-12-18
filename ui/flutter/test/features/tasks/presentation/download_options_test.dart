@@ -430,6 +430,52 @@ void main() {
     );
   }
 
+  testWidgets('resource-only toggle adds an XML download and preserves video selection on reorder', (tester) async {
+    final source = pending('video');
+    final result = example()..previewId = 'dm';
+    result.res.options = [Setting(name: 'danmaku', title: 'Danmaku', type: SettingType.boolean, value: false)];
+    for (final f in result.res.files) {
+      f.options!.first.value = 480;
+    }
+    final original = result.res.files.map((f) => f.toJson()).toList();
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.resolve, (_) => result)
+      ..bind(GopeedMethods.updateResolveOptions, (input) {
+        final enabled = input['batch']['danmaku'] as bool;
+        return <String, dynamic>{
+          'files': [],
+          'previousIndexes': enabled ? [-1, 0, 1] : [1, 2],
+          'res': <String, dynamic>{
+            'name': 'Course',
+            'options': [
+              <String, dynamic>{'name': 'danmaku', 'title': 'Danmaku', 'type': 'boolean', 'value': enabled},
+            ],
+            'files': [
+              if (enabled)
+                <String, dynamic>{
+                  'name': 'chat.xml',
+                  'req': <String, dynamic>{'url': 'https://example.org/dm'},
+                },
+              ...original,
+            ],
+          },
+        };
+      });
+    await open(tester, [source], registry, width: 1024);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('P2.480p.mp4'));
+    await tester.pumpAndSettle();
+    for (final enabled in [true, false]) {
+      await tester.tap(find.text('Danmaku'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(source.previewError, isNull);
+      expect(find.text('chat.xml'), enabled ? findsOneWidget : findsNothing);
+      expect(source.selected, enabled ? {0, 1} : {0});
+      expect(source.creationItems().last.req!.extension!.options!.containsKey('danmaku'), false);
+    }
+  });
+
   testWidgets('a refreshed preview updates the filename, size cell and selected total', (tester) async {
     final source = pending('video');
     final result = example()..previewId = 'session';
@@ -446,6 +492,7 @@ void main() {
               'index': 0,
               'name': 'preview.mp4',
               'size': 456,
+              'sizeEstimated': true,
               'options': [
                 <String, dynamic>{...result.res.files.first.options!.first.toJson(), 'value': 360},
               ],
@@ -461,8 +508,8 @@ void main() {
     expect(source.previewError, isNull);
     expect(source.files.first.size, 456);
     expect(find.text('preview.mp4'), findsOneWidget);
-    expect(find.text('456 B'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '579 B');
+    expect(find.text('≈456 B'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '≈579 B');
   });
 
   testWidgets('a single file follows the quality unless it has been renamed manually', (tester) async {

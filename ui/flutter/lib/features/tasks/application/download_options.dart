@@ -71,7 +71,9 @@ class DownloadOptions {
     ];
     return [
       for (final field in resource.options ?? const <Setting>[])
-        if (selected.isEmpty || active.any((state) => _compatible(field, state.setting)))
+        if (selected.isEmpty ||
+            active.any((state) => _compatible(field, state.setting)) ||
+            !resource.files.any((file) => file.options?.any((option) => _compatible(field, option)) == true))
           DownloadField(
             field,
             field.options ?? const [],

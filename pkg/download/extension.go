@@ -401,6 +401,10 @@ func (d *Downloader) resolveWithExtensions(req *base.Request, extensions []*Exte
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
 				}
+				if p != nil {
+					p.captureResource(ctx.Res, req, gopeed.session, ext.Identity)
+				}
+				ctx.Res.OnOptionsChange = nil
 				for i, file := range ctx.Res.Files {
 					c := *file
 					c.Req = file.Req.WithResolveDefaults(req)

@@ -22,6 +22,7 @@ class Resource {
 
 @JsonSerializable(explicitToJson: true)
 class FileInfo {
+  bool sizeEstimated;
   String path;
   String name;
   int size;
@@ -29,7 +30,15 @@ class FileInfo {
   List<Setting>? options;
   String? thumbnail;
 
-  FileInfo({this.path = "", required this.name, this.size = 0, this.req, this.options, this.thumbnail});
+  FileInfo({
+    this.sizeEstimated = false,
+    this.path = "",
+    required this.name,
+    this.size = 0,
+    this.req,
+    this.options,
+    this.thumbnail,
+  });
 
   factory FileInfo.fromJson(Map<String, dynamic> json) => _$FileInfoFromJson(json);
 

@@ -19,6 +19,7 @@ class FileTreeItem<T> {
     required this.name,
     required this.size,
     required this.data,
+    this.sizeEstimated = false,
     this.directoryOnly = false,
     this.namespace = '',
   });
@@ -28,6 +29,7 @@ class FileTreeItem<T> {
   final String name;
   final int size;
   final T data;
+  final bool sizeEstimated;
   final bool directoryOnly;
 
   /// Keeps directories from independent resources distinct without adding a visible root.
@@ -313,7 +315,14 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     final leading = widget.leadingBuilder?.call(context, data);
     final trailing = widget.trailingBuilder?.call(context, data);
     final size = data.size > 0
-        ? Text(Util.fmtByte(data.size), maxLines: 1, style: contentTextStyle.copyWith(color: palette.textSecondary))
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              "${data.leafItems.any((item) => item.sizeEstimated) ? '≈' : ''}${Util.fmtByte(data.size)}",
+              maxLines: 1,
+              style: contentTextStyle.copyWith(color: palette.textSecondary),
+            ),
+          )
         : const SizedBox.shrink();
     final trailingContent = widget.pinTrailingColumn && widget.showSizeColumn && trailing != null
         ? Row(

@@ -110,6 +110,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
                 ? source.fileName(entry.$1)
                 : file.name,
             size: file.size,
+            sizeEstimated: file.sizeEstimated,
             data: key,
           ),
         );
@@ -174,6 +175,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
           selectedCount: _selected.length,
           totalCount: _files.length,
           selectedSize: _selected.fold(0, (sum, key) => sum + _files[key]!.size),
+          estimated: _selected.any((key) => _files[key]!.sizeEstimated),
           unknownSize: _selected.any((key) => _files[key]!.size <= 0),
           activeTypeFilters: _activeTypeFilters,
           onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video),
@@ -335,6 +337,7 @@ class _TreeFooter extends StatelessWidget {
     required this.totalCount,
     required this.selectedSize,
     required this.unknownSize,
+    required this.estimated,
     required this.activeTypeFilters,
     required this.onSelectVideo,
     required this.onSelectAudio,
@@ -344,6 +347,7 @@ class _TreeFooter extends StatelessWidget {
   final int selectedCount;
   final int totalCount;
   final int selectedSize;
+  final bool estimated;
   final bool unknownSize;
   final Set<_FileTypeFilter> activeTypeFilters;
   final VoidCallback onSelectVideo;
@@ -366,7 +370,7 @@ class _TreeFooter extends StatelessWidget {
     );
     final statsStyle = TextStyle(color: palette.textSecondary, fontSize: 12, fontWeight: FontWeight.w600);
     final selectedLabel = context.l10n.selectedCount(selectedCount, totalCount);
-    final sizeLabel = unknownSize ? context.l10n.unknownSize : Util.fmtByte(selectedSize);
+    final sizeLabel = unknownSize ? context.l10n.unknownSize : "${estimated ? '≈' : ''}${Util.fmtByte(selectedSize)}";
     final baseline = MediaQuery.textScalerOf(context).scale(statsStyle.fontSize!);
     final stats = Wrap(
       key: const ValueKey('resolve-tree-selection-stats'),

@@ -26,11 +26,19 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 ### 在 B 站视频页调用 Gopeed 的解析扩展
 
-以下截图来自未登录的 Chromium 和 [B 站视频页](https://www.bilibili.com/video/BV1BJ4m1e7g8/)。Gopeed 已安装并启用哔哩哔哩扩展。
+在未登录的 Chromium 中打开[视频第 1 P](https://www.bilibili.com/video/BV1BJ4m1e7g8?p=1)。播放器下方的按钮与同一行的工具使用灰色文字和图标，悬停时变蓝。下图使用实际挂载组件，文件树使用本机内核返回的真实预览数据在浏览器组件中回放。
 
-Gopeed 匹配到视频页后，**Gopeed 图标和「下载视频」文字**一起出现在播放器下方的「稿件举报」左侧。悬停或键盘聚焦显示「使用 Gopeed 下载视频」。未指定提示文字时，浏览器按当前语言显示提供方名称。[查看视频页](img/extension-browser-bilibili-button.png)
+![视频工具栏](img/extension-danmaku-btn.png)
 
-![B 站视频工具栏的 Gopeed 图标及提供方提示](img/extension-browser-bilibili-hover.png)
+「下载弹幕」默认关闭。480P 约 29.76 MB，切换到 360P 约 25.53 MB，仅音频约 13.73 MB。估算只用已解析的轨道码率和时长，切换时无需查询媒体长度。
+
+![单个分 P 的默认预览](img/extension-danmaku-picker.png)
+
+打开开关会为每个分 P 增加独立的 XML 文件，关闭时移除。下载时才获取弹幕。这次直连得到 19,129 字节的原始 DEFLATE 数据，Blob 解压后得到 51,056 字节的 XML，可解析出 527 条弹幕。这里使用当前弹幕接口，不保证包含历史全集。
+
+![弹幕与视频可独立勾选](img/extension-danmaku-dm.png)
+
+以下多集和备用挂载场景保留之前的测试截图，按钮样式与大小展示以本节上方为准。
 
 B 站首页只在悬停或聚焦某一张视频封面时显示左上角下载图标。相邻卡片保持原样。
 
@@ -150,7 +158,7 @@ App 按批次提交。失败的批次保留选择，可在原弹窗重试。已�
 | 1. 匹配页面 | `matchBrowserAnchors({ url }) → MatchedAnchor[]` | Go 按 `browser.anchors[].urls` 和 `excludeUrls` 返回按钮声明与提供方。浏览器监听 DOM，按 `mounts` 挂载。此时不执行解析脚本。 |
 | 2. 解析链接 | `resolve(CreateResolve) → ResolveResult` | Go 从 `req.extension` 读取调度参数，用目标 URL 匹配 `onResolve`。扩展从 `ctx.req` 读取同一份请求和可选的 `browser.anchor`。 |
 | 3. 生成文件树 | 扩展的 `ResolveResource` → 客户端的 `Resource` | 扩展写入 `ctx.res`。若文件声明回调，Go 保留函数并计算首屏。客户端只收到可序列化的数据。浏览器后台只把展示字段交给面板。 |
-| 4. 调整选项 | `{ previewId, batch, files: [{ index, overrides }] }` → 更新行或逐行错误 | 静态选项本地计算。存在动态回调时，一次发送受影响的行，内核按原始索引执行对应的 `file.onOptionsChange`。 |
+| 4. 调整选项 | `{ previewId, batch, files: [{ index, overrides }] }` → 新资源、更新行或逐行错误 | 静态选项本地计算。全局选值变化时优先调用一次 `res.onOptionsChange`。其他情况按行处理。 |
 | 5. 确认下载 | `createTaskBatch(CreateTaskBatch) → CreateTaskBatchResult` | 复制已选文件的 `file.req`，将选值写入 `req.extension.options`，保存名写入 `opts.name`。创建完成或放弃时释放预览。 |
 | 6. 启动或重试 | `onStart({ task })` | 扩展从 `task.meta.req.extension.options` 读取任务选值，校验可用性并按需更新下载地址。任务可以在预览过期和服务重启后继续执行。 |
 
@@ -259,7 +267,7 @@ interface ResolveResult {
 | --- | --- |
 | [扩展清单](#锚点声明)、`GET /api/v1/extensions` 和 `GET /api/v1/extensions/{identity}` | 新增顶层 `browser.anchors[]`。安装与更新都校验挂载声明。扩展管理继续返回完整清单及设置。 |
 | [扩展事件](#解析协议) | `onResolve` 可读 `ctx.req.browser?.anchor?.id` 和 `ctx.req.extension`。返回 `res.options`、`file.options`、`file.thumbnail`。文件只有一个 `name`。 |
-| [文件回调](#文件选项回调) | `file.onOptionsChange({ name, options, values })` 可同步或异步更新当前行的 `name`、`options`、`size`、`thumbnail`。函数留在内核。 |
+| [文件回调](#文件选项回调) | `file.onOptionsChange({ req, file, options })` 可同步或异步更新当前行的 `name`、`options`、`size`、`thumbnail`。函数留在内核。 |
 | [字段类型](#长期设置与下载选项) | `settings`、`res.options`、`file.options` 共用 `multiple`，支持字符串和数字下拉多选。 |
 | [任务创建与读取](#请求继承与持久化) | `POST /api/v1/tasks` 和 `POST /api/v1/tasks/batch` 保存最终文件请求中的 `req.browser` 和 `req.extension`，含该文件的有效选值。保存名沿用 `opts.name`。 |
 | [客户端与 SDK](#gopeed-js-与开发-skill) | JS 客户端增加 `matchBrowserAnchors()`，扩展 `resolve()` 的入参。浏览器和 Flutter 共用解析结果。CLI、MCP、JS 测试工具接受多选设置。 |
@@ -317,7 +325,7 @@ interface ResolveResult {
 }
 ```
 
-`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染 Gopeed 图标和悬停提示。按钮可用 `style` 定制外观。例如 B 站工具栏使用 `"height: 32px; padding: 0 12px; border-radius: 8px; background-color: #00aeec; color: #fff; border: none; font-size: 14px; font-weight: 500; --icon-color: currentColor; --icon-size: 18px;"`。仅接受按钮外观相关的 CSS 声明，位置仍由 `mounts` 决定。省略样式或某项无效时沿用默认外观。
+`browser.anchors[].title` 是按钮上能直接看到的纯文本，扩展的 `title` 是提供方名称。浏览器扩展统一渲染 Gopeed 图标和悬停提示。按钮可用 `style` 定制外观。例如 B 站工具栏使用 `"height: 32px; padding: 0 8px; border-radius: 4px; background-color: transparent; color: #61666d; border: none; box-shadow: none; gap: 6px; font-size: 14px; font-weight: 400; --hover-color: #00aeec; --icon-color: currentColor; --icon-size: 18px;"`。仅接受按钮外观相关的 CSS 声明，位置仍由 `mounts` 决定。省略样式或某项无效时沿用默认外观。
 
 示例里的 `match.labels` 属于已有的任务匹配规则，`onStart` 用它识别自己的任务。视频标识和分 P 等信息保存在 `req.labels`，选中的画质放在 `req.extension.options`，两者都不负责按钮显示。
 
@@ -395,7 +403,10 @@ gopeed.events.onResolve(async (ctx) => {
 
 | 扩展返回的位置 | 用途 |
 | --- | --- |
-| `res.options` | 可选。声明整个结果可以批量设置的字段和偏好。 |
+| `res.options` | 可选。声明全局开关和可批量修改的字段。 |
+| `res.onOptionsChange` | 全局选值改变时执行一次，可返回部分资源，替换文件列表。 |
+| `file.key` | 可选。文件在预览中的稳定标识。重命名、移动或同名文件应提供不同的 key。 |
+| `file.sizeEstimated` | 估算值标为 true，客户端显示 ≈，不当作精确传输长度。 |
 | `res.files[].name` | 原始文件名。每次计算都从这个名字开始。 |
 | `res.files[].req` | 网页入口或带选项的文件须有独立请求。扩展指定文件地址和所需的请求头。内核按[继承规则](#请求继承与持久化)补入锚点和扩展字段。 |
 | `res.files[].options` | 可选。该文件的完整字段、候选和初始值。 |
@@ -410,7 +421,7 @@ gopeed.events.onResolve(async (ctx) => {
 const file = {
   name: '课程.mp4', path: '', size: 0, req,
   options: [audioOnly, quality],
-  onOptionsChange({ name, options, values }) {
+  onOptionsChange({ file: { name, options }, options: values }) {
     if (!values.audioOnly) return {}
     return {
       name: name.replace(/\.mp4$/, '.m4a'),
@@ -467,26 +478,50 @@ function subtitleOption(available) {
 - **校验。** 多选必须有候选，值为同类型且不重复的候选值数组，保留数字 `0`。可选项用 `[]` 清空，必填项在保存设置或确认下载时至少选一项。批量偏好未设置时沿用各文件默认值。布尔值保持单个开关。
 - **兼容旧设置。** 单选升级为同类型多选时，仍可用的旧值转成单元素数组。更新候选时保留还可用的值。先前的选择全部失效、类型变化或改回单选时，采用新声明的默认值。
 
+### 全局选项回调
+
+在 `onResolve` 内声明初始资源。以下示例中 `video` 和 `chatXml` 是带独立请求与稳定 key 的文件。全局值只属于本次预览。
+
+```js
+ctx.res = {
+  files: [video],
+  options: [{ name: 'danmaku', title: '下载弹幕', type: 'boolean', value: false }],
+  async onOptionsChange({ req, res, options }) {
+    return { files: options.danmaku ? [video, chatXml] : [video] }
+  }
+}
+```
+
+`req` 是解析时的请求副本，`options.danmaku` 是最新选值，`res` 提供当前资源及已合并选值的文件字段。省略的资源属性沿用当前结果。返回 `files` 时给出完整的非空列表，允许增删、移动、换序和更换请求。全局回调负责整批预览，内核不会再逐行执行 JS。B 站示例在同一次调用中复用了各分 P 的本地轨道计算。
+
 ### 文件选项回调
 
 以选择音频为例。用户选中「仅下载音频」后，同一行立即预览 `课程.m4a`，只保留「仅下载音频」开关。切回音视频后恢复先前选择的画质。修改选项无需重新解析网页，只有点击「下载」才创建任务。
 
 ```ts
-import type { DownloadSetting, DownloadValue, FileInfo, Resource } from '@gopeed/types'
+import type { Request, DownloadSetting, DownloadValue, FileInfo, Resource } from '@gopeed/types'
 
 export type OptionsChangeContext = {
-  name: string
-  options: DownloadSetting[]
-  values: Record<string, DownloadValue | null>
+  req: Request
+  file: FileInfo & { options: DownloadSetting[] }
+  options: Record<string, DownloadValue | null>
 }
 
-export type FilePreview = Partial<Pick<FileInfo, 'name' | 'options' | 'size' | 'thumbnail'>>
+export type FilePreview = Partial<Pick<FileInfo, 'name' | 'options' | 'size' | 'sizeEstimated' | 'thumbnail'>>
 
 export type ResolveFile = FileInfo & {
   onOptionsChange?: (ctx: OptionsChangeContext) => FilePreview | Promise<FilePreview>
 }
 
-export type ResolveResource = Omit<Resource, 'files'> & { files: ResolveFile[] }
+type ResourcePreview = Partial<Omit<Resource, 'files' | 'size'>> & { files?: ResolveFile[] }
+export type ResolveResource = Omit<Resource, 'files'> & {
+  files: ResolveFile[]
+  onOptionsChange?: (ctx: {
+    req: Request
+    res: Resource
+    options: Record<string, DownloadValue | null>
+  }) => ResourcePreview | Promise<ResourcePreview>
+}
 ```
 
 这是拟放在 `gopeed` 扩展 SDK 中的类型。`OnResolveContext.res` 使用 `ResolveResource`。`@gopeed/types` 中供 REST、浏览器和 Flutter 使用的 `FileInfo` 仍只包含可序列化数据。
@@ -494,7 +529,7 @@ export type ResolveResource = Omit<Resource, 'files'> & { files: ResolveFile[] }
 #### 输入和返回值
 
 - **首次打开**时，`onResolve` 完成后，Gopeed 用初始选值逐个调用文件上的 `onOptionsChange`，首屏直接展示计算结果。之后只重新计算选值受影响的文件。应用返回值本身不会再次触发回调。
-- **每次输入**都是一份新副本。`name` 是原名，`options` 包含完整的原始字段，字段的 `value` 已合并默认值、批量设置和单行修改。`values` 是同一份选值按字段名生成的映射，方便扩展直接判断。暂时隐藏的字段保留其编辑值。
+- **每次输入**都是一份新副本。`req` 是文件请求，`file.name` 是原名，`file.options` 包含完整的原始字段，字段的 `value` 已合并默认值、批量设置和单行修改。`options` 是同一份选值按字段名生成的映射，方便扩展直接判断。暂时隐藏的字段保留其编辑值。
 - **返回当前预览需要改变的属性**。省略 `name` 沿用原名，省略 `options` 沿用这次输入的完整字段。返回 `options` 时以整个数组为准，可筛选字段、调整顺序与候选值，`[]` 表示这一行当前没有可编辑项。每个字段的 `value` 表示这次应当生效的值。无需再返回一份选值映射。
 - **同一个文件可以改变展示**。`size` 以字节计，大小未知可用 `0`。`thumbnail` 沿用[封面规则](#封面预览)。未提供新封面时沿用原图。文件名必须是单个有效的路径段。回调不能改写 `req`、路径、勾选状态或文件集合。用户手动编辑的名字优先于自动命名。
 - **只提交生效值**。Gopeed 校验返回字段和候选，按当前字段的 `name` 与 `value` 生成 `req.extension.options`，省略隐藏和未填的字段。用户确认后，有效选值与展示名一起保存。回调异常、超时或返回非法值时保留上一次成功预览，标出出错行，等待重试、修改或取消勾选。
@@ -534,7 +569,7 @@ function makePart(name, req, tracks) {
   return {
     name, path: '', size: 0, options,
     req: { ...req, extension: { ...req.extension, options: defaults } },
-    onOptionsChange({ name, options, values }) {
+    onOptionsChange({ file: { name, options }, options: values }) {
       const base = name.replace(/\.mp4$/, '')
       if (values.audioOnly) {
         return {
@@ -604,7 +639,7 @@ ctx.res = {
 假设原始字段中包含 `embedSubtitles` 布尔开关和 `embeddedSubtitle` 字幕语言。下面的函数可作为文件的 `onOptionsChange` 属性。关掉开关后，选值里保留 `embedSubtitles: false`，省略字幕语言。再次开启时恢复上次选的语言。用户要单独下载的 SRT 和封面应在解析时分别返回文件，供用户独立勾选。
 
 ```js
-function onOptionsChange({ name, options, values }) {
+function onOptionsChange({ file: { name, options }, options: values }) {
   if (!values.embedSubtitles) {
     return { options: options.filter(o => o.name !== 'embeddedSubtitle') }
   }
@@ -796,7 +831,9 @@ Go 核对扩展启用状态、锚点归属和 Cookie 声明。目标链接仍须
 }
 ```
 
-- 每条成功结果包含 `index`、`name`、`size` 和完整的当前 `options`。封面可选，沿用首屏封面时省略。更新响应不携带原始请求、Cookie、函数或任务凭证。出错的行可用 `{ "index": 1, "error": "请重新选择画质" }` 表示，其他行仍可更新。
+- 每条成功结果包含 `index`、`name`、`size` 和完整的当前 `options`。封面可选，沿用首屏封面时省略。逐行更新响应不携带原始请求、Cookie、函数或任务凭证。出错的行可用 `{ "index": 1, "error": "请重新选择画质" }` 表示，其他行仍可更新。
+
+当全局选值变化且声明了全局回调时，提交所有行的覆盖值。响应为 `{ res, previousIndexes, files: [] }`。客户端用 `res` 替换当前资源，浏览器后台保留完整请求，仅向组件发送展示字段。`previousIndexes[newIndex]` 表示旧行号，按文件 key 或路径与名称匹配。已有行迁移勾选状态和单行覆盖，新行使用 -1 并默认勾选。下一次操作使用新索引。
 
 ### 确认下载
 
@@ -880,7 +917,7 @@ sequenceDiagram
         C->>B: 批量值、受影响的行和各行的手动选择
         opt 需要内核计算
             B->>H: POST /api/v1/resolve/options
-            H->>E: 在原运行时按文件调用 onOptionsChange
+            H->>E: 全局修改优先调用一次资源回调，否则按文件调用
             E-->>H: 更新的展示属性
             H-->>B: 各行的名字与当前字段
         end
@@ -927,8 +964,8 @@ sequenceDiagram
 1. `res.options` 声明可批量修改的偏好，`file.options` 声明每行实际支持的字段。按 `name`、`type` 和 `multiple` 匹配。一个批量动作只影响当前结果中已勾选的文件，新勾选的行也应用当前偏好。
 2. 每个字段优先使用单行手动值，其次是该行支持的批量值，最后是解析初始值。批量值与原始候选不兼容时沿用该行默认值并说明原因。多选按整组匹配。单独修改过的文件保留自己的选值。
 3. 回调读取合并后的选值。展示和提交以这次返回的有效字段为准。客户端单独保留用户的编辑，不用回调输出覆盖原始字段或手动值。切换模式后仍显示的字段若选值已失效，显示原因并要求重选。缺少必填值或手动选择失效时阻止提交该行。
-4. 批量面板按当前勾选行的可见字段汇总。没有一行显示的字段在批量面板隐藏。按支持候选的行数显示适用数，手动覆盖与实际跟随分开统计。[播放列表示例](#播放列表的批量画质)选 720p 后，适用 2/3，实际跟随 1 条，保留 1 条单行覆盖，剩下 1 条沿用 480p。
-5. 每次批量变更合成一次更新请求。Gopeed 在原运行时按文件调用回调，扩展只需处理当前行。没有资源级回调，任何一行都不能修改其他行。
+4. 批量面板按当前勾选行的可见字段汇总。独立全局字段无需在单文件重复声明，始终可见。按支持候选的行数显示适用数，手动覆盖与实际跟随分开统计。[播放列表示例](#播放列表的批量画质)选 720p 后，适用 2/3，实际跟随 1 条，保留 1 条单行覆盖，剩下 1 条沿用 480p。
+5. 每次批量变更合成一次更新请求。优先在原运行时调用一次全局回调。未声明时按文件调用已声明的回调。
 
 ### 任务创建、启动和重试
 
