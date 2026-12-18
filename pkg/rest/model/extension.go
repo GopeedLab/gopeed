@@ -4,7 +4,9 @@ import "github.com/GopeedLab/gopeed/pkg/download"
 
 // ExtensionPasswordMask is the fixed placeholder that extension APIs return
 // instead of a password setting's stored value. Submitting this placeholder
-// back in an update request keeps the stored value unchanged.
+// back in an update request keeps the stored value unchanged. Known tradeoff:
+// a user password that is literally this placeholder cannot be written through
+// these APIs.
 const ExtensionPasswordMask = "********"
 
 type InstallExtension struct {

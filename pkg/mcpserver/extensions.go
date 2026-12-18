@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
+	restmodel "github.com/GopeedLab/gopeed/pkg/rest/model"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -92,7 +93,9 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if !in.IncludeSettingValues {
+		if in.IncludeSettingValues {
+			ext = restmodel.MaskExtensionPasswordSettings(ext)
+		} else {
 			for _, setting := range ext.Settings {
 				setting.Value = nil
 			}
@@ -164,7 +167,7 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 		if err := validateExtensionSettings(ext.Settings, in.Settings); err != nil {
 			return nil, nil, err
 		}
-		if err := d.UpdateExtensionSettings(in.Identity, in.Settings); err != nil {
+		if err := d.UpdateExtensionSettings(in.Identity, restmodel.FilterMaskedExtensionSettings(ext, in.Settings)); err != nil {
 			return nil, nil, err
 		}
 		return nil, &in.extensionID, nil
