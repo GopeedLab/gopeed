@@ -49,10 +49,12 @@ const (
 const connReadBufferSize = 64 * 1024
 
 var (
-	errResponseHeaderTimeout = errors.New("timed out waiting for response headers")
-	errRangeRequestIgnored   = errors.New("server ignored HTTP range request")
-	errInvalidRangeResponse  = errors.New("invalid HTTP range response")
-	errIncompleteResponse    = errors.New("incomplete HTTP response")
+	errResponseHeaderTimeout   = errors.New("timed out waiting for response headers")
+	errRangeRequestIgnored     = errors.New("server ignored HTTP range request")
+	errInvalidRangeResponse    = errors.New("invalid HTTP range response")
+	errIncompleteResponse      = errors.New("incomplete HTTP response")
+	errPrefetchFileUnavailable = errors.New("prefetch temporary file is not available")
+	errTargetFileNotOpen       = errors.New("target file is not open")
 )
 
 func isRangeIntegrityError(err error) bool {
@@ -806,39 +808,75 @@ func (f *Fetcher) stopPrefetch() {
 	}
 }
 
-// stopPrefetchAndGetData stops the async prefetch and returns prefetched bytes
-// It also copies prefetched data to the target file
-func (f *Fetcher) stopPrefetchAndCopyData() int64 {
+// copyPrefetchData copies exactly size bytes from r to w starting at offset 0.
+// It returns the bytes confirmed written to w. A read error, an unexpected EOF,
+// a write error, or a short write stops the copy and reports both the bytes
+// written and the error.
+func copyPrefetchData(r io.Reader, w io.WriterAt, size int64) (int64, error) {
+	buf := make([]byte, 32*1024)
+	var copied int64
+	for copied < size {
+		chunk := int64(len(buf))
+		if remaining := size - copied; remaining < chunk {
+			chunk = remaining
+		}
+		n, readErr := r.Read(buf[:chunk])
+		if n > 0 {
+			written, writeErr := w.WriteAt(buf[:n], copied)
+			copied += int64(written)
+			if writeErr != nil {
+				return copied, writeErr
+			}
+			if written != n {
+				return copied, io.ErrShortWrite
+			}
+		} else if readErr == nil {
+			return copied, io.ErrNoProgress
+		}
+		if readErr != nil {
+			if readErr == io.EOF {
+				if copied < size {
+					return copied, io.ErrUnexpectedEOF
+				}
+				return copied, nil
+			}
+			return copied, readErr
+		}
+	}
+	return copied, nil
+}
+
+// stopPrefetchAndCopyData stops the async prefetch and copies the prefetched
+// bytes into the target file at offset 0. It returns the number of bytes
+// confirmed written and an error if the copy could not complete.
+//
+// On failure the prefetch temporary file is kept, because it may still be the
+// only copy of the prefetched response; cleanupPrefetchFile removes it once the
+// fetcher discards or retries the prefix. Callers must not advance download
+// offsets or report progress from the returned count unless err is nil.
+func (f *Fetcher) stopPrefetchAndCopyData() (int64, error) {
 	f.stopPrefetch()
 
 	prefetched := f.prefetchSize.Load()
 	if prefetched == 0 {
 		f.cleanupPrefetchFile()
-		return 0
+		return 0, nil
 	}
-
-	// Copy prefetch data to target file
-	if f.prefetchFile != nil && f.file != nil {
-		// Seek to beginning of prefetch file
-		f.prefetchFile.Seek(0, io.SeekStart)
-
-		// Copy to target file at position 0
-		buf := make([]byte, 32*1024)
-		var copied int64
-		for copied < prefetched {
-			n, err := f.prefetchFile.Read(buf)
-			if n > 0 {
-				f.file.WriteAt(buf[:n], copied)
-				copied += int64(n)
-			}
-			if err != nil {
-				break
-			}
-		}
+	if f.prefetchFile == nil {
+		return 0, errPrefetchFileUnavailable
 	}
-
+	if f.file == nil {
+		return 0, errTargetFileNotOpen
+	}
+	if _, err := f.prefetchFile.Seek(0, io.SeekStart); err != nil {
+		return 0, fmt.Errorf("seek prefetch file: %w", err)
+	}
+	copied, err := copyPrefetchData(f.prefetchFile, f.file, prefetched)
+	if err != nil {
+		return copied, err
+	}
 	f.cleanupPrefetchFile()
-	return prefetched
+	return copied, nil
 }
 
 // cleanupPrefetchFile closes and removes the prefetch temporary file
@@ -1025,7 +1063,10 @@ func (f *Fetcher) doStart() error {
 			prefetchedBytes = prefetched
 		} else {
 			// Resolve already completed, or no live Resolve fallback remains.
-			prefetchedBytes = f.stopPrefetchAndCopyData()
+			prefetchedBytes, err = f.stopPrefetchAndCopyData()
+			if err != nil {
+				return err
+			}
 		}
 		f.resolveDataPos.Store(prefetchedBytes)
 
@@ -1451,8 +1492,15 @@ func (f *Fetcher) runConnection(conn *connection) {
 			f.connMu.Unlock()
 
 			// The Resolve response may have been read to its end meanwhile.
-			if f.resolveFinished() && f.completeFromResolveFallback(conn) {
-				return
+			if f.resolveFinished() {
+				completed, fallbackErr := f.completeFromResolveFallback(conn)
+				if fallbackErr != nil {
+					f.awaitRetry(conn, retry, asTerminal(fallbackErr))
+					return
+				}
+				if completed {
+					return
+				}
 			}
 		}
 
@@ -1486,8 +1534,14 @@ func (f *Fetcher) runConnection(conn *connection) {
 		// The first Range request failed while the Resolve response is still
 		// available: an error that retrying cannot fix waits for that response,
 		// any other error uses it once it is complete, and is retried until then.
-		if (isTerminalError(err) || f.resolveFinished()) && f.completeFromResolveFallback(conn) {
-			return
+		if isTerminalError(err) || f.resolveFinished() {
+			completed, fallbackErr := f.completeFromResolveFallback(conn)
+			if fallbackErr == nil && completed {
+				return
+			}
+			if fallbackErr != nil {
+				err = asTerminal(fallbackErr)
+			}
 		}
 		if !f.awaitRetry(conn, retry, err) {
 			return
@@ -1509,9 +1563,14 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 	// requesting it again. Without a known size a stopped prefetch looks
 	// complete, so only trust a body that reached the known size.
 	if conn.ID == 0 && f.prefetchDone.Load() && f.prefetchErr == nil &&
-		f.hasKnownSize() && f.prefetchSize.Load() == f.knownSize() &&
-		f.completeFromResolveFallback(conn) {
-		return nil
+		f.hasKnownSize() && f.prefetchSize.Load() == f.knownSize() {
+		completed, err := f.completeFromResolveFallback(conn)
+		if err != nil {
+			return asTerminal(err)
+		}
+		if completed {
+			return nil
+		}
 	}
 
 	// Read chunk boundaries under lock to get a consistent snapshot. A prefix
@@ -1625,7 +1684,12 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 			// This response is itself a complete representation, so the older
 			// Resolve stream is no longer needed. Stop and copy its prefix before
 			// the sequential restart truncates/overwrites the target from zero.
-			f.stopPrefetchAndCopyData()
+			// A failed prefix copy does not matter here because the full
+			// response rewrites the file from byte zero, so release the
+			// temporary file either way.
+			if _, copyErr := f.stopPrefetchAndCopyData(); copyErr != nil {
+				f.cleanupPrefetchFile()
+			}
 		}
 		if resumeProbe {
 			// If-Range returning 200 provides the complete current representation.
@@ -1851,7 +1915,10 @@ func (f *Fetcher) commitResolveTakeover(conn *connection, requestedStart int64) 
 		return 0, nil
 	}
 
-	prefetched := f.stopPrefetchAndCopyData()
+	prefetched, err := f.stopPrefetchAndCopyData()
+	if err != nil {
+		return 0, fmt.Errorf("copy prefetched data: %w", err)
+	}
 	if prefetched < requestedStart || prefetched > f.knownSize() {
 		return 0, fmt.Errorf("resolve prefetch advanced to invalid offset %d for range start %d", prefetched, requestedStart)
 	}
@@ -1874,25 +1941,28 @@ func (f *Fetcher) commitResolveTakeover(conn *connection, requestedStart int64) 
 // when the speculative first Range request cannot take over. It waits for that
 // response to finish, copies it once, and converts the task to one completed
 // sequential connection instead of accepting an incomplete Range result.
-func (f *Fetcher) completeFromResolveFallback(conn *connection) bool {
+func (f *Fetcher) completeFromResolveFallback(conn *connection) (bool, error) {
 	if conn.ID != 0 || !f.resolveFallback.CompareAndSwap(true, false) {
-		return false
+		return false, nil
 	}
 
 	select {
 	case <-f.prefetchExitCh:
 	case <-conn.ctx.Done():
-		return false
+		return false, nil
 	}
 	knownSize := f.hasKnownSize()
 	if f.prefetchErr != nil || (knownSize && f.prefetchSize.Load() != f.meta.Res.Size) {
 		f.cleanupPrefetchFile()
-		return false
+		return false, nil
 	}
 
-	prefetched := f.stopPrefetchAndCopyData()
+	prefetched, err := f.stopPrefetchAndCopyData()
+	if err != nil {
+		return false, fmt.Errorf("copy prefetched data: %w", err)
+	}
 	if knownSize && prefetched != f.meta.Res.Size {
-		return false
+		return false, nil
 	}
 	f.resolveDataPos.Store(prefetched)
 
@@ -1916,7 +1986,7 @@ func (f *Fetcher) completeFromResolveFallback(conn *connection) bool {
 	conn.retryTimes = 0
 	conn.lastErr = nil
 	f.connMu.Unlock()
-	return true
+	return true, nil
 }
 
 // parseRangeResponse validates a single byte range with a known complete length.
@@ -1977,7 +2047,7 @@ func (f *Fetcher) resolveOpenEndedRange(conn *connection, totalSize int64) error
 	if f.file == nil {
 		f.fileMu.Unlock()
 		f.connMu.Unlock()
-		return errors.New("target file is not open")
+		return errTargetFileNotOpen
 	}
 	err := f.file.Truncate(totalSize)
 	f.fileMu.Unlock()
@@ -2048,7 +2118,7 @@ func (f *Fetcher) resizeSequentialResource(size int64) error {
 	if f.file == nil {
 		f.fileMu.Unlock()
 		f.connMu.Unlock()
-		return errors.New("target file is not open")
+		return errTargetFileNotOpen
 	}
 	err := f.file.Truncate(size)
 	f.fileMu.Unlock()
@@ -2073,7 +2143,7 @@ func (f *Fetcher) beginUnknownSizeSequentialResource() error {
 	if f.file == nil {
 		f.fileMu.Unlock()
 		f.connMu.Unlock()
-		return errors.New("target file is not open")
+		return errTargetFileNotOpen
 	}
 	err := f.file.Truncate(0)
 	f.fileMu.Unlock()
@@ -2669,7 +2739,13 @@ func (f *Fetcher) Pause() error {
 	// its range start to the final copied offset for a safe persisted resume.
 	if f.meta != nil && f.meta.Res != nil && f.meta.Res.Range && f.prefetchFile != nil {
 		f.resolveFallback.Store(false)
-		prefetched := f.stopPrefetchAndCopyData()
+		prefetched, copyErr := f.stopPrefetchAndCopyData()
+		if copyErr != nil {
+			// Keep the prefetch file for the next Start to retry the copy, and
+			// leave the connection offsets unchanged: advancing them would skip
+			// bytes that never reached the target file. Pause itself succeeds.
+			prefetched = 0
+		}
 		if prefetched > 0 {
 			f.resolveDataPos.Store(prefetched)
 			f.connMu.Lock()
