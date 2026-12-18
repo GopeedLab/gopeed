@@ -110,8 +110,16 @@ func (d *Downloader) stagedTargetReserved(candidate, taskID string) bool {
 // the path with filepath.Join so the reservation key matches prepared names
 // on every platform, including Windows.
 func stagedFinalTarget(meta *fetcher.FetcherMeta) string {
-	if meta == nil || meta.Res == nil || meta.Opts == nil {
+	if meta == nil || meta.Opts == nil {
 		return ""
+	}
+	if meta.Res == nil {
+		// A reset task lost its resource but keeps the prepared final name, so
+		// the reservation of its staged target falls back to the options.
+		if meta.Opts.Path == "" || meta.Opts.Name == "" {
+			return ""
+		}
+		return filepath.Join(meta.Opts.Path, meta.Opts.Name)
 	}
 	if meta.Res.Name != "" {
 		folder := meta.Res.Name
@@ -152,8 +160,15 @@ func (d *Downloader) commitStagedTask(task *Task, f fetcher.Fetcher) error {
 	stageDir := meta.StageDir
 	suffix := meta.StageSuffix
 	finalDir := ""
+	singleFileName := ""
 	if meta.Opts != nil {
 		finalDir = meta.Opts.Path
+		// The staged file keeps the name the transfer started with, while a
+		// rename during the download only changes Opts.Name; the final name is
+		// therefore decided here for single file tasks.
+		if meta.Res != nil && meta.Res.Name == "" && len(meta.Res.Files) == 1 {
+			singleFileName = meta.Opts.Name
+		}
 	}
 	task.statusLock.Unlock()
 
@@ -165,7 +180,7 @@ func (d *Downloader) commitStagedTask(task *Task, f fetcher.Fetcher) error {
 	if finalDir == "" {
 		return errors.New("download directory is empty")
 	}
-	renamed, err := moveStagedFiles(stageDir, finalDir, suffix)
+	renamed, err := moveStagedFiles(stageDir, finalDir, suffix, singleFileName)
 	if err != nil {
 		return err
 	}
@@ -193,10 +208,11 @@ func removeStagedFiles(meta *fetcher.FetcherMeta) error {
 
 // moveStagedFiles moves every staged file below stageDir into finalDir, after
 // removing suffix from its base name. Files without the suffix (for example
-// internal protocol staging folders) are left for RemoveAll. It returns the
-// renamed base name when an existing destination forced a unique name for a
-// single file task.
-func moveStagedFiles(stageDir, finalDir, suffix string) (string, error) {
+// internal protocol staging folders) are left for RemoveAll. singleFileName
+// overrides the final base name for a single file task. It returns the renamed
+// base name when an existing destination forced a unique name for a single
+// file task.
+func moveStagedFiles(stageDir, finalDir, suffix, singleFileName string) (string, error) {
 	info, err := os.Stat(stageDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -239,6 +255,9 @@ func moveStagedFiles(stageDir, finalDir, suffix string) (string, error) {
 			return "", err
 		}
 		finalName := strings.TrimSuffix(name, suffix)
+		if singleFileName != "" {
+			finalName = singleFileName
+		}
 		rel = filepath.Join(filepath.Dir(rel), finalName)
 		if !filepath.IsLocal(rel) {
 			return "", fmt.Errorf("staged file %q escapes the download directory", rel)

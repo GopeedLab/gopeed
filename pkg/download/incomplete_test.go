@@ -464,7 +464,7 @@ func TestMoveStagedFilesRestoresNamesAndTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	renamed, err := moveStagedFiles(stageDir, finalDir, ".part")
+	renamed, err := moveStagedFiles(stageDir, finalDir, ".part", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -476,6 +476,45 @@ func TestMoveStagedFilesRestoresNamesAndTree(t *testing.T) {
 	assertFileContent(t, filepath.Join(finalDir, "bundle", "b (1).txt"), []byte("b"))
 	assertNotExists(t, filepath.Join(finalDir, "bundle", ".gopeed-hls-temp", "seg-0"))
 	assertNotExists(t, filepath.Join(stageDir, "bundle", "nested", "a.txt.part"))
+}
+
+func TestMoveStagedFilesSingleFileUsesFinalName(t *testing.T) {
+	t.Run("renamed final name", func(t *testing.T) {
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(stageDir, "old.bin.part"), []byte("content"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		renamed, err := moveStagedFiles(stageDir, finalDir, ".part", "new.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if renamed != "" {
+			t.Fatalf("renamed = %q, want empty for an unreserved final name", renamed)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "new.bin"), []byte("content"))
+		assertNotExists(t, filepath.Join(finalDir, "old.bin"))
+		assertNotExists(t, filepath.Join(stageDir, "old.bin.part"))
+	})
+	t.Run("renamed final name collision", func(t *testing.T) {
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(stageDir, "old.bin.part"), []byte("content"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(finalDir, "new.bin"), []byte("existing"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		renamed, err := moveStagedFiles(stageDir, finalDir, ".part", "new.bin")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if renamed != "new (1).bin" {
+			t.Fatalf("renamed = %q, want new (1).bin", renamed)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "new.bin"), []byte("existing"))
+		assertFileContent(t, filepath.Join(finalDir, "new (1).bin"), []byte("content"))
+	})
 }
 
 func TestIncompleteStagingConfigSurvivesBoltRestart(t *testing.T) {
@@ -644,7 +683,7 @@ func TestMoveStagedFilesSkipsHLSInternalFiles(t *testing.T) {
 		}
 		write(filepath.Join(".gopeed-hls-id", "journal.json"), "{}")
 		write("real.json.json", "real")
-		if _, err := moveStagedFiles(stageDir, finalDir, ".json"); err != nil {
+		if _, err := moveStagedFiles(stageDir, finalDir, ".json", ""); err != nil {
 			t.Fatal(err)
 		}
 		assertFileContent(t, filepath.Join(finalDir, "real.json"), []byte("real"))
@@ -660,7 +699,7 @@ func TestMoveStagedFilesSkipsHLSInternalFiles(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(stageDir, "data.txt.part"), []byte("data"), 0644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := moveStagedFiles(stageDir, finalDir, ".part"); err != nil {
+		if _, err := moveStagedFiles(stageDir, finalDir, ".part", ""); err != nil {
 			t.Fatal(err)
 		}
 		assertFileContent(t, filepath.Join(finalDir, "data.txt"), []byte("data"))
@@ -687,7 +726,7 @@ func TestMoveStagedFilesConcurrentSameNameNoOverwrite(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			<-start
-			_, errs[i] = moveStagedFiles(stageDirs[i], finalDir, ".part")
+			_, errs[i] = moveStagedFiles(stageDirs[i], finalDir, ".part", "")
 		}(i)
 	}
 	close(start)
@@ -814,6 +853,9 @@ func TestDownloader_IncompleteStagingResetKeepsStagingMeta(t *testing.T) {
 	if !d.stagedTargetReserved(filepath.Join(downloadDir, "reset.bin"), "some-other-task") {
 		t.Fatal("reset dropped the staged target reservation")
 	}
+	if got := stagedFinalTarget(task.Meta); stagedTargetKey(got) != stagedTargetKey(filepath.Join(downloadDir, "reset.bin")) {
+		t.Fatalf("staged final target after reset = %q, want fallback to options", got)
+	}
 	assertNotExists(t, stagedPath)
 }
 
@@ -842,5 +884,100 @@ func TestDownloader_ClearRemovesStagedResidue(t *testing.T) {
 	d.stagedTargetsLock.Unlock()
 	if remaining != 0 {
 		t.Fatalf("staged target reservations left after Clear: %d", remaining)
+	}
+}
+
+// stagedRenameTestManager stages tasks like a renaming protocol manager and
+// lets its fetcher change the final name in Patch like HLS and ED2K do.
+type stagedRenameTestManager struct {
+	*generationTestManager
+}
+
+func (m *stagedRenameTestManager) Name() string { return "stagedrename" }
+func (m *stagedRenameTestManager) AutoRename() bool {
+	return true
+}
+func (m *stagedRenameTestManager) Filters() []*fetcher.SchemeFilter {
+	return []*fetcher.SchemeFilter{{Type: fetcher.FilterTypeUrl, Pattern: "stagedrename"}}
+}
+func (m *stagedRenameTestManager) Build() fetcher.Fetcher {
+	return &stagedRenameTestFetcher{generationTestFetcher: &generationTestFetcher{manager: m.generationTestManager, meta: &fetcher.FetcherMeta{}}}
+}
+func (m *stagedRenameTestManager) Restore() (any, func(*fetcher.FetcherMeta, any) fetcher.Fetcher) {
+	return nil, func(meta *fetcher.FetcherMeta, _ any) fetcher.Fetcher {
+		return &stagedRenameTestFetcher{generationTestFetcher: &generationTestFetcher{manager: m.generationTestManager, meta: meta}}
+	}
+}
+
+type stagedRenameTestFetcher struct {
+	*generationTestFetcher
+}
+
+func (f *stagedRenameTestFetcher) Patch(req *base.Request, opts *base.Options) error {
+	if opts != nil {
+		if f.meta.Opts == nil {
+			f.meta.Opts = &base.Options{}
+		}
+		if opts.Name != "" {
+			f.meta.Opts.Name = opts.Name
+		}
+		if opts.Path != "" {
+			f.meta.Opts.Path = opts.Path
+		}
+	}
+	return nil
+}
+
+func TestDownloader_PatchReservesRenamedStagedTarget(t *testing.T) {
+	manager := &stagedRenameTestManager{generationTestManager: &generationTestManager{holdOpen: true}}
+	d := NewDownloader(&DownloaderConfig{
+		Storage:       NewMemStorage(),
+		StorageDir:    t.TempDir(),
+		TempDir:       t.TempDir(),
+		FetchManagers: []fetcher.FetcherManager{manager},
+	})
+	if err := d.Setup(); err != nil {
+		t.Fatalf("Setup: %v", err)
+	}
+	t.Cleanup(func() { d.Close() })
+	downloadDir := t.TempDir()
+	incompleteDir := t.TempDir()
+	putIncompleteConfig(t, d, downloadDir, incompleteDir, ".part", true)
+
+	taskID, err := d.CreateDirect(&base.Request{URL: "stagedrename://test"}, &base.Options{Path: downloadDir, Name: "original.bin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		task := d.GetTask(taskID)
+		if task != nil && task.Meta != nil && task.Meta.Staged() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("task was not prepared with staging")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	oldTarget := filepath.Join(downloadDir, "original.bin")
+	if !d.stagedTargetReserved(oldTarget, "another-task") {
+		t.Fatal("prepared staged task did not reserve its final target")
+	}
+
+	if err := d.Patch(taskID, nil, &base.Options{Name: "renamed.bin"}); err != nil {
+		t.Fatalf("Patch: %v", err)
+	}
+	task := d.GetTask(taskID)
+	if task.Meta.Opts.Name != "renamed.bin" {
+		t.Fatalf("Opts.Name after Patch = %q, want renamed.bin", task.Meta.Opts.Name)
+	}
+	if d.stagedTargetReserved(oldTarget, "another-task") {
+		t.Fatal("Patch kept the reservation of the old staged target")
+	}
+	if !d.stagedTargetReserved(filepath.Join(downloadDir, "renamed.bin"), "another-task") {
+		t.Fatal("Patch did not reserve the new staged target")
+	}
+	if fetch, ok := task.fetcher.(*stagedRenameTestFetcher); ok {
+		fetch.done <- nil
 	}
 }

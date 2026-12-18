@@ -1102,6 +1102,15 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 
 		// Update task meta from fetcher and transfer any live Blob lease.
 		task.Meta = task.fetcher.Meta()
+		// A renamed staged task must reserve its new final destination and drop
+		// the old one, so concurrent tasks pick unique names after the rename.
+		if task.Meta.Staged() {
+			if target := stagedFinalTarget(task.Meta); target != "" {
+				d.reserveStagedTarget(task.ID, target)
+			} else {
+				d.releaseStagedTarget(task.ID)
+			}
+		}
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
 		}

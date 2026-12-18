@@ -48,7 +48,7 @@ func TestFetcherManager_ParseName(t *testing.T) {
 	}
 }
 
-func TestFetcherPatchRenamesStagedFile(t *testing.T) {
+func TestFetcherPatchKeepsStagedFile(t *testing.T) {
 	f := (&FetcherManager{}).Build()
 	f.Setup(controller.NewController())
 	f.Meta().Opts = &base.Options{Path: t.TempDir(), Name: "old.bin"}
@@ -69,22 +69,23 @@ func TestFetcherPatchRenamesStagedFile(t *testing.T) {
 	if meta.Opts.Name != "new.bin" {
 		t.Fatalf("Opts.Name = %q, want new.bin", meta.Opts.Name)
 	}
+	// The transfer keeps writing to the staged path it started with; the
+	// final name is applied when the staged file is committed.
+	got, err := os.ReadFile(oldPath)
+	if err != nil {
+		t.Fatalf("staged file must not be moved by Patch: %v", err)
+	}
+	if string(got) != "staged" {
+		t.Fatalf("staged file content = %q, want staged", got)
+	}
 	newPath := meta.WriteSingleFilepath()
 	if newPath == oldPath {
 		t.Fatalf("staged path did not change: %q", newPath)
 	}
-	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
-		t.Fatalf("old staged file still exists: %v", err)
-	}
-	got, err := os.ReadFile(newPath)
-	if err != nil {
-		t.Fatalf("new staged file missing: %v", err)
-	}
-	if string(got) != "staged" {
-		t.Fatalf("new staged file content = %q, want staged", got)
+	if _, err := os.Stat(newPath); !os.IsNotExist(err) {
+		t.Fatalf("Patch must not create the new staged path: %v", err)
 	}
 }
-
 
 // localFetcher keeps the ED2K core offline: bootstrap sources stay empty so the
 // test never talks to real servers.

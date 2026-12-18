@@ -162,26 +162,11 @@ func (f *Fetcher) Patch(req *base.Request, opts *base.Options) error {
 	}
 
 	if opts != nil {
-		oldName := ""
-		oldStagedPath := ""
-		if f.meta.Staged() && opts.Name != "" && f.meta.Opts != nil && f.meta.Res != nil && len(f.meta.Res.Files) > 0 {
-			oldName = f.meta.Opts.Name
-			oldStagedPath = f.meta.WriteSingleFilepath()
-		}
 		if opts.Name != "" {
 			f.meta.Opts.Name = opts.Name
 		}
 		if opts.Path != "" {
 			f.meta.Opts.Path = opts.Path
-		}
-		if oldStagedPath != "" {
-			newStagedPath := f.meta.WriteSingleFilepath()
-			if newStagedPath != oldStagedPath {
-				if err := os.Rename(oldStagedPath, newStagedPath); err != nil && !errors.Is(err, os.ErrNotExist) {
-					f.meta.Opts.Name = oldName
-					return err
-				}
-			}
 		}
 	}
 	return nil
