@@ -187,6 +187,17 @@ func (t *Task) Name() string {
 	return t.Meta.Res.Files[0].Name
 }
 
+// Use the same downloaded count as the task, including generated streams whose
+// producer can be ahead of the HTTP connection. Keep the original option intact.
+func (t *Task) updateDisplaySize() {
+	if t.Meta == nil || t.Meta.Opts == nil || t.Meta.Opts.Size <= 0 || t.Progress == nil {
+		return
+	}
+	if updater, ok := t.fetcher.(fetcher.DisplaySizeUpdater); ok {
+		updater.UpdateDisplaySize(max(t.Meta.Opts.Size, t.Progress.Downloaded))
+	}
+}
+
 type taskJSON Task
 
 func (t *Task) MarshalJSON() ([]byte, error) {

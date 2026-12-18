@@ -34,9 +34,10 @@ Extension resolve results can set `files[].size` to an estimated output size,
 for example the sum of the selected video and audio input lengths. Clients forward
 this value as the optional task creation `opts.size` for HTTP downloads only
 (including Blob URLs served over HTTP). Other protocols, including HLS, ignore
-this option. The estimate is persisted
-and displayed while queued and downloading. A valid HTTP total length (including
-zero) always overrides it; otherwise a clean EOF records the actual output length.
+this option. The original estimate stays in `opts.size`. While the length is
+unknown and an estimate is present, the displayed total grows to match the
+downloaded bytes once they exceed the estimate. A valid HTTP length (including
+zero) takes precedence. Otherwise a clean EOF records the actual output length.
 Estimates never determine byte ranges, file allocation, integrity checks, or task
 completion. Size authority is persisted alongside HTTP connection state for
 pause/retry and process restart.

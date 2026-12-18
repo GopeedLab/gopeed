@@ -110,9 +110,7 @@ class _TaskDownloadProgress extends StatelessWidget {
     final downloadedBytes = runtime?.downloaded ?? 0;
     final progress = runtime == null
         ? task.progress
-        : totalBytes > 0
-        ? (downloadedBytes / totalBytes).clamp(0.0, 1.0)
-        : null;
+        : taskProgress(downloadedBytes, totalBytes, completed: runtime.status == Status.done);
     final progressLabel = progress == null ? '--' : '${(progress * 100).toStringAsFixed(progress < 0.1 ? 1 : 0)}%';
     final transferred = runtime == null
         ? (task.total == null ? task.downloaded : '${task.downloaded} / ${task.total}')
@@ -252,7 +250,7 @@ class _FileDownloadProgress extends StatelessWidget {
     final downloaded = selectedFiles.fold<int>(0, (total, file) => total + file.downloaded);
     final sizeKnown = selectedFiles.every((file) => file.size > 0);
     final size = sizeKnown ? selectedFiles.fold<int>(0, (total, file) => total + file.size) : 0;
-    final progress = size > 0 ? (downloaded / size).clamp(0.0, 1.0) : null;
+    final progress = taskProgress(downloaded, size, completed: false);
     final progressLabel = progress == null ? Util.fmtByte(downloaded) : '${(progress * 100).toStringAsFixed(0)}%';
 
     return SizedBox(
@@ -269,7 +267,7 @@ class _FileDownloadProgress extends StatelessWidget {
             backgroundColor: palette.progressTrack,
           ),
         ),
-        size: _formatFileSize(node.size),
+        size: _formatFileSize(sizeKnown ? size : node.size),
       ),
     );
   }

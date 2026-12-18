@@ -452,6 +452,18 @@ func (f *Fetcher) setResourceSizeLocked(size int64, known bool) {
 		size = f.sizeHint()
 	}
 	f.sizeKnown = &known
+	f.setDisplaySizeLocked(size)
+}
+
+func (f *Fetcher) UpdateDisplaySize(total int64) {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	if f.meta.Res != nil && !f.hasKnownSize() && f.meta.Res.Size != total {
+		f.setDisplaySizeLocked(total)
+	}
+}
+
+func (f *Fetcher) setDisplaySizeLocked(size int64) {
 	f.meta.Res.Size = size
 	if len(f.meta.Res.Files) > 0 && f.meta.Res.Files[0] != nil {
 		f.meta.Res.Files[0].Size = size

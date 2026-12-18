@@ -120,8 +120,8 @@ void main() {
       );
       await tester.pump();
       final progress = tester.widget<TaskProgressBar>(find.byKey(const ValueKey('task-files-total-progress')));
-      expect(progress.value, 1);
-      expect(find.text('100%'), findsOneWidget);
+      expect(progress.value, scenario.completed ? 1 : 0.99);
+      expect(find.text(scenario.completed ? '100%' : '99%'), findsOneWidget);
       expect(find.text('333%'), findsNothing);
       final file = find.byKey(const ValueKey('task-file-progress-file:0'));
       final check = find.descendant(of: file, matching: find.byIcon(shad.BootstrapIcons.checkCircleFill));
@@ -129,7 +129,7 @@ void main() {
       if (!scenario.completed) {
         expect(check, findsNothing);
         expect(ring, findsOneWidget);
-        expect(tester.widget<shad.CircularProgressIndicator>(ring).value, 1);
+        expect(tester.widget<shad.CircularProgressIndicator>(ring).value, 0.99);
       } else {
         expect(check, findsOneWidget);
         expect(ring, findsNothing);

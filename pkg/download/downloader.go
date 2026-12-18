@@ -381,6 +381,7 @@ func (d *Downloader) Setup() error {
 							elapsed := sampleSeconds(&task.downloadSampledAt, time.Now())
 							task.Progress.Speed = task.updateSpeed(delta, elapsed)
 							task.Progress.Downloaded = current
+							task.updateDisplaySize()
 						}
 
 						uploadDataChanged := false
@@ -1092,6 +1093,7 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 
 		// Update task meta from fetcher and transfer any live Blob lease.
 		task.Meta = task.fetcher.Meta()
+		task.updateDisplaySize()
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
 		}
