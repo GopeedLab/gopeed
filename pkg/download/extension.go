@@ -379,6 +379,7 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
 				}
+				stripDuplicateResourceFolder(ctx.Res)
 				// The target volume is unknown until task preparation.
 				ctx.Res.Name = util.ReplaceInvalidFilename(ctx.Res.Name)
 				for _, file := range ctx.Res.Files {
@@ -391,6 +392,30 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 		},
 	)
 	return
+}
+
+// stripDuplicateResourceFolder removes a leading file path segment that repeats
+// the resource folder name. Extensions that report a share title as the folder
+// name and also include the same folder in each file path would otherwise nest
+// the folder twice in the preview tree and in the download directory.
+func stripDuplicateResourceFolder(res *base.Resource) {
+	folder := strings.TrimSpace(res.Name)
+	if folder == "" {
+		return
+	}
+	prefix := folder + "/"
+	for _, file := range res.Files {
+		if file == nil {
+			continue
+		}
+		filePath := strings.Trim(strings.ReplaceAll(file.Path, "\\", "/"), "/")
+		switch {
+		case filePath == folder:
+			file.Path = ""
+		case strings.HasPrefix(filePath, prefix):
+			file.Path = strings.TrimPrefix(filePath, prefix)
+		}
+	}
 }
 
 func (d *Downloader) triggerOnStart(task *Task) error {
