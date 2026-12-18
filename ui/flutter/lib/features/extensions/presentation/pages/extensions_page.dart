@@ -29,6 +29,7 @@ import '../../application/pending_extension_install.dart';
 import '../widgets/extension_detail_view.dart';
 import '../widgets/extension_icon.dart';
 import '../widgets/extension_setting_field.dart';
+import '../widgets/extension_setting_form.dart';
 import '../widgets/extension_update_dialog.dart';
 import '../widgets/extension_update_status.dart';
 import '../../../../shared/widgets/app_dialog.dart';
@@ -292,15 +293,7 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   Future<void> _saveExtensionSettings() async {
     final extension = _settingsExtension;
     if (extension == null) return;
-    final values = <String, dynamic>{};
-    for (final setting in extension.settings ?? const <api_extension.Setting>[]) {
-      final text = _settingControllers[setting.name]?.text.trim() ?? '';
-      values[setting.name] = switch (setting.type) {
-        api_extension.SettingType.number => num.tryParse(text) ?? 0,
-        api_extension.SettingType.boolean => text == 'true' || text == '1' || text.toLowerCase() == 'yes',
-        api_extension.SettingType.string => text,
-      };
-    }
+    final values = buildExtensionSettingValues(extension, _settingControllers);
     await _runAction(() => ref.read(extensionsControllerProvider.notifier).saveExtensionSettings(extension, values));
     if (mounted) {
       setState(() => _settingsExtension = null);

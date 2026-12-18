@@ -1181,6 +1181,7 @@ func TestBuildServerPropagatesWebViewProvider(t *testing.T) {
 			Downloader.Clear()
 			Downloader = nil
 		}
+		APIService = nil
 	}()
 
 	runtime, err := Downloader.NewExtensionEngine(&download.Extension{
@@ -1385,4 +1386,94 @@ func checkCode(code int, exceptCode model.RespCode) {
 	if code != int(exceptCode) {
 		panic(fmt.Sprintf("code got = %d, want %d", code, exceptCode))
 	}
+}
+
+func TestExtensionPasswordSettingMasking(t *testing.T) {
+	extensionDir := t.TempDir()
+	manifest := `{
+  "name": "password-settings-test",
+  "title": "Password settings test",
+  "version": "0.0.1",
+  "settings": [
+    {"name": "token", "title": "Token", "type": "password", "value": "initial-secret"},
+    {"name": "plain", "title": "Plain", "type": "string", "value": "plain-default"}
+  ]
+}`
+	if err := os.WriteFile(filepath.Join(extensionDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	doTest(func() {
+		identity := httpRequestCheckOk[string](http.MethodPost, "/api/v1/extensions", &model.InstallExtension{
+			URL:     extensionDir,
+			DevMode: true,
+		})
+
+		settingValue := func(settings []*download.Setting, name string) any {
+			for _, setting := range settings {
+				if setting.Name == name {
+					return setting.Value
+				}
+			}
+			t.Fatalf("setting %q not found", name)
+			return nil
+		}
+
+		extension := httpRequestCheckOk[*download.Extension](http.MethodGet, "/api/v1/extensions/"+identity, nil)
+		if got := settingValue(extension.Settings, "token"); got != model.ExtensionPasswordMask {
+			t.Fatalf("GET extension password value = %v, want mask", got)
+		}
+		if got := settingValue(extension.Settings, "plain"); got != "plain-default" {
+			t.Fatalf("GET extension plain value = %v, want plain-default", got)
+		}
+		extensions := httpRequestCheckOk[[]*download.Extension](http.MethodGet, "/api/v1/extensions", nil)
+		if len(extensions) != 1 {
+			t.Fatalf("GET extensions count = %d, want 1", len(extensions))
+		}
+		if got := settingValue(extensions[0].Settings, "token"); got != model.ExtensionPasswordMask {
+			t.Fatalf("GET extensions password value = %v, want mask", got)
+		}
+
+		stored, err := Downloader.GetExtension(identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := settingValue(stored.Settings, "token"); got != "initial-secret" {
+			t.Fatalf("stored password value = %v, want initial-secret", got)
+		}
+
+		httpRequestCheckOk[any](http.MethodPut, "/api/v1/extensions/"+identity+"/settings", &model.UpdateExtensionSettings{
+			Settings: map[string]any{
+				"token": model.ExtensionPasswordMask,
+				"plain": "updated",
+			},
+		})
+		stored, err = Downloader.GetExtension(identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := settingValue(stored.Settings, "token"); got != "initial-secret" {
+			t.Fatalf("masked update password value = %v, want initial-secret", got)
+		}
+		if got := settingValue(stored.Settings, "plain"); got != "updated" {
+			t.Fatalf("plain value after masked update = %v, want updated", got)
+		}
+
+		httpRequestCheckOk[any](http.MethodPut, "/api/v1/extensions/"+identity+"/settings", &model.UpdateExtensionSettings{
+			Settings: map[string]any{
+				"token": "new-secret",
+			},
+		})
+		stored, err = Downloader.GetExtension(identity)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := settingValue(stored.Settings, "token"); got != "new-secret" {
+			t.Fatalf("updated password value = %v, want new-secret", got)
+		}
+		extension = httpRequestCheckOk[*download.Extension](http.MethodGet, "/api/v1/extensions/"+identity, nil)
+		if got := settingValue(extension.Settings, "token"); got != model.ExtensionPasswordMask {
+			t.Fatalf("GET extension after update password value = %v, want mask", got)
+		}
+	})
 }

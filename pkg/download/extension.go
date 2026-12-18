@@ -739,9 +739,10 @@ type Match struct {
 type SettingType string
 
 const (
-	SettingTypeString  SettingType = "string"
-	SettingTypeNumber  SettingType = "number"
-	SettingTypeBoolean SettingType = "boolean"
+	SettingTypeString   SettingType = "string"
+	SettingTypeNumber   SettingType = "number"
+	SettingTypeBoolean  SettingType = "boolean"
+	SettingTypePassword SettingType = "password"
 )
 
 type Setting struct {
@@ -963,7 +964,7 @@ func tryParse(val any, settingType SettingType) any {
 		return nil
 	}
 	switch settingType {
-	case SettingTypeString:
+	case SettingTypeString, SettingTypePassword:
 		return fmt.Sprint(val)
 	case SettingTypeNumber:
 		vv, err := strconv.ParseFloat(fmt.Sprint(val), 64)

@@ -239,7 +239,7 @@ func validateExtensionSettings(definitions []*download.Setting, changes map[stri
 		case bool:
 			got = download.SettingTypeBoolean
 		}
-		if want != got {
+		if want != got && !(want == download.SettingTypePassword && got == download.SettingTypeString) {
 			return fmt.Errorf("setting %q requires a %s", key, want)
 		}
 	}
