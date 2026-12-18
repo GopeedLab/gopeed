@@ -37,9 +37,17 @@ class AppRouter {
       AppWindowLauncher.open(AppWindowPayload.downloadProgress(taskId));
 
   /// Opens the task form as a desktop child window, Web modal, or mobile page.
-  static Future<void> openCreateTask({CreateTask? createTask, BrowserPanel? panel}) async {
+  static Future<void> openCreateTask({
+    CreateTask? createTask,
+    BrowserPanel? panel,
+    String? downloadProgressSession,
+  }) async {
     const location = '/create';
-    final payload = AppWindowPayload.createTask(createTask: createTask?.toJson(), panel: panel);
+    final payload = AppWindowPayload.createTask(
+      createTask: createTask?.toJson(),
+      panel: panel,
+      downloadProgressSession: downloadProgressSession,
+    );
     if (AppWindowChrome.isDesktopWindow && await AppWindowLauncher.open(payload)) return;
     final context = rootNavigatorKey.currentContext;
     if (context == null || !context.mounted) {

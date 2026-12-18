@@ -6,6 +6,10 @@ part 'request.g.dart';
 class Request {
   static const browserCaptureLabel = 'gopeed.browserCapture';
 
+  /// Marks tasks started from the task form of this app session so the main
+  /// window can open the download progress window for them.
+  static const downloadProgressSessionLabel = 'gopeed.downloadProgressSession';
+
   String? rawUrl;
   String url;
   Object? extra;

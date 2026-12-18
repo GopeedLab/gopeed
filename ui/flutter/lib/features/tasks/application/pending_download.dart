@@ -111,7 +111,11 @@ class PendingDownload {
     ];
     final skipAutoCategorize = options.skipAutoCategorize || resourceName.isNotEmpty || files.length > 1;
     final httpUrl = RegExp(r'^https?:', caseSensitive: false);
-    final captureSession = request.labels?[Request.browserCaptureLabel];
+    final sessionLabels = <String, String>{
+      if (request.labels?[Request.browserCaptureLabel] case final value?) Request.browserCaptureLabel: value,
+      if (request.labels?[Request.downloadProgressSessionLabel] case final value?)
+        Request.downloadProgressSessionLabel: value,
+    };
     return indexes.map((index) {
       final file = files[index];
       final member = Options.fromJson(options.toJson());
@@ -122,8 +126,8 @@ class PendingDownload {
       member.asDefaultPath = false;
       member.skipAutoCategorize = skipAutoCategorize;
       final req = file.req ?? request;
-      if (captureSession != null) {
-        req.labels = {...?req.labels, Request.browserCaptureLabel: captureSession};
+      if (sessionLabels.isNotEmpty) {
+        req.labels = {...?req.labels, ...sessionLabels};
       }
       member.size = httpUrl.hasMatch(req.url) ? file.size : 0;
       if (RegExp(r'^(ftps?|ftpes):', caseSensitive: false).hasMatch(req.url)) {

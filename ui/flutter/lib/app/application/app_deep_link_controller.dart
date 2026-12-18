@@ -14,6 +14,7 @@ import '../../api/model/request.dart';
 import '../../core/entry/app_startup_options.dart';
 import '../../core/utils/content_uri_resolver.dart';
 import '../../features/extensions/application/pending_extension_install.dart';
+import '../../features/tasks/application/download_progress_window_controller.dart';
 import '../../util/util.dart';
 import '../router/app_router.dart';
 import 'app_runtime_controller.dart';
@@ -114,7 +115,10 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
     await _go('/');
   }
 
-  Future<void> _openCreate(CreateTask? createTask) => AppRouter.openCreateTask(createTask: createTask);
+  Future<void> _openCreate(CreateTask? createTask) => AppRouter.openCreateTask(
+    createTask: createTask,
+    downloadProgressSession: ref.read(downloadProgressWindowControllerProvider.notifier).sessionId,
+  );
 
   Future<void> _go(String route) async {
     if (Util.isDesktop()) {

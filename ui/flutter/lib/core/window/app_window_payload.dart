@@ -16,12 +16,18 @@ class AppWindowPayload {
   factory AppWindowPayload.downloadProgress(String taskId) =>
       AppWindowPayload(type: AppWindowType.downloadProgress, data: {'taskId': taskId});
 
-  factory AppWindowPayload.createTask({Map<String, dynamic>? createTask, BrowserPanel? panel}) => AppWindowPayload(
+  factory AppWindowPayload.createTask({
+    Map<String, dynamic>? createTask,
+    BrowserPanel? panel,
+    String? downloadProgressSession,
+  }) => AppWindowPayload(
     type: AppWindowType.createTask,
     data: {
       'createTask': ?createTask,
       if (panel != null) 'requestId': panel.requestId,
       if (panel?.events == true) 'events': true,
+      if (downloadProgressSession != null && downloadProgressSession.isNotEmpty)
+        'downloadProgressSession': downloadProgressSession,
     },
   );
 
@@ -52,6 +58,11 @@ class AppWindowPayload {
   final Map<String, dynamic> data;
 
   String get taskId => data['taskId'] is String ? data['taskId'] as String : '';
+
+  String? get downloadProgressSession {
+    final value = data['downloadProgressSession'];
+    return value is String && value.isNotEmpty ? value : null;
+  }
 
   BrowserPanel? get browserPanel {
     final id = data['requestId'];
