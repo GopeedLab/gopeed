@@ -14,6 +14,33 @@ import '../../../../shared/widgets/app_text_field.dart';
 final _domainLabelPattern = RegExp(r'^[a-z0-9_-]+$');
 final _headerNamePattern = RegExp(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$");
 
+bool _isIpv4Literal(String domain) {
+  final parts = domain.split('.');
+  if (parts.length != 4) return false;
+  for (final part in parts) {
+    if (!RegExp(r'^(0|[1-9]\d{0,2})$').hasMatch(part)) return false;
+    if (int.parse(part) > 255) return false;
+  }
+  return true;
+}
+
+bool _isIpv6Literal(String domain) {
+  try {
+    Uri.parse('http://[$domain]/');
+    return true;
+  } on FormatException {
+    return false;
+  }
+}
+
+bool _isValidHeaderValue(String value) {
+  for (final unit in value.codeUnits) {
+    if (unit == 0x09) continue;
+    if (unit < 0x20 || unit == 0x7f) return false;
+  }
+  return true;
+}
+
 bool _isValidDomainRule(String raw) {
   var domain = raw.trim().toLowerCase();
   if (domain.endsWith('.')) {
@@ -27,8 +54,9 @@ bool _isValidDomainRule(String raw) {
   }
   if (domain.isEmpty || domain.contains(RegExp(r'[\s/*?#@\[\]]'))) return false;
   if (domain.contains(':')) {
-    return !wildcard && RegExp(r'^[0-9a-fA-F:]+$').hasMatch(domain);
+    return !wildcard && _isIpv6Literal(domain);
   }
+  if (_isIpv4Literal(domain)) return !wildcard;
   if (domain.length > 253) return false;
   for (final label in domain.split('.')) {
     if (label.isEmpty || label.length > 63) return false;
@@ -88,6 +116,7 @@ class DomainHeaderRulesControl extends StatelessWidget {
                 child: Divider(color: palette.border),
               ),
             _DomainHeaderRuleRow(
+              index: index,
               rule: rules[index],
               onEdit: () => edit(rules[index]),
               onDelete: () => remove(rules[index]),
@@ -116,8 +145,9 @@ class DomainHeaderRulesControl extends StatelessWidget {
 }
 
 class _DomainHeaderRuleRow extends StatelessWidget {
-  const _DomainHeaderRuleRow({required this.rule, required this.onEdit, required this.onDelete});
+  const _DomainHeaderRuleRow({required this.index, required this.rule, required this.onEdit, required this.onDelete});
 
+  final int index;
   final DomainHeaderRule rule;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
@@ -128,7 +158,7 @@ class _DomainHeaderRuleRow extends StatelessWidget {
     final entries = rule.headers.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
     final summary = entries.map((entry) => '${entry.key}: ${entry.value}').join('; ');
     return Row(
-      key: ValueKey('domain-header-rule-${rule.domain}'),
+      key: ValueKey('domain-header-rule-$index-${rule.domain}'),
       children: [
         Expanded(
           child: Column(
@@ -155,13 +185,13 @@ class _DomainHeaderRuleRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         shad.GhostButton(
-          key: ValueKey('edit-domain-header-rule-${rule.domain}'),
+          key: ValueKey('edit-domain-header-rule-$index-${rule.domain}'),
           density: shad.ButtonDensity.icon,
           onPressed: onEdit,
           child: const Icon(Icons.edit_outlined, size: 17),
         ),
         shad.GhostButton(
-          key: ValueKey('delete-domain-header-rule-${rule.domain}'),
+          key: ValueKey('delete-domain-header-rule-$index-${rule.domain}'),
           density: shad.ButtonDensity.icon,
           onPressed: onDelete,
           child: const Icon(Icons.delete_outline, size: 17),
@@ -230,7 +260,7 @@ Future<DomainHeaderRule?> showDomainHeaderRuleDialog(BuildContext context, {Doma
               setDialogState(() => validationMessage = dialogContext.l10n.domainHeaderNameInvalid);
               return;
             }
-            if (value.contains('\n') || value.contains('\r')) {
+            if (!_isValidHeaderValue(value)) {
               setDialogState(() => validationMessage = dialogContext.l10n.domainHeaderValueInvalid);
               return;
             }

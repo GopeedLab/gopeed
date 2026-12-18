@@ -7,6 +7,8 @@ import 'package:gopeed/features/settings/presentation/widgets/domain_header_rule
 import 'package:gopeed/shared/theme/app_component_themes.dart';
 import 'package:gopeed/shared/theme/app_theme.dart';
 
+void _noop(List<DomainHeaderRule> _) {}
+
 Widget _wrap(Widget child) => shad.ShadcnApp(
   theme: AppTheme.light(),
   materialTheme: AppTheme.materialLight(),
@@ -47,6 +49,42 @@ void main() {
 
     expect(find.text('Enter a domain like example.com or *.example.org'), findsOneWidget);
     expect(changed, isFalse);
+  });
+
+  testWidgets('rejects a wildcard IP and a control character in header values', (WidgetTester tester) async {
+    var rules = const <DomainHeaderRule>[];
+    await tester.pumpWidget(_wrap(DomainHeaderRulesControl(rules: rules, onChanged: (next) => rules = next)));
+    await tester.tap(find.byKey(const ValueKey('add-domain-header-rule')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('domain-header-rule-domain')), '*.1.2.3.4');
+    await tester.enterText(find.byKey(const ValueKey('domain-header-rule-header-name-0')), 'Referer');
+    await tester.enterText(find.byKey(const ValueKey('domain-header-rule-header-value-0')), 'https://example.org');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Enter a domain like example.com or *.example.org'), findsOneWidget);
+    expect(rules, isEmpty);
+
+    await tester.enterText(find.byKey(const ValueKey('domain-header-rule-domain')), 'example.org');
+    await tester.enterText(
+      find.byKey(const ValueKey('domain-header-rule-header-value-0')),
+      'https://example.org\u0001',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Header value must be a single line'), findsOneWidget);
+    expect(rules, isEmpty);
+  });
+
+  testWidgets('duplicate domains render without colliding row keys', (WidgetTester tester) async {
+    final rules = [
+      DomainHeaderRule(domain: 'example.org', headers: {'Referer': 'https://a.example.org'}),
+      DomainHeaderRule(domain: 'example.org', headers: {'Referer': 'https://b.example.org'}),
+    ];
+    await tester.pumpWidget(_wrap(DomainHeaderRulesControl(rules: rules, onChanged: _noop)));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey('domain-header-rule-0-example.org')), findsOneWidget);
+    expect(find.byKey(const ValueKey('domain-header-rule-1-example.org')), findsOneWidget);
   });
 
   test('config json round trip keeps domain header rules', () {
