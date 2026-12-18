@@ -108,6 +108,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         ? context.l10n.emptyTaskList
         : context.l10n.noMatchingTasks;
     final selectedTask = _latestSelectedTask();
+    final completedTaskCount = tasks.where((task) => task.status == TaskStatus.completed).length;
+    final showClearCompleted = _activeFilter == _TaskFilter.completed && completedTaskCount > 0;
     final visibleTaskIds = visibleTasks.map((task) => task.id).toList(growable: false);
     final pendingUpdateTask = ref.watch(pendingUpdateTaskProvider);
     final navigationItems = _taskNavigationItems(tasks);
@@ -158,6 +160,8 @@ class _HomePageState extends ConsumerState<HomePage> {
                             child: Column(
                               key: const ValueKey('tasks-content-start'),
                               children: [
+                                if (showClearCompleted)
+                                  _ClearCompletedRow(onPressed: () => unawaited(_clearCompletedTasks())),
                                 AnimatedSize(
                                   duration: const Duration(milliseconds: 180),
                                   curve: Curves.easeOutCubic,
@@ -280,6 +284,8 @@ class _HomePageState extends ConsumerState<HomePage> {
           expandedGroupIds: _expandedGroupIds,
           emptyStateMessage: emptyStateMessage,
           onCreateTask: _searchController.text.trim().isEmpty ? _handleAddTask : null,
+          showClearCompleted: showClearCompleted,
+          onClearCompleted: () => unawaited(_clearCompletedTasks()),
           batchMode: _batchMode,
           batchSelection: _batchSelection,
           onToggleSelectAll: _toggleSelectAll,
@@ -447,6 +453,22 @@ class _HomePageState extends ConsumerState<HomePage> {
     if (_batchSelection.isEmpty) return;
     final ids = _batchSelection.toList();
     unawaited(_deleteTasks(ids));
+  }
+
+  Future<void> _clearCompletedTasks() async {
+    // Issue #1674 clears every completed task, not just the search matches the
+    // completed filter currently shows, so the button label says "Clear All".
+    final ids =
+        ref
+            .read(tasksControllerProvider)
+            .value
+            ?.tasks
+            .where((task) => task.status == TaskStatus.completed)
+            .map((task) => task.id)
+            .toList(growable: false) ??
+        const <String>[];
+    if (ids.isEmpty) return;
+    await _deleteTasks(ids);
   }
 
   void _pauseSelectedTasks() {
@@ -644,6 +666,39 @@ class _HomePageState extends ConsumerState<HomePage> {
   }
 }
 
+class _ClearCompletedRow extends StatelessWidget {
+  const _ClearCompletedRow({required this.onPressed, this.padding = EdgeInsets.zero});
+
+  final VoidCallback onPressed;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = AppPalette.of(context);
+    return Container(
+      height: 48,
+      padding: padding,
+      alignment: Alignment.centerRight,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: palette.border)),
+      ),
+      child: shad.OutlineButton(
+        key: const ValueKey('tasks-clear-completed-button'),
+        size: shad.ButtonSize.small,
+        onPressed: onPressed,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.delete_sweep_outlined, size: 16),
+            const SizedBox(width: AppDesignTokens.space4),
+            Text(context.l10n.clearCompleted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TaskBatchRow extends StatelessWidget {
   const _TaskBatchRow({
     required this.selectedCount,
@@ -732,6 +787,8 @@ class _MobileTasksView extends StatelessWidget {
     required this.pendingUpdateTaskId,
     this.emptyStateMessage,
     this.onCreateTask,
+    this.showClearCompleted = false,
+    this.onClearCompleted,
     this.loading = false,
   });
 
@@ -755,6 +812,8 @@ class _MobileTasksView extends StatelessWidget {
   final String? pendingUpdateTaskId;
   final String? emptyStateMessage;
   final VoidCallback? onCreateTask;
+  final bool showClearCompleted;
+  final VoidCallback? onClearCompleted;
   final bool loading;
 
   @override
@@ -766,6 +825,8 @@ class _MobileTasksView extends StatelessWidget {
       color: palette.bg,
       child: Column(
         children: [
+          if (showClearCompleted && onClearCompleted != null)
+            _ClearCompletedRow(padding: const EdgeInsets.symmetric(horizontal: 16), onPressed: onClearCompleted!),
           AnimatedSize(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,

@@ -317,6 +317,7 @@
   "progress": "Progress",
   "failed": "Failed",
   "completed": "Completed",
+  "clearCompleted": "Clear All",
   "waiting": "Waiting",
   "taskFailed": "Task failed",
   "downloadDiskFull": "Not enough disk space",

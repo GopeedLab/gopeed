@@ -285,6 +285,7 @@
   "progress": "进度",
   "failed": "失败",
   "completed": "已完成",
+  "clearCompleted": "清空全部",
   "waiting": "等待中",
   "taskFailed": "任务失败",
   "downloadDiskFull": "磁盘空间不足",
