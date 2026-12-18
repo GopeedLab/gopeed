@@ -34,6 +34,7 @@ import '../../../tasks/presentation/widgets/task_delete_dialog.dart';
 import '../../../tasks/presentation/widgets/task_empty_state.dart';
 import '../../../tasks/presentation/widgets/task_create_button.dart';
 import '../../../tasks/presentation/widgets/task_file_browser_dialog.dart';
+import '../../../tasks/presentation/widgets/task_rename_dialog.dart';
 import '../../../tasks/presentation/widgets/task_update_url_dialog.dart';
 import '../widgets/primary_rail.dart';
 import '../widgets/tasks_top_bar.dart';
@@ -236,6 +237,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                             onUpdateUrl: selectedTask == null
                                 ? (_) async {}
                                 : (url) => _updateTaskUrl(selectedTask.id, url, headers: selectedTask.requestHeaders),
+                            onRename: selectedTask == null
+                                ? null
+                                : (name) => ref.read(tasksControllerProvider.notifier).renameTask(selectedTask.id, name),
                           ),
                         ],
                       ),
@@ -495,6 +499,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       onPause: () => unawaited(_runContextTaskAction(task, pause: true)),
       onResume: () => unawaited(_runContextTaskAction(task, pause: false)),
       onDelete: () => unawaited(_deleteTasks(_contextTaskIds(task))),
+      onRename: () => unawaited(_showRenameTaskDialog(task)),
       onUpdateUrl: () => unawaited(_showUpdateUrlDialog(task)),
       onToggleUpdateListener: () => _toggleUpdateListener(task),
     );
@@ -566,6 +571,17 @@ class _HomePageState extends ConsumerState<HomePage> {
         }
       });
     });
+  }
+
+  Future<void> _showRenameTaskDialog(TaskRecord task) async {
+    if (!task.canRename) return;
+    final name = await showTaskRenameDialog(context, task);
+    if (name == null || !mounted || name == task.name) return;
+    try {
+      await ref.read(tasksControllerProvider.notifier).renameTask(task.id, name);
+    } catch (error) {
+      if (mounted) _showToast(error.toString());
+    }
   }
 
   Future<void> _showUpdateUrlDialog(TaskRecord task) async {

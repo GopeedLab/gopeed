@@ -39,6 +39,7 @@
   "noStoragePermission": "Storage permission required",
   "selectFile": "Select File",
   "rename": "Rename",
+  "renameTaskInvalidName": "Name cannot be empty or contain path separators",
   "basic": "Basic",
   "advanced": "Advanced",
   "general": "General",

@@ -63,6 +63,7 @@ class GroupTasks extends TasksController {
   final paused = <String>[];
   final resumed = <String>[];
   final deleted = <String>[];
+  final renamedTasks = <String>[];
 
   TasksState snapshot() => TasksState(
     tasks: taskRecordsFromApi([
@@ -92,6 +93,14 @@ class GroupTasks extends TasksController {
   Future<void> resume(String id) async => resumed.add(id);
   @override
   Future<void> resumeAll(List<String>? ids) async => resumed.addAll(ids!);
+  @override
+  Future<void> renameTask(String id, String name) async {
+    renamedTasks.add('$id:$name');
+    if (id == 'child') {
+      this.name = name;
+      state = AsyncData(snapshot());
+    }
+  }
   @override
   Future<void> deleteSelected(List<String>? ids, {bool force = false}) async {
     deleted.addAll(ids!);
@@ -452,6 +461,25 @@ void main() {
     app.controller.rename();
     await settle(tester);
     expect(tester.widget<TaskDetailsView>(find.byType(TaskDetailsView).last).task.name, 'renamed.txt');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('completed member context menu renames the task through the controller', (tester) async {
+    final app = await showHome(tester, 1100);
+    app.controller.completeMember();
+    await settle(tester);
+    await tester.tap(find.text('bundle'));
+    await settle(tester);
+    await tester.tapAt(tester.getCenter(card('child')), buttons: kSecondaryMouseButton);
+    await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('task-context-rename')));
+    await settle(tester);
+    expect(find.byKey(const ValueKey('rename-task-input')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('rename-task-input')), 'renamed-member.txt');
+    await tester.tap(find.byKey(const ValueKey('rename-task-confirm')));
+    await settle(tester);
+    expect(app.controller.renamedTasks, ['child:renamed-member.txt']);
+    expect(tester.widget<TaskCard>(card('child')).task.name, 'renamed-member.txt');
     expect(tester.takeException(), isNull);
   });
 

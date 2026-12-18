@@ -23,6 +23,7 @@ class TaskContextActions {
     required this.onPause,
     required this.onResume,
     required this.onDelete,
+    this.onRename,
     required this.onUpdateUrl,
     required this.onToggleUpdateListener,
   });
@@ -40,6 +41,7 @@ class TaskContextActions {
   final VoidCallback onPause;
   final VoidCallback onResume;
   final VoidCallback onDelete;
+  final VoidCallback? onRename;
   final VoidCallback onUpdateUrl;
   final VoidCallback onToggleUpdateListener;
 }
@@ -106,6 +108,13 @@ class TaskContextMenu extends StatelessWidget {
             ),
           ],
           child: Text(context.l10n.updateUrl),
+        ),
+        shad.MenuButton(
+          key: const ValueKey('task-context-rename'),
+          leading: const Icon(Icons.drive_file_rename_outline, size: 16),
+          enabled: task.canRename && actions.onRename != null,
+          onPressed: (_) => actions.onRename?.call(),
+          child: Text(context.l10n.rename),
         ),
         const shad.MenuDivider(),
         shad.MenuButton(
