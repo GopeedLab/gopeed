@@ -173,15 +173,22 @@ func (f *Fetcher) Patch(req *base.Request, opts *base.Options) error {
 }
 
 func (f *Fetcher) Pause() error {
-	handle := f.currentHandle()
-	if !handle.IsValid() {
+	client := f.liveClient()
+	if client == nil {
 		return nil
 	}
-	client, err := f.getClient()
-	if err != nil {
-		return err
+	handle := f.findTransfer(client)
+	if !handle.IsValid() {
+		// A concurrent delete may have removed the transfer already, which is
+		// the state Pause wants; report no error so delete rollback stays clean.
+		f.handle = goed2k.TransferHandle{}
+		return nil
 	}
 	if err := client.PauseTransfer(handle.GetHash()); err != nil {
+		if !client.FindTransfer(handle.GetHash()).IsValid() {
+			f.handle = goed2k.TransferHandle{}
+			return nil
+		}
 		return err
 	}
 	f.handle = handle
@@ -192,16 +199,77 @@ func (f *Fetcher) Close() error {
 	if f.waitCancel != nil {
 		f.waitCancel()
 	}
-	handle := f.currentHandle()
+	client := f.liveClient()
+	if client == nil {
+		f.handle = goed2k.TransferHandle{}
+		return nil
+	}
+	// Drop the cached handle first so repeated Close calls and late Pause
+	// calls resolve the live transfer instead of a removed one.
+	f.handle = goed2k.TransferHandle{}
+	handle := f.findTransfer(client)
 	if !handle.IsValid() {
 		return nil
 	}
-	client, err := f.getClient()
-	if err != nil {
+	if err := client.RemoveTransfer(handle.GetHash(), false); err != nil {
 		return err
 	}
-	f.handle = handle
-	return client.RemoveTransfer(handle.GetHash(), false)
+	// goed2k releases the transfer file handle from an asynchronous disk task,
+	// so returning here would let the caller delete the download path while the
+	// core still holds the file open (Windows sharing violation).
+	waitTransferReleased(client)
+	return nil
+}
+
+// liveClient returns the shared client only when it is already running. Fetchers
+// never start a client for Pause/Close, which may run for a task that was only
+// restored from persisted state.
+func (f *Fetcher) liveClient() *goed2k.Client {
+	if f.manager == nil {
+		return nil
+	}
+	return f.manager.currentClient()
+}
+
+// findTransfer looks the transfer up in the running core; the cached handle can
+// outlive the transfer once deletion removed it.
+func (f *Fetcher) findTransfer(client *goed2k.Client) goed2k.TransferHandle {
+	hash, err := f.hash()
+	if err != nil {
+		return goed2k.TransferHandle{}
+	}
+	return client.FindTransfer(hash)
+}
+
+// transferReleaseTimeout bounds the wait for goed2k to drain its disk queue. The
+// client processes disk tasks on its tick loop, so a stopped client cannot
+// release anything and must not block deletion forever.
+const transferReleaseTimeout = 5 * time.Second
+
+// diskBarrier is a goed2k disk task that runs once every task queued before it
+// (including the transfer file release) has been processed.
+type diskBarrier struct {
+	released chan struct{}
+}
+
+func (b *diskBarrier) Transfer() *goed2k.Transfer {
+	return nil
+}
+
+func (b *diskBarrier) Call() goed2k.AsyncOperationResult {
+	close(b.released)
+	return nil
+}
+
+// waitTransferReleased waits until the core's disk worker has passed a barrier
+// queued after the transfer removal, i.e. the transfer file handle is closed.
+func waitTransferReleased(client *goed2k.Client) {
+	barrier := &diskBarrier{released: make(chan struct{})}
+	client.Session().SubmitDiskTask(barrier)
+	select {
+	case <-barrier.released:
+	case <-time.After(transferReleaseTimeout):
+	}
 }
 
 func (f *Fetcher) Meta() *fetcher.FetcherMeta {
