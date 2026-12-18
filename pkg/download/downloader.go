@@ -1309,7 +1309,6 @@ func (d *Downloader) ContinueOnStartup() error {
 	return d.Continue(nil)
 }
 
-
 func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	d.lock.Lock()
 	var groupIDs []string
