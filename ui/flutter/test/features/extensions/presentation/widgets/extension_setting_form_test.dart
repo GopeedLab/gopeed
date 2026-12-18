@@ -53,4 +53,15 @@ void main() {
 
     expect(buildExtensionSettingValues(extension, {'token': controller}), {'token': '********'});
   });
+
+  test('an empty password field keeps the stored value by sending the mask', () {
+    final extension = extensionWith([setting('token', SettingType.password)]);
+    final blank = TextEditingController();
+    final spaces = TextEditingController(text: '   ');
+    addTearDown(blank.dispose);
+    addTearDown(spaces.dispose);
+
+    expect(buildExtensionSettingValues(extension, {'token': blank}), {'token': extensionPasswordMask});
+    expect(buildExtensionSettingValues(extension, {'token': spaces}), {'token': extensionPasswordMask});
+  });
 }

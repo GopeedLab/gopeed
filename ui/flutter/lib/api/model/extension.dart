@@ -82,3 +82,8 @@ class Option {
 }
 
 enum SettingType { string, number, boolean, password }
+
+/// Fixed placeholder the server returns instead of a stored password.
+///
+/// Sending it back keeps the stored value unchanged.
+const String extensionPasswordMask = '********';

@@ -273,9 +273,16 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     _settingControllers
       ..clear()
       ..addEntries(
-        (extension.settings ?? const <api_extension.Setting>[]).map(
-          (setting) => MapEntry(setting.name, TextEditingController(text: setting.value?.toString() ?? '')),
-        ),
+        (extension.settings ?? const <api_extension.Setting>[]).map((setting) {
+          final value = setting.value?.toString() ?? '';
+          // Never prefill a password with the server mask: editing it would
+          // keep the mask characters and save them as part of the new secret.
+          final initial =
+              setting.type == api_extension.SettingType.password && value == api_extension.extensionPasswordMask
+              ? ''
+              : value;
+          return MapEntry(setting.name, TextEditingController(text: initial));
+        }),
       );
     setState(() {
       _detailItem = null;
