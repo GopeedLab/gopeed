@@ -12,6 +12,10 @@ type PatchTask struct {
 	Opts *base.Options `json:"opts"`
 }
 
+type RenameTask struct {
+	Name string `json:"name"`
+}
+
 type CreateTask struct {
 	Rid string `json:"rid"`
 

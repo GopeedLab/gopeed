@@ -83,6 +83,21 @@ void main() {
     expect(calls, {'paused.details': 1});
   });
 
+  testWidgets('rename action is enabled only for finished tasks', (tester) async {
+    final calls = <String, int>{};
+    await tester.pumpWidget(_host(calls));
+    await tester.pumpAndSettle();
+
+    await _open(tester, 'downloading');
+    expect(_button(tester, 'rename').enabled, isFalse);
+
+    await _open(tester, 'completed');
+    expect(_button(tester, 'rename').enabled, isTrue);
+    await tester.tap(find.byKey(const ValueKey('task-context-rename')));
+    await tester.pumpAndSettle();
+    expect(calls, {'completed.rename': 1});
+  });
+
   testWidgets('Web cancels only task and popup contextmenu events and cleans up after removal', (tester) async {
     final calls = <String, int>{};
     await tester.pumpWidget(_host(calls));
@@ -175,6 +190,7 @@ Widget _host(Map<String, int> calls, {bool showTasks = true}) {
               for (final (id, status, top) in [
                 ('paused', TaskStatus.paused, 20.0),
                 ('downloading', TaskStatus.downloading, 100.0),
+                ('completed', TaskStatus.completed, 180.0),
               ])
                 Positioned(
                   left: 20,
@@ -203,7 +219,7 @@ Widget _host(Map<String, int> calls, {bool showTasks = true}) {
                 ),
             const Positioned(
               left: 20,
-              top: 220,
+              top: 260,
               width: 240,
               child: AppTextField(initialValue: 'https://example.com/download'),
             ),
@@ -230,6 +246,7 @@ TaskContextActions _actions(String id, Map<String, int> calls) {
     onPause: () => record('pause'),
     onResume: () => record('resume'),
     onDelete: () => record('delete'),
+    onRename: () => record('rename'),
     onUpdateUrl: () => record('updateUrl'),
     onToggleUpdateListener: () => record('listen'),
   );

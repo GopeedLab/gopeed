@@ -99,6 +99,13 @@ Future<void> patchTask(String id, PatchTask patchTask) {
   return _parse<void>(() => _request('api/v1/tasks/$id', method: 'PATCH', data: patchTask), null);
 }
 
+Future<void> renameTask(String id, String name) {
+  return _parse<void>(
+    () => _request('api/v1/tasks/${Uri.encodeComponent(id)}/rename', method: 'POST', data: {'name': name}),
+    null,
+  );
+}
+
 Future<List<Task>> getTasks(List<Status> statuses) {
   final query = statuses.map((e) => 'status=${e.name}').join('&');
   return _parse<List<Task>>(
