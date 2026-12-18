@@ -231,6 +231,7 @@ type DownloaderStoreConfig struct {
 	API                        *APIServerConfig       `json:"api"`                        // API is the optional REST server configuration
 	AutoStartTasks             bool                   `json:"autoStartTasks"`             // AutoStartTasks continues all unfinished tasks when the backend starts
 	AutoDeleteMissingFileTasks bool                   `json:"autoDeleteMissingFileTasks"` // AutoDeleteMissingFileTasks enables automatic deletion of tasks with missing files
+	AutoExitWhenAllDone        bool                   `json:"autoExitWhenAllDone"`        // AutoExitWhenAllDone lets the desktop shell exit after every task has completed without upload activity
 }
 
 func (cfg *DownloaderStoreConfig) Init() *DownloaderStoreConfig {

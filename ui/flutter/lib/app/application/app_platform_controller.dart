@@ -12,12 +12,14 @@ import 'package:window_manager/window_manager.dart';
 import '../../api/api.dart' as api;
 import '../../api/model/downloader_config.dart';
 import '../../api/model/request.dart';
-import '../../core/libgopeed_boot.dart';
+import '../../api/model/task.dart' as api_task;
 import '../../core/capabilities/app_capabilities.dart';
 import '../../core/entry/app_startup_options.dart';
+import '../../core/libgopeed_boot.dart';
 import '../../core/utils/file_explorer.dart';
 import '../../core/window/app_window_bootstrap.dart';
 import '../../core/window/window_capability_transport.dart';
+import '../../features/tasks/application/auto_exit_watch.dart';
 import '../../features/tasks/application/download_progress_window_controller.dart';
 import '../../features/tasks/application/pending_update_task.dart';
 import '../../l10n/l10n.dart';
@@ -64,6 +66,8 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
   bool _hideTaskbarEntry = false;
+  AutoExitWatch? _autoExitWatch;
+  Future<void>? _exiting;
   AppUpdateStatus _updateStatus = AppUpdateStatus.idle;
   VersionInfo? _latestVersion;
   String? _updateError;
@@ -87,6 +91,8 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       );
     });
     ref.onDispose(() {
+      _autoExitWatch?.stop();
+      _autoExitWatch = null;
       if (!_started) return;
       _started = false;
       windowManager.removeListener(this);
@@ -146,7 +152,24 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     await _initHostRpc();
     unawaited(_initDesktopIntegrations());
     await _initLaunchAtStartup();
+    _initAutoExitWatch();
   }
+
+  void _initAutoExitWatch() {
+    _autoExitWatch?.stop();
+    final watch = AutoExitWatch(
+      isEnabled: () => ref.read(appRuntimeControllerProvider).value?.downloaderConfig.autoExitWhenAllDone ?? false,
+      loadTasks: () => ref.read(gopeedServiceProvider).getTasks(api_task.Status.values),
+      exit: _exit,
+      logWarning: (message, error, stackTrace) => logger.w(message, error, stackTrace),
+    );
+    _autoExitWatch = watch;
+    watch.start(LibgopeedBoot.instance.taskEvents);
+  }
+
+  /// Whether the desktop auto-exit watch is wired up; only desktop builds start it.
+  @visibleForTesting
+  bool get autoExitWatchActive => _autoExitWatch != null;
 
   Future<void> _initMainWindow(ExtraConfig extra) async {
     final options = ref.read(appStartupOptionsProvider);
@@ -222,7 +245,14 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         ),
         MenuItem(label: version),
         MenuItem.separator(),
-        MenuItem(label: locale.exit, onClick: (_) => _exit()),
+        MenuItem(
+          label: locale.exit,
+          onClick: (_) => unawaited(
+            _exit().catchError((Object error, StackTrace stackTrace) {
+              logger.w('tray exit failed', error, stackTrace);
+            }),
+          ),
+        ),
       ],
     );
 
@@ -406,13 +436,32 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     }
   }
 
-  Future<void> _exit() async {
+  Future<void> _exit() {
+    return _exiting ??= _performExit();
+  }
+
+  Future<void> _performExit() async {
     try {
-      await HostRpcService.instance.stop();
-      await AppWindowCapabilityHost.instance.stop();
-      await LibgopeedBoot.instance.stop();
-    } catch (_) {}
-    await windowManager.destroy();
+      await _stopForExit(HostRpcService.instance.stop, 'host rpc');
+      await _stopForExit(AppWindowCapabilityHost.instance.stop, 'capability host');
+      await _stopForExit(LibgopeedBoot.instance.stop, 'libgopeed');
+      try {
+        await windowManager.destroy();
+      } catch (error, stackTrace) {
+        logger.w('exit: destroy window failed', error, stackTrace);
+        rethrow;
+      }
+    } finally {
+      _exiting = null;
+    }
+  }
+
+  Future<void> _stopForExit(Future<void> Function() stop, String name) async {
+    try {
+      await stop();
+    } catch (error, stackTrace) {
+      logger.w('exit: stop $name failed', error, stackTrace);
+    }
   }
 
   @override

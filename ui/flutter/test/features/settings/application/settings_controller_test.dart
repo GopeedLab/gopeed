@@ -196,6 +196,30 @@ void main() {
     expect(attempts, 2);
     expect(backend.protocolConfig.bt.listenPort, 6881);
   });
+
+  test('auto exit setting round-trips through config JSON and settings save', () async {
+    expect(DownloaderConfig().autoExitWhenAllDone, isFalse);
+    final json = DownloaderConfig(autoExitWhenAllDone: true).toJson();
+    expect(json['autoExitWhenAllDone'], isTrue);
+    expect(DownloaderConfig.fromJson(json).autoExitWhenAllDone, isTrue);
+
+    final backend = DownloaderConfig();
+    DownloaderConfig? saved;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
+      ..bind(GopeedMethods.putConfig, (config) {
+        saved = DownloaderConfig.fromJson(config.toJson());
+        backend.autoExitWhenAllDone = saved!.autoExitWhenAllDone;
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final initial = await container.read(settingsControllerProvider.future);
+    final draft = DownloaderConfig.fromJson(initial.config.toJson())..autoExitWhenAllDone = true;
+    await container.read(settingsControllerProvider.notifier).save(draft);
+    expect(saved?.autoExitWhenAllDone, isTrue);
+    expect(container.read(appRuntimeControllerProvider).requireValue.downloaderConfig.autoExitWhenAllDone, isTrue);
+  });
 }
 
 ProviderContainer _settingsContainer(CapabilityRegistry registry) {

@@ -58,6 +58,8 @@
   "autoTorrentEnable": "Auto create BT tasks from .torrent files",
   "autoTorrentDeleteAfterDownload": "Delete .torrent file after BT task creation",
   "autoDeleteMissingFileTasks": "Auto delete missing file tasks",
+  "autoExitWhenAllDone": "Exit automatically when all downloads complete",
+  "autoExitWhenAllDoneDescription": "Desktop only. The app exits after every task has completed successfully with no upload activity. Failed or paused tasks, and extraction failures, keep the app open.",
   "items": "{count} items",
   "@items": {
     "placeholders": {

@@ -18,6 +18,7 @@ class DownloaderConfig {
   ApiServerConfig api = ApiServerConfig();
   bool autoStartTasks;
   bool autoDeleteMissingFileTasks;
+  bool autoExitWhenAllDone;
   List<DownloadCategory> categories;
   bool autoCategorize;
 
@@ -26,6 +27,7 @@ class DownloaderConfig {
     this.maxRunning = 0,
     this.autoStartTasks = false,
     this.autoDeleteMissingFileTasks = false,
+    this.autoExitWhenAllDone = false,
     this.categories = const [],
     this.autoCategorize = false,
   });

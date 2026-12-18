@@ -574,6 +574,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       onChanged: (value) => _mutateConfig((next) => next.autoDeleteMissingFileTasks = value),
                     ),
                   ),
+                  if (Util.isDesktop())
+                    SettingsItem(
+                      title: context.l10n.autoExitWhenAllDone,
+                      subtitle: context.l10n.autoExitWhenAllDoneDescription,
+                      child: shad.Switch(
+                        key: const ValueKey('auto-exit-when-all-done-switch'),
+                        value: config.autoExitWhenAllDone,
+                        onChanged: (value) => _mutateConfig((next) => next.autoExitWhenAllDone = value),
+                      ),
+                    ),
                 ],
               ),
             ),
