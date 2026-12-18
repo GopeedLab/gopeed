@@ -1169,7 +1169,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     }
     final labels = <String, String>{
       ...?_initialLabels,
-      if (widget.downloadProgressSession case final session?) Request.downloadProgressSessionLabel: session,
+      Request.downloadProgressSessionLabel: ?widget.downloadProgressSession,
     };
     return Request(
       rawUrl: _initialRawUrl,

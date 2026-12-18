@@ -112,9 +112,8 @@ class PendingDownload {
     final skipAutoCategorize = options.skipAutoCategorize || resourceName.isNotEmpty || files.length > 1;
     final httpUrl = RegExp(r'^https?:', caseSensitive: false);
     final sessionLabels = <String, String>{
-      if (request.labels?[Request.browserCaptureLabel] case final value?) Request.browserCaptureLabel: value,
-      if (request.labels?[Request.downloadProgressSessionLabel] case final value?)
-        Request.downloadProgressSessionLabel: value,
+      Request.browserCaptureLabel: ?request.labels?[Request.browserCaptureLabel],
+      Request.downloadProgressSessionLabel: ?request.labels?[Request.downloadProgressSessionLabel],
     };
     return indexes.map((index) {
       final file = files[index];
