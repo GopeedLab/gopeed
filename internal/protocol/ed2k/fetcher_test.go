@@ -48,6 +48,44 @@ func TestFetcherManager_ParseName(t *testing.T) {
 	}
 }
 
+func TestFetcherPatchRenamesStagedFile(t *testing.T) {
+	f := (&FetcherManager{}).Build()
+	f.Setup(controller.NewController())
+	f.Meta().Opts = &base.Options{Path: t.TempDir(), Name: "old.bin"}
+	if err := f.Resolve(&base.Request{URL: testLink}); err != nil {
+		t.Fatalf("Resolve() error = %v", err)
+	}
+	stageDir := t.TempDir()
+	f.Meta().StageDir = stageDir
+	f.Meta().StageSuffix = ".part"
+	oldPath := f.Meta().WriteSingleFilepath()
+	if err := os.WriteFile(oldPath, []byte("staged"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Patch(nil, &base.Options{Name: "new.bin"}); err != nil {
+		t.Fatalf("Patch() error = %v", err)
+	}
+	meta := f.Meta()
+	if meta.Opts.Name != "new.bin" {
+		t.Fatalf("Opts.Name = %q, want new.bin", meta.Opts.Name)
+	}
+	newPath := meta.WriteSingleFilepath()
+	if newPath == oldPath {
+		t.Fatalf("staged path did not change: %q", newPath)
+	}
+	if _, err := os.Stat(oldPath); !os.IsNotExist(err) {
+		t.Fatalf("old staged file still exists: %v", err)
+	}
+	got, err := os.ReadFile(newPath)
+	if err != nil {
+		t.Fatalf("new staged file missing: %v", err)
+	}
+	if string(got) != "staged" {
+		t.Fatalf("new staged file content = %q, want staged", got)
+	}
+}
+
+
 // localFetcher keeps the ED2K core offline: bootstrap sources stay empty so the
 // test never talks to real servers.
 func localFetcher(t *testing.T, dir string) (*Fetcher, *FetcherManager) {

@@ -265,6 +265,11 @@ func (d *Downloader) Setup() error {
 			if task.Status != base.DownloadStatusDone && task.Status != base.DownloadStatusError {
 				task.Status = base.DownloadStatusPause
 			}
+			// Rebuild the in-memory name reservations of staged tasks so a new
+			// task created after a restart cannot claim their final destination.
+			if task.Meta.Staged() && task.Status != base.DownloadStatusDone {
+				d.reserveStagedTarget(task.ID, stagedFinalTarget(task.Meta))
+			}
 		}
 	}
 	d.tasks = tasks
@@ -1762,6 +1767,18 @@ func (d *Downloader) Clear() error {
 			return err
 		}
 	}
+	var removeErr error
+	for _, task := range d.tasks {
+		if task == nil || task.Meta == nil || !task.Meta.Staged() {
+			continue
+		}
+		if err := removeStagedFiles(task.Meta); err != nil && removeErr == nil {
+			removeErr = err
+		}
+	}
+	d.stagedTargetsLock.Lock()
+	d.stagedTargets = make(map[string]string)
+	d.stagedTargetsLock.Unlock()
 	d.tasks = make([]*Task, 0)
 	d.extensionsMu.Lock()
 	d.extensions = make([]*Extension, 0)
@@ -1769,7 +1786,7 @@ func (d *Downloader) Clear() error {
 	if err := d.storage.Clear(); err != nil {
 		return err
 	}
-	return nil
+	return removeErr
 }
 
 type protocolStateStore struct {
@@ -1921,6 +1938,7 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 		return err
 	}
 	if next.Incomplete != nil {
+		next.Incomplete.Init()
 		if err := next.Incomplete.Validate(); err != nil {
 			d.configLock.Unlock()
 			return err
@@ -2337,8 +2355,16 @@ func (d *Downloader) resetTaskFetcher(task *Task) error {
 			return err
 		}
 	}
-	f.Meta().Req = task.Meta.Req
+	oldMeta := task.Meta
+	f.Meta().Req = oldMeta.Req
+	// Res is intentionally left unset so doStart resolves the fresh source
+	// again; the reset exists because a blob source went stale.
 	f.Meta().Opts = opts
+	// A reset source keeps the staging location of the task. Without this
+	// the fresh fetcher would silently fall back to writing the final path
+	// while the reservation of the staged task stays behind.
+	f.Meta().StageDir = oldMeta.StageDir
+	f.Meta().StageSuffix = oldMeta.StageSuffix
 	task.fetcherManager = fm
 	task.fetcher = f
 	task.Meta = f.Meta()

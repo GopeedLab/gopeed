@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -57,15 +58,29 @@ func (d *Downloader) incompleteStagingForTask(taskID, protocol string) (*incompl
 	}, nil
 }
 
+// stagedTargetKey normalizes a final destination so reservations compare
+// equal regardless of whether a path was built with path.Join or
+// filepath.Join, which disagree about separators on Windows.
+func stagedTargetKey(target string) string {
+	if target == "" {
+		return ""
+	}
+	return path.Clean(strings.ReplaceAll(target, `\`, "/"))
+}
+
 // reserveStagedTarget reserves the final destination of a staged task so
 // concurrent staged tasks with the same name pick unique final names.
 func (d *Downloader) reserveStagedTarget(taskID, target string) {
+	key := stagedTargetKey(target)
+	if key == "" {
+		return
+	}
 	d.stagedTargetsLock.Lock()
 	defer d.stagedTargetsLock.Unlock()
 	if d.stagedTargets == nil {
 		d.stagedTargets = make(map[string]string)
 	}
-	d.stagedTargets[taskID] = target
+	d.stagedTargets[taskID] = key
 }
 
 // releaseStagedTarget drops the reservation of a task.
@@ -77,25 +92,43 @@ func (d *Downloader) releaseStagedTarget(taskID string) {
 
 // stagedTargetReserved reports whether another staged task reserves candidate.
 func (d *Downloader) stagedTargetReserved(candidate, taskID string) bool {
+	key := stagedTargetKey(candidate)
+	if key == "" {
+		return false
+	}
 	d.stagedTargetsLock.Lock()
 	defer d.stagedTargetsLock.Unlock()
 	for id, target := range d.stagedTargets {
-		if id != taskID && target == candidate {
+		if id != taskID && target == key {
 			return true
 		}
 	}
 	return false
 }
 
-// stagedFinalTarget returns the destination a staged task reserves.
+// stagedFinalTarget returns the destination a staged task reserves. It builds
+// the path with filepath.Join so the reservation key matches prepared names
+// on every platform, including Windows.
 func stagedFinalTarget(meta *fetcher.FetcherMeta) string {
-	if meta == nil || meta.Res == nil {
+	if meta == nil || meta.Res == nil || meta.Opts == nil {
 		return ""
 	}
 	if meta.Res.Name != "" {
-		return meta.FolderPath()
+		folder := meta.Res.Name
+		if meta.Opts.Name != "" {
+			folder = meta.Opts.Name
+		}
+		return filepath.Join(meta.Opts.Path, folder)
 	}
-	return meta.SingleFilepath()
+	if len(meta.Res.Files) == 0 {
+		return ""
+	}
+	file := meta.Res.Files[0]
+	fileName := file.Name
+	if meta.Opts.Name != "" {
+		fileName = meta.Opts.Name
+	}
+	return filepath.Join(meta.Opts.Path, file.Path, fileName)
 }
 
 // commitStagedTask moves the staged files of a completed task into its final
@@ -182,6 +215,13 @@ func moveStagedFiles(stageDir, finalDir, suffix string) (string, error) {
 		if entry.IsDir() || !entry.Type().IsRegular() {
 			return nil
 		}
+		rel, relErr := filepath.Rel(stageDir, path)
+		if relErr != nil {
+			return relErr
+		}
+		if isHLSInternalRelPath(rel) {
+			return nil
+		}
 		files = append(files, path)
 		return nil
 	})
@@ -203,14 +243,8 @@ func moveStagedFiles(stageDir, finalDir, suffix string) (string, error) {
 		if !filepath.IsLocal(rel) {
 			return "", fmt.Errorf("staged file %q escapes the download directory", rel)
 		}
-		dst, err := freeDestination(filepath.Join(finalDir, rel))
+		dst, err := moveToFreeDestination(src, filepath.Join(finalDir, rel))
 		if err != nil {
-			return "", err
-		}
-		if err := os.MkdirAll(filepath.Dir(dst), 0755); err != nil {
-			return "", err
-		}
-		if err := moveFileAtomic(src, dst); err != nil {
 			return "", err
 		}
 		if filepath.Base(dst) != finalName && renamed == "" {
@@ -218,6 +252,19 @@ func moveStagedFiles(stageDir, finalDir, suffix string) (string, error) {
 		}
 	}
 	return renamed, nil
+}
+
+// isHLSInternalRelPath reports whether rel points at HLS staging state. The
+// HLS fetcher keeps its journal and segment temp files under names prefixed
+// with ".gopeed-hls-"; they must never be moved out as final files even when
+// the configured incomplete extension happens to match their extension.
+func isHLSInternalRelPath(rel string) bool {
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		if strings.HasPrefix(part, ".gopeed-hls-") {
+			return true
+		}
+	}
+	return false
 }
 
 // freeDestination returns dst when it is unused, or a unique name in the same
@@ -239,16 +286,67 @@ func freeDestination(dst string) (string, error) {
 	return filepath.Join(parent, name), nil
 }
 
-// moveFileAtomic places src at dst. A same-volume rename is atomic; when the
-// rename fails (for example a cross-volume incomplete directory) the file is
-// copied to a temporary file next to dst, renamed into place and then the
-// source is removed.
+// moveToFreeDestination moves src to dst, or to a unique name in the same
+// directory when dst is already occupied. Another mover can claim the name
+// between the check and the move; the exclusive claim makes that move return
+// os.ErrExist, so the next candidate is tried instead of overwriting.
+func moveToFreeDestination(src, dst string) (string, error) {
+	const maxAttempts = 1000
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		target, err := freeDestination(dst)
+		if err != nil {
+			return "", err
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
+			return "", err
+		}
+		err = moveFileAtomic(src, target)
+		if err == nil {
+			return target, nil
+		}
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		return "", err
+	}
+	return "", fmt.Errorf("could not find a free destination for %q", dst)
+}
+
+// moveFileAtomic places src at dst without replacing an existing file. A
+// same-volume rename is atomic; when the rename fails (for example a
+// cross-volume incomplete directory) the file is copied to a temporary file
+// next to dst, renamed into place and then the source is removed.
 func moveFileAtomic(src, dst string) error {
 	return moveFileWith(src, dst, os.Rename)
 }
 
+// claimDestination exclusively creates dst so concurrent movers can never
+// both believe they own the same destination. An existing file yields
+// os.ErrExist instead of being replaced.
+func claimDestination(dst string) error {
+	file, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0666)
+	if err != nil {
+		return err
+	}
+	if err := file.Close(); err != nil {
+		os.Remove(dst)
+		return err
+	}
+	return nil
+}
+
 func moveFileWith(src, dst string, rename func(string, string) error) error {
+	if err := claimDestination(dst); err != nil {
+		return err
+	}
+	placed := false
+	defer func() {
+		if !placed {
+			os.Remove(dst)
+		}
+	}()
 	if err := rename(src, dst); err == nil {
+		placed = true
 		return nil
 	}
 	in, err := os.Open(src)
@@ -285,5 +383,6 @@ func moveFileWith(src, dst string, rename func(string, string) error) error {
 		os.Remove(tmpName)
 		return err
 	}
+	placed = true
 	return os.Remove(src)
 }

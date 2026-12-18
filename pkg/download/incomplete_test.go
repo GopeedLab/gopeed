@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/internal/fetcher"
 	"github.com/GopeedLab/gopeed/pkg/base"
 )
 
@@ -507,24 +508,339 @@ func TestIncompleteStagingConfigSurvivesBoltRestart(t *testing.T) {
 }
 
 func TestIncompleteStagingSuffixDefaultApplied(t *testing.T) {
+	for _, extension := range []string{"", "   ", " .part "} {
+		d := newSetupCategoryDownloader(t)
+		cfg, err := d.GetConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg.DownloadDir = t.TempDir()
+		cfg.Incomplete = &base.IncompleteConfig{Enabled: true, Dir: t.TempDir(), Extension: extension}
+		if err := d.PutConfig(cfg); err != nil {
+			t.Fatal(err)
+		}
+		stored, err := d.GetConfig()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if stored.Incomplete == nil || stored.Incomplete.Extension != ".part" {
+			t.Fatalf("extension %q normalized to %+v, want .part", extension, stored.Incomplete)
+		}
+		staging, err := d.incompleteStagingForTask("task-id", "http")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if staging == nil || staging.suffix != ".part" {
+			t.Fatalf("extension %q must fall back to .part, got %+v", extension, staging)
+		}
+		if !strings.HasSuffix(staging.dir, "task-id") {
+			t.Fatalf("staging dir = %q, want per-task directory", staging.dir)
+		}
+	}
+}
+
+func TestStagedTargetKeyNormalizesSeparators(t *testing.T) {
+	windowsPath := `C:\Users\demo\Downloads\same.bin`
+	slashPath := "C:/Users/demo/Downloads/same.bin"
+	if got, want := stagedTargetKey(windowsPath), stagedTargetKey(slashPath); got != want {
+		t.Fatalf("stagedTargetKey(%q) = %q, want %q", windowsPath, got, want)
+	}
 	d := newSetupCategoryDownloader(t)
-	cfg, err := d.GetConfig()
+	meta := &fetcher.FetcherMeta{
+		Res:  &base.Resource{Name: "", Files: []*base.FileInfo{{Name: "same.bin"}}},
+		Opts: &base.Options{Path: `C:\Users\demo\Downloads`},
+	}
+	reserved := stagedFinalTarget(meta)
+	d.reserveStagedTarget("task-1", reserved)
+	candidate := filepath.Join(meta.Opts.Path, "same.bin")
+	if !d.stagedTargetReserved(candidate, "task-2") {
+		t.Fatalf("reservation for %q did not match candidate %q", reserved, candidate)
+	}
+	if d.stagedTargetReserved(candidate, "task-1") {
+		t.Fatal("a task must not be blocked by its own reservation")
+	}
+}
+
+func TestMoveFileAtomicDoesNotOverwrite(t *testing.T) {
+	dir := t.TempDir()
+	dst := filepath.Join(dir, "target.bin")
+	if err := os.WriteFile(dst, []byte("existing"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(dir, "source.bin")
+	if err := os.WriteFile(src, []byte("replacement"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := moveFileAtomic(src, dst); !errors.Is(err, os.ErrExist) {
+		t.Fatalf("moveFileAtomic over existing file = %v, want os.ErrExist", err)
+	}
+	assertFileContent(t, dst, []byte("existing"))
+	assertFileContent(t, src, []byte("replacement"))
+
+	srcA := filepath.Join(dir, "a.bin")
+	srcB := filepath.Join(dir, "b.bin")
+	if err := os.WriteFile(srcA, []byte("from-a"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(srcB, []byte("from-b"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	raceDst := filepath.Join(dir, "race.bin")
+	start := make(chan struct{})
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	for i, srcPath := range []string{srcA, srcB} {
+		wg.Add(1)
+		go func(i int, srcPath string) {
+			defer wg.Done()
+			<-start
+			errs[i] = moveFileAtomic(srcPath, raceDst)
+		}(i, srcPath)
+	}
+	close(start)
+	wg.Wait()
+	successes := 0
+	for i, err := range errs {
+		if err == nil {
+			successes++
+		} else if !errors.Is(err, os.ErrExist) {
+			t.Fatalf("concurrent mover %d error = %v", i, err)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("concurrent movers succeeded %d times, want 1 (errors=%v)", successes, errs)
+	}
+	winnerContent, err := os.ReadFile(raceDst)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.DownloadDir = t.TempDir()
-	cfg.Incomplete = &base.IncompleteConfig{Enabled: true, Dir: t.TempDir(), Extension: ""}
-	if err := d.PutConfig(cfg); err != nil {
-		t.Fatal(err)
+	if string(winnerContent) != "from-a" && string(winnerContent) != "from-b" {
+		t.Fatalf("winner content = %q, want one complete source", winnerContent)
 	}
-	staging, err := d.incompleteStagingForTask("task-id", "http")
+	remaining := 0
+	for _, srcPath := range []string{srcA, srcB} {
+		if _, err := os.Stat(srcPath); err == nil {
+			remaining++
+		}
+	}
+	if remaining != 1 {
+		t.Fatalf("remaining source files = %d, want 1", remaining)
+	}
+}
+
+func TestMoveStagedFilesSkipsHLSInternalFiles(t *testing.T) {
+	t.Run("json suffix", func(t *testing.T) {
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		write := func(rel, content string) {
+			t.Helper()
+			p := filepath.Join(stageDir, rel)
+			if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte(content), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(filepath.Join(".gopeed-hls-id", "journal.json"), "{}")
+		write("real.json.json", "real")
+		if _, err := moveStagedFiles(stageDir, finalDir, ".json"); err != nil {
+			t.Fatal(err)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "real.json"), []byte("real"))
+		assertNotExists(t, filepath.Join(finalDir, ".gopeed-hls-id", "journal"))
+		assertNotExists(t, filepath.Join(finalDir, ".gopeed-hls-id", "journal.json"))
+	})
+	t.Run("part suffix", func(t *testing.T) {
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(stageDir, ".gopeed-hls-id.part"), []byte("internal"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(stageDir, "data.txt.part"), []byte("data"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := moveStagedFiles(stageDir, finalDir, ".part"); err != nil {
+			t.Fatal(err)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "data.txt"), []byte("data"))
+		assertNotExists(t, filepath.Join(finalDir, ".gopeed-hls-id"))
+	})
+}
+
+func TestMoveStagedFilesConcurrentSameNameNoOverwrite(t *testing.T) {
+	finalDir := t.TempDir()
+	payloads := []string{"first", "second", "third", "fourth"}
+	stageDirs := make([]string, len(payloads))
+	for i, payload := range payloads {
+		stageDir := t.TempDir()
+		stageDirs[i] = stageDir
+		if err := os.WriteFile(filepath.Join(stageDir, "same.bin.part"), []byte(payload), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	start := make(chan struct{})
+	errs := make([]error, len(payloads))
+	var wg sync.WaitGroup
+	for i := range payloads {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			_, errs[i] = moveStagedFiles(stageDirs[i], finalDir, ".part")
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Fatalf("mover %d failed: %v", i, err)
+		}
+	}
+	entries, err := os.ReadDir(finalDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if staging == nil || staging.suffix != ".part" {
-		t.Fatalf("empty extension must fall back to .part, got %+v", staging)
+	if len(entries) != len(payloads) {
+		t.Fatalf("final entries = %d, want %d: %v", len(entries), len(payloads), entries)
 	}
-	if !strings.HasSuffix(staging.dir, "task-id") {
-		t.Fatalf("staging dir = %q, want per-task directory", staging.dir)
+	got := map[string]bool{}
+	for _, entry := range entries {
+		content, err := os.ReadFile(filepath.Join(finalDir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		got[string(content)] = true
+	}
+	for _, payload := range payloads {
+		if !got[payload] {
+			t.Fatalf("content %q was overwritten or lost; got %v", payload, got)
+		}
+	}
+}
+
+func TestDownloader_IncompleteStagingDuplicateNamesAfterRestart(t *testing.T) {
+	payload := bytes.Repeat([]byte("restart-duplicate-"), 4096)
+	url, server := startGatedDownloadServer(t, "same.bin", payload, 32*1024)
+	storageDir := t.TempDir()
+	downloadDir := t.TempDir()
+	incompleteDir := t.TempDir()
+	newBolt := func() *Downloader {
+		d := NewDownloader(&DownloaderConfig{Storage: NewBoltStorage(storageDir), StorageDir: t.TempDir(), TempDir: t.TempDir()})
+		if err := d.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+
+	first := newBolt()
+	putIncompleteConfig(t, first, downloadDir, incompleteDir, ".part", true)
+	firstID, err := first.CreateDirect(&base.Request{URL: url}, &base.Options{Path: downloadDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstTask := first.GetTask(firstID)
+	waitForNonEmptyFile(t, filepath.Join(incompleteDir, firstID, "same.bin.part"))
+	if err := first.Pause(&TaskFilter{IDs: []string{firstID}}); err != nil {
+		t.Fatal(err)
+	}
+	waitTaskStatus(t, first, firstTask, base.DownloadStatusPause)
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted := newBolt()
+	defer restarted.Close()
+	loaded := restarted.GetTask(firstID)
+	if loaded == nil || !loaded.Meta.Staged() || loaded.Meta.Opts.Name != "same.bin" {
+		t.Fatalf("restarted task meta = %+v", loaded)
+	}
+	if !restarted.stagedTargetReserved(stagedFinalTarget(loaded.Meta), "another-task") {
+		t.Fatal("staged target reservation was not rebuilt on startup")
+	}
+	if err := restarted.Continue(&TaskFilter{IDs: []string{firstID}}); err != nil {
+		t.Fatal(err)
+	}
+	secondID, err := restarted.CreateDirect(&base.Request{URL: url}, &base.Options{Path: downloadDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitForNonEmptyFile(t, filepath.Join(incompleteDir, secondID, "same (1).bin.part"))
+	secondTask := restarted.GetTask(secondID)
+	if secondTask.Meta.Opts.Name != "same (1).bin" {
+		t.Fatalf("second task name after restart = %q, want same (1).bin", secondTask.Meta.Opts.Name)
+	}
+
+	server.releaseAll()
+	waitTaskStatus(t, restarted, loaded, base.DownloadStatusDone)
+	waitTaskStatus(t, restarted, secondTask, base.DownloadStatusDone)
+	assertFileContent(t, filepath.Join(downloadDir, "same.bin"), payload)
+	assertFileContent(t, filepath.Join(downloadDir, "same (1).bin"), payload)
+}
+
+func TestDownloader_IncompleteStagingResetKeepsStagingMeta(t *testing.T) {
+	payload := bytes.Repeat([]byte("reset-staging-"), 4096)
+	url, server := startGatedDownloadServer(t, "reset.bin", payload, 32*1024)
+	downloadDir := t.TempDir()
+	incompleteDir := t.TempDir()
+	d := newSetupCategoryDownloader(t)
+	putIncompleteConfig(t, d, downloadDir, incompleteDir, ".part", true)
+
+	taskID, err := d.CreateDirect(&base.Request{URL: url}, &base.Options{Path: downloadDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := d.GetTask(taskID)
+	stagedPath := filepath.Join(incompleteDir, taskID, "reset.bin.part")
+	waitForNonEmptyFile(t, stagedPath)
+	if err := d.Pause(&TaskFilter{IDs: []string{taskID}}); err != nil {
+		t.Fatal(err)
+	}
+	server.releaseAll()
+	waitTaskStatus(t, d, task, base.DownloadStatusPause)
+
+	if err := d.resetTaskFetcher(task); err != nil {
+		t.Fatalf("resetTaskFetcher: %v", err)
+	}
+	if !task.Meta.Staged() {
+		t.Fatal("reset fetcher dropped the staging directory")
+	}
+	if task.Meta.StageDir != filepath.Join(incompleteDir, taskID) || task.Meta.StageSuffix != ".part" {
+		t.Fatalf("reset staging meta = %q %q", task.Meta.StageDir, task.Meta.StageSuffix)
+	}
+	if task.Meta.Opts == nil || task.Meta.Opts.Name != "reset.bin" {
+		t.Fatalf("reset meta lost options: %+v", task.Meta)
+	}
+	if !d.stagedTargetReserved(filepath.Join(downloadDir, "reset.bin"), "some-other-task") {
+		t.Fatal("reset dropped the staged target reservation")
+	}
+	assertNotExists(t, stagedPath)
+}
+
+func TestDownloader_ClearRemovesStagedResidue(t *testing.T) {
+	payload := bytes.Repeat([]byte("clear-staging-"), 4096)
+	url, server := startGatedDownloadServer(t, "clear.bin", payload, 32*1024)
+	downloadDir := t.TempDir()
+	incompleteDir := t.TempDir()
+	d := newSetupCategoryDownloader(t)
+	putIncompleteConfig(t, d, downloadDir, incompleteDir, ".part", true)
+
+	taskID, err := d.CreateDirect(&base.Request{URL: url}, &base.Options{Path: downloadDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stagedPath := filepath.Join(incompleteDir, taskID, "clear.bin.part")
+	waitForNonEmptyFile(t, stagedPath)
+	server.releaseAll()
+	if err := d.Clear(); err != nil {
+		t.Fatal(err)
+	}
+	assertNotExists(t, stagedPath)
+	assertNotExists(t, filepath.Join(incompleteDir, taskID))
+	d.stagedTargetsLock.Lock()
+	remaining := len(d.stagedTargets)
+	d.stagedTargetsLock.Unlock()
+	if remaining != 0 {
+		t.Fatalf("staged target reservations left after Clear: %d", remaining)
 	}
 }

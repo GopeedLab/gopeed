@@ -450,12 +450,14 @@ type IncompleteConfig struct {
 	Extension string `json:"extension"` // Extension is appended to staged files, e.g. ".part"
 }
 
-// Init fills the default extension. An empty config keeps staging disabled.
+// Init trims the extension and fills the default when it is empty or blank.
+// An empty config keeps staging disabled.
 func (cfg *IncompleteConfig) Init() *IncompleteConfig {
 	if cfg == nil {
 		cfg = &IncompleteConfig{}
 	}
-	if strings.TrimSpace(cfg.Extension) == "" {
+	cfg.Extension = strings.TrimSpace(cfg.Extension)
+	if cfg.Extension == "" {
 		cfg.Extension = IncompleteExtensionDefault
 	}
 	return cfg
