@@ -26,7 +26,6 @@
   "directDownload": "Прямая загрузка",
   "advancedOptions": "Расширенные опции",
   "batchOptions": "Общие параметры",
-  "fileDefaults": "По умолчанию для файла",
   "invalidOption": "Неверное значение",
   "batchOptionUnavailable": "Общий параметр недоступен. Используется значение файла по умолчанию",
   "followSettings": "По умолчанию",

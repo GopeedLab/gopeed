@@ -26,7 +26,6 @@
   "directDownload": "Direkt İndir",
   "advancedOptions": "Gelişmiş Seçenekler",
   "batchOptions": "Toplu seçenekler",
-  "fileDefaults": "Dosya varsayılanları",
   "invalidOption": "Geçersiz seçenek",
   "batchOptionUnavailable": "Toplu seçenek kullanılamıyor. Dosyanın varsayılanı kullanılıyor",
   "followSettings": "Ayarları Takip Et",

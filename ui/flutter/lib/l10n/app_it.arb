@@ -26,7 +26,6 @@
   "directDownload": "Scaricamento diretto",
   "advancedOptions": "Opzioni avanzate",
   "batchOptions": "Opzioni in blocco",
-  "fileDefaults": "Valori del file",
   "invalidOption": "Opzione non valida",
   "batchOptionUnavailable": "Opzione in blocco non disponibile. Si usa il valore predefinito del file",
   "followSettings": "Seguire le impostazioni",

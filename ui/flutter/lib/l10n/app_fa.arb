@@ -26,7 +26,6 @@
   "directDownload": "دانلود مستقیم",
   "advancedOptions": "گزینه های پیشرفته",
   "batchOptions": "گزینه‌های گروهی",
-  "fileDefaults": "پیش‌فرض هر فایل",
   "invalidOption": "گزینه نامعتبر",
   "batchOptionUnavailable": "گزینه گروهی در دسترس نیست. پیش‌فرض فایل استفاده می‌شود",
   "followSettings": "تنظیمات را دنبال کنید",

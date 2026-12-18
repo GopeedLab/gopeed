@@ -26,7 +26,6 @@
   "directDownload": "Közvetlen letöltés",
   "advancedOptions": "Haladó beállítások",
   "batchOptions": "Csoportos beállítások",
-  "fileDefaults": "Fájl alapértékei",
   "invalidOption": "Érvénytelen beállítás",
   "batchOptionUnavailable": "A csoportos beállítás nem érhető el. A fájl alapértéke lesz használva",
   "followSettings": "Beállítások követése",

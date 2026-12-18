@@ -26,7 +26,6 @@
   "directDownload": "Пряме завантаження",
   "advancedOptions": "Додаткові параметри",
   "batchOptions": "Спільні параметри",
-  "fileDefaults": "Типові для файлу",
   "invalidOption": "Неприпустиме значення",
   "batchOptionUnavailable": "Спільний параметр недоступний. Використано типове значення файлу",
   "followSettings": "За замовчуванням",

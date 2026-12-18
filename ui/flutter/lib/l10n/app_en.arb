@@ -27,7 +27,6 @@
   "directDownload": "Direct Download",
   "advancedOptions": "Advanced Options",
   "batchOptions": "Batch options",
-  "fileDefaults": "File defaults",
   "invalidOption": "Invalid option",
   "batchOptionUnavailable": "Batch option unavailable. Using the file default",
   "followSettings": "Follow Settings",

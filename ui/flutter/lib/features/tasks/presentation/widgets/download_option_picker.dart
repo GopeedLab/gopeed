@@ -41,14 +41,6 @@ class DownloadOptionPicker extends StatelessWidget {
     onChanged();
   }
 
-  void _reset(OptionValues draft, Setting field) {
-    if (batch) {
-      draft[field.name] = null;
-    } else {
-      draft.remove(field.name);
-    }
-  }
-
   static const double _maxWidth = 400;
   static const double _moreWidth = 58;
 
@@ -81,57 +73,18 @@ class DownloadOptionPicker extends StatelessWidget {
     return fields.length;
   }
 
-  void _edit(Setting field, Object? value) {
-    final draft = {...edits};
-    if (value == null) {
-      _reset(draft, field);
-    } else {
-      draft[field.name] = value;
-    }
-    _commit(draft);
-  }
+  void _edit(Setting field, Object? value) => _commit({...edits, field.name: value});
 
-  Widget _control(BuildContext context, DownloadField state) {
+  Widget _control(DownloadField state) {
     final field = state.setting;
-    final reset = batch ? context.l10n.fileDefaults : context.l10n.followSettings;
     if (field.type == SettingType.boolean) {
-      final shared = source.downloadOptions.batch;
-      final hasBatchValue = shared.containsKey(field.name)
-          ? shared[field.name] != null
-          : source.result!.res.options?.any((f) => f.name == field.name && f.value != null) == true;
-      final reversible = !batch && !hasBatchValue && field.value != null;
-      final edited = batch ? state.value != null : edits.containsKey(field.name);
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          if (edited && !(reversible && state.value != field.value))
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: AppDesignTokens.space4),
-              child: AppTooltip(
-                message: reset,
-                child: GhostButton(
-                  density: ButtonDensity.compact,
-                  onPressed: () => _edit(field, null),
-                  child: const Icon(Icons.refresh, size: 14),
-                ),
-              ),
-            ),
-          Flexible(
-            child: Switch(
-              value: state.value == true,
-              gap: AppDesignTokens.space4,
-              onChanged: (value) => _edit(field, reversible && value == field.value ? null : value),
-              leading: Flexible(
-                child: Text(
-                  field.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-          ),
-        ],
+      return Switch(
+        value: state.value == true,
+        gap: AppDesignTokens.space4,
+        onChanged: (value) => _edit(field, value),
+        leading: Flexible(
+          child: Text(field.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+        ),
       );
     }
     if (field.options?.isNotEmpty != true) {
@@ -149,15 +102,6 @@ class DownloadOptionPicker extends StatelessWidget {
           Expanded(
             child: DownloadOptionText(state: state, onChange: (value) => _edit(field, value)),
           ),
-          if (batch ? state.value != null : edits.containsKey(field.name))
-            AppTooltip(
-              message: reset,
-              child: GhostButton(
-                density: ButtonDensity.compact,
-                onPressed: () => _edit(field, null),
-                child: const Icon(Icons.refresh, size: 14),
-              ),
-            ),
         ],
       );
     }
@@ -166,7 +110,6 @@ class DownloadOptionPicker extends StatelessWidget {
       batch: batch,
       placeholder: field.title,
       matching: batch ? () => source.downloadOptions.matching(source.result!.res, source.selected, field) : null,
-      resetLabel: reset,
       onChange: (value) => _edit(field, value),
     );
   }
@@ -218,7 +161,7 @@ class DownloadOptionPicker extends StatelessWidget {
                           size: 14,
                           color: state.unavailable ? palette.textSecondary : palette.error,
                         ),
-                      Expanded(child: _control(context, state)),
+                      Expanded(child: _control(state)),
                     ],
                   ),
                 ),
@@ -274,7 +217,6 @@ class DownloadOptionPicker extends StatelessWidget {
 
   Future<void> _open(BuildContext context, String title, Set<String> inline) async {
     final draft = {...edits};
-    final resets = <String, int>{};
     final dialog = showAppDialog<bool>(
       // A new route must not inherit the previous dialog's mobile drawer.
       context: ModalRoute.of(context)?.subtreeContext ?? context,
@@ -294,14 +236,9 @@ class DownloadOptionPicker extends StatelessWidget {
                     children: [
                       for (final state in fields)
                         DownloadOptionEditor(
-                          key: ValueKey((state.setting.name, resets[state.setting.name])),
+                          key: ValueKey(state.setting.name),
                           state: state,
                           batch: batch,
-                          edited: draft.containsKey(state.setting.name),
-                          onReset: () => update(() {
-                            _reset(draft, state.setting);
-                            resets.update(state.setting.name, (count) => count + 1, ifAbsent: () => 1);
-                          }),
                           onChange: (value) => update(() => draft[state.setting.name] = value),
                         ),
                     ],

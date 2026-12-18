@@ -59,6 +59,8 @@ Future<void> choose(WidgetTester tester, String node, String label) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump();
+  expect(find.text('Follow Settings'), findsNothing);
+  expect(find.text('File defaults'), findsNothing);
   await tester.tap(find.text(label).last);
   await tester.pumpAndSettle();
 }
@@ -67,6 +69,39 @@ const _inlineThumbnail =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 void main() {
+  testWidgets(
+    'a rejected batch keeps the selected quality and can be retried in place',
+    (tester) async {
+      final source = pending('video');
+      final attempts = <CreateTaskBatch>[];
+      final registry = CapabilityRegistry(createAppCapabilityCodecs())
+        ..bind(GopeedMethods.resolve, (_) => example())
+        ..bind(GopeedMethods.createTaskBatch, (batch) {
+          attempts.add(batch);
+          if (attempts.length == 1) throw StateError('directory unavailable');
+          return CreateTaskBatchResult(taskIds: ['first', 'second']);
+        });
+      await open(tester, [source], registry, width: 1024);
+      await tester.pumpAndSettle();
+      await choose(tester, 'folder:video', '360P (2/2)');
+      await choose(tester, 'file:video:1', '480P');
+      final create = find.byKey(const ValueKey('resolve-create-button'));
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(source.createError, contains('directory unavailable'));
+      expect(source.selected, {0, 1});
+      expect(source.fileName(0), 'P1.360p.mp4');
+      expect(source.fileName(1), 'P2.480p.mp4');
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(attempts, hasLength(2));
+      expect(attempts.last.reqs!.map((item) => item.req!.extension!.options!['quality']), [360, 480]);
+      expect(source.created, isTrue);
+      expect(create, findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   for (final width in [320.0, 390.0, 700.0]) {
     testWidgets(
       'edit video, HDR and audio together at $width',
@@ -190,6 +225,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump();
+      expect(find.text('Follow Settings'), findsNothing);
+      expect(find.text('File defaults'), findsNothing);
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
     }
@@ -365,7 +402,7 @@ void main() {
         await tester.tap(find.text('P2.480p.mp4'));
         await tester.pumpAndSettle();
         expect(source.fileName(1), 'P2.480p.mp4');
-        await choose(tester, 'file:video:1', 'Follow Settings');
+        await choose(tester, 'file:video:1', '360P');
         expect(source.fileName(1), 'P2.360p.mp4');
         await choose(tester, 'file:video:1', '480P');
         await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
@@ -463,7 +500,8 @@ void main() {
       expect(source.choices(0).values['start'], 8);
       expect(source.choices(1).values['start'], 1);
       await tap(dropdown(row));
-      await tap(find.text('Follow Settings').last);
+      expect(find.text('Follow Settings'), findsNothing);
+      await tap(find.text('French').last);
       await dismiss();
       expect(source.choices(0).values['captions'], ['en']);
       expect(tester.takeException(), isNull);

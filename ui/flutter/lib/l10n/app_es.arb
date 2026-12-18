@@ -26,7 +26,6 @@
   "directDownload": "Descarga Directa",
   "advancedOptions": "Opciones Avanzadas",
   "batchOptions": "Opciones en lote",
-  "fileDefaults": "Valores por archivo",
   "invalidOption": "Opción no válida",
   "batchOptionUnavailable": "La opción en lote no está disponible. Se usa el valor del archivo",
   "followSettings": "Siga las opciones",

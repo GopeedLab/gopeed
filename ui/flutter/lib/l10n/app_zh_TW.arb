@@ -27,7 +27,6 @@
   "directDownload": "直接下載",
   "advancedOptions": "進階選項",
   "batchOptions": "批次設定",
-  "fileDefaults": "各檔案預設值",
   "invalidOption": "選項無效",
   "batchOptionUnavailable": "此檔案不支援該批次選項，已使用檔案預設值",
   "followSettings": "跟隨設定",

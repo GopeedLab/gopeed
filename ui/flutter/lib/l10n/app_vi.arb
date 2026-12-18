@@ -26,7 +26,6 @@
   "directDownload": "Tải trực tiếp",
   "advancedOptions": "Tùy chọn nâng cao",
   "batchOptions": "Tùy chọn hàng loạt",
-  "fileDefaults": "Mặc định của tệp",
   "invalidOption": "Tùy chọn không hợp lệ",
   "batchOptionUnavailable": "Không có tùy chọn hàng loạt này. Dùng giá trị mặc định của tệp",
   "followSettings": "Theo thiết lập",

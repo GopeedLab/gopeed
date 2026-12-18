@@ -26,7 +26,6 @@
   "directDownload": "Pobieranie bezpośrednie",
   "advancedOptions": "Zaawansowane",
   "batchOptions": "Opcje zbiorcze",
-  "fileDefaults": "Domyślne dla pliku",
   "invalidOption": "Nieprawidłowa opcja",
   "batchOptionUnavailable": "Opcja zbiorcza niedostępna. Użyto domyślnej wartości pliku",
   "followSettings": "Podążaj za ustawieniami",

@@ -26,7 +26,6 @@
   "directDownload": "Birbaşa Endirmə",
   "advancedOptions": "Əlavə Seçimlər",
   "batchOptions": "Toplu seçimlər",
-  "fileDefaults": "Faylın ilkin dəyərləri",
   "invalidOption": "Yanlış seçim",
   "batchOptionUnavailable": "Toplu seçim əlçatan deyil, faylın ilkin dəyəri istifadə olunur",
   "followSettings": "Parametrlərə uyğun",

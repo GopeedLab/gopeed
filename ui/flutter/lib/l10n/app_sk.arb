@@ -26,7 +26,6 @@
   "directDownload": "Priame sťahovanie",
   "advancedOptions": "Rozšírené možnosti",
   "batchOptions": "Hromadné nastavenia",
-  "fileDefaults": "Predvoľby súboru",
   "invalidOption": "Neplatná možnosť",
   "batchOptionUnavailable": "Hromadná možnosť nie je dostupná. Použije sa predvoľba súboru",
   "followSettings": "Podľa nastavení",

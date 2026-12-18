@@ -16,14 +16,12 @@ class DownloadChoiceSelect extends StatelessWidget {
     required this.placeholder,
     required this.batch,
     required this.onChange,
-    this.resetLabel,
     this.matching,
   });
 
   final DownloadField state;
   final String placeholder;
   final bool batch;
-  final String? resetLabel;
   final List<DownloadField> Function()? matching;
   final ValueChanged<Object?> onChange;
 
@@ -45,8 +43,6 @@ class DownloadChoiceSelect extends StatelessWidget {
         value: value is List ? value.cast<Object>() : const [],
         placeholder: placeholder,
         labelBuilder: optionLabel,
-        resetLabel: resetLabel,
-        onReset: resetLabel == null ? null : () => onChange(null),
         onChanged: (next) => onChange(batch && next.isEmpty ? null : next),
       );
     }
@@ -66,7 +62,6 @@ class DownloadChoiceSelect extends StatelessWidget {
           return SelectPopup<int>(
             items: SelectItemList(
               children: [
-                if (resetLabel != null) SelectItemButton<int>(value: -1, child: Text(resetLabel!)),
                 for (final (index, option) in state.choices.indexed)
                   SelectItemButton<int>(value: index, child: Text(optionLabel(option))),
               ],
@@ -74,7 +69,7 @@ class DownloadChoiceSelect extends StatelessWidget {
           );
         },
         onChanged: (index) {
-          if (index != null) onChange(index < 0 ? null : state.choices[index].value);
+          if (index != null) onChange(state.choices[index].value);
         },
       ),
     );
@@ -82,19 +77,10 @@ class DownloadChoiceSelect extends StatelessWidget {
 }
 
 class DownloadOptionEditor extends StatelessWidget {
-  const DownloadOptionEditor({
-    super.key,
-    required this.state,
-    required this.batch,
-    required this.edited,
-    required this.onReset,
-    required this.onChange,
-  });
+  const DownloadOptionEditor({super.key, required this.state, required this.batch, required this.onChange});
 
   final DownloadField state;
   final bool batch;
-  final bool edited;
-  final VoidCallback onReset;
   final ValueChanged<Object?> onChange;
 
   @override
@@ -123,15 +109,6 @@ class DownloadOptionEditor extends StatelessWidget {
             ),
           ),
           if (field.description.isNotEmpty) Text(field.description, style: TextStyle(color: palette.textSecondary)),
-          if (batch ? state.value != null : edited)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: GhostButton(
-                density: ButtonDensity.compact,
-                onPressed: onReset,
-                child: Text(batch ? context.l10n.fileDefaults : context.l10n.followSettings),
-              ),
-            ),
           if (!state.valid && !(batch && state.value == null))
             Text(
               state.value == null || state.value == '' || (state.value is List && (state.value as List).isEmpty)

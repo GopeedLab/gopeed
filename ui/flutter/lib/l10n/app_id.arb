@@ -26,7 +26,6 @@
   "directDownload": "Unduhan Langsung",
   "advancedOptions": "Pengaturan Lanjutan",
   "batchOptions": "Opsi massal",
-  "fileDefaults": "Bawaan berkas",
   "invalidOption": "Opsi tidak valid",
   "batchOptionUnavailable": "Opsi massal tidak tersedia. Menggunakan bawaan berkas",
   "followSettings": "Mengikuti Pengaturan",

@@ -26,7 +26,6 @@
   "directDownload": "تنزيل مباشر",
   "advancedOptions": "خيارات متقدمة",
   "batchOptions": "خيارات الدفعة",
-  "fileDefaults": "إعدادات كل ملف",
   "invalidOption": "خيار غير صالح",
   "batchOptionUnavailable": "خيار الدفعة غير متاح، استُخدم إعداد الملف",
   "followSettings": "اتباع الإعدادات",

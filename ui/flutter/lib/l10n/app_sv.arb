@@ -27,7 +27,6 @@
   "directDownload": "Direkthämtning",
   "advancedOptions": "Avancerade alternativ",
   "batchOptions": "Gruppalternativ",
-  "fileDefaults": "Filens standardvärden",
   "invalidOption": "Ogiltigt alternativ",
   "batchOptionUnavailable": "Gruppalternativet är inte tillgängligt. Filens standardvärde används",
   "followSettings": "Följ appens inställningar",

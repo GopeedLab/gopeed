@@ -26,7 +26,6 @@
   "directDownload": "Baixada directa",
   "advancedOptions": "Opcions avançades",
   "batchOptions": "Opcions en bloc",
-  "fileDefaults": "Valors de cada fitxer",
   "invalidOption": "Opció no vàlida",
   "batchOptionUnavailable": "L’opció en bloc no està disponible. S’utilitza el valor del fitxer",
   "followSettings": "Segueix la configuració",
