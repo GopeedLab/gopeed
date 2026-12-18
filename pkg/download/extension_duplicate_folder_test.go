@@ -12,27 +12,75 @@ func TestDownloader_Extension_DuplicateResourceFolderPath(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, test := range []struct {
-			name string
-			url  string
-			want string
+			name      string
+			url       string
+			wantName  string
+			wantPaths []string
 		}{
-			{name: "path equals resource name", url: "https://example.com/share", want: ""},
-			{name: "path starts with resource name", url: "https://example.com/share/nested", want: "docs"},
-			{name: "path with similar prefix", url: "https://example.com/share/similar", want: "冰环-extra"},
+			{
+				name:      "path equals resource name",
+				url:       "https://example.com/share",
+				wantName:  "冰环",
+				wantPaths: []string{""},
+			},
+			{
+				name:      "path starts with resource name",
+				url:       "https://example.com/share/nested",
+				wantName:  "冰环",
+				wantPaths: []string{"docs"},
+			},
+			{
+				name:      "path with similar prefix",
+				url:       "https://example.com/share/similar",
+				wantName:  "冰环",
+				wantPaths: []string{"冰环-extra"},
+			},
+			{
+				name:      "path with backslash separator",
+				url:       "https://example.com/share/backslash",
+				wantName:  "冰环",
+				wantPaths: []string{"docs"},
+			},
+			{
+				name:      "path repeats folder more than once",
+				url:       "https://example.com/share/deep",
+				wantName:  "冰环",
+				wantPaths: []string{"冰环/docs"},
+			},
+			{
+				name:      "path with leading and trailing slashes",
+				url:       "https://example.com/share/slashes",
+				wantName:  "冰环",
+				wantPaths: []string{"docs"},
+			},
+			{
+				name:      "multiple files mix duplicate and similar prefix",
+				url:       "https://example.com/share/mixed",
+				wantName:  "冰环",
+				wantPaths: []string{"", "冰环-extra"},
+			},
+			{
+				name:      "sanitized resource name matches sanitized path",
+				url:       "https://example.com/share/sanitized",
+				wantName:  "冰环_分享",
+				wantPaths: []string{"docs"},
+			},
 		} {
 			t.Run(test.name, func(t *testing.T) {
 				rr, err := downloader.Resolve(&base.Request{URL: test.url})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if rr.Res.Name != "冰环" {
-					t.Fatalf("resource name = %q, want %q", rr.Res.Name, "冰环")
+				if rr.Res.Name != test.wantName {
+					t.Fatalf("resource name = %q, want %q", rr.Res.Name, test.wantName)
 				}
-				if len(rr.Res.Files) != 1 {
-					t.Fatalf("files = %d, want 1", len(rr.Res.Files))
+				if len(rr.Res.Files) != len(test.wantPaths) {
+					t.Fatalf("files = %d, want %d", len(rr.Res.Files), len(test.wantPaths))
 				}
-				if got := rr.Res.Files[0].Path; got != test.want {
-					t.Fatalf("file path = %q, want %q", got, test.want)
+				for i, want := range test.wantPaths {
+					if got := rr.Res.Files[i].Path; got != want {
+						t.Fatalf("file %d path = %q, want %q", i, got, want)
+					}
 				}
 			})
 		}
