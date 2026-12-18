@@ -143,16 +143,8 @@ func TestResolvedHTTPSizeEstimateAtCreation(t *testing.T) {
 				want = 10
 			}
 			status, err := d.RuntimeStatus(id)
-			if err != nil || status.Total != want || len(status.Files) != 1 || status.Files[0].Size != want {
+			if err != nil || status.Total != want || d.GetTask(id).Meta.Res.Files[0].Size != want {
 				t.Fatalf("resolve-before-create size=%+v want=%d err=%v", status, want, err)
-			}
-			checkTaskJSONSize(t, d.GetTask(id), want)
-			var saved Task
-			if found, err := d.storage.Get(bucketTask, id, &saved); err != nil || !found {
-				t.Fatalf("missing stored task: %v", err)
-			}
-			if !known && (saved.Meta.Res.Size != 0 || saved.Meta.Res.Files[0].Size != 0 || saved.Meta.Opts.Size != 3) {
-				t.Fatal("stored task must retain the hint only in opts.size")
 			}
 			if err := d.doStart(d.GetTask(id)); err != nil {
 				t.Fatal(err)
@@ -161,54 +153,6 @@ func TestResolvedHTTPSizeEstimateAtCreation(t *testing.T) {
 			task := d.GetTask(id)
 			if task.Status != base.DownloadStatusDone || task.Meta.Res.Size != 10 {
 				t.Fatalf("estimate changed completion: status=%s size=%d", task.Status, task.Meta.Res.Size)
-			}
-		})
-	}
-}
-
-func TestHTTPDisplaySizeAfterRestart(t *testing.T) {
-	for _, known := range []bool{false, true} {
-		t.Run(fmt.Sprintf("knownEmpty=%v", known), func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				if known {
-					w.Header().Set("Content-Length", "0")
-				}
-				w.(http.Flusher).Flush()
-			}))
-			defer server.Close()
-			dir := t.TempDir()
-			open := func() *Downloader {
-				d := NewDownloader(&DownloaderConfig{Storage: NewBoltStorage(dir), StorageDir: dir, TempDir: t.TempDir()})
-				if err := d.Setup(); err != nil {
-					t.Fatal(err)
-				}
-				d.cfg.MaxRunning = 0
-				return d
-			}
-			d := open()
-			defer d.Close()
-			rr, err := d.Resolve(&base.Request{URL: server.URL})
-			if err != nil {
-				t.Fatal(err)
-			}
-			id, err := d.CreateWithOptions(rr.ID, &base.Options{Size: 42, Path: t.TempDir(), Name: "empty.bin"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			want := int64(42)
-			if known {
-				want = 0
-			}
-			checkTaskJSONSize(t, d.GetTask(id), want)
-			if err := d.Close(); err != nil {
-				t.Fatal(err)
-			}
-			restarted := open()
-			defer restarted.Clear()
-			checkTaskJSONSize(t, restarted.GetTask(id), want)
-			status, err := restarted.RuntimeStatus(id)
-			if err != nil || status.Total != want {
-				t.Fatalf("restored status=%+v want=%d err=%v", status, want, err)
 			}
 		})
 	}

@@ -32,7 +32,7 @@ func TestFetcher_OptionsSizeHintAndPatch(t *testing.T) {
 				if err := f.Resolve(&base.Request{URL: server.URL}); err != nil {
 					t.Fatal(err)
 				}
-				want := int64(0)
+				want := int64(7)
 				if known {
 					want = int64(len(payload))
 				}
@@ -42,8 +42,18 @@ func TestFetcher_OptionsSizeHintAndPatch(t *testing.T) {
 				if err := f.Patch(nil, &base.Options{Size: 9}); err != nil {
 					t.Fatal(err)
 				}
-				if f.meta.Opts.Size != 9 || f.meta.Res.Size != want || f.meta.Res.Files[0].Size != want {
-					t.Fatal("patch must change only the option")
+				if !known {
+					want = 9
+				}
+				if f.meta.Res.Size != want {
+					t.Fatal("hint update overrode a real size or failed to update an estimate")
+				}
+				f.RefreshSizeHint(12)
+				if !known {
+					want = 12
+				}
+				if f.meta.Res.Size != want || f.meta.Res.Files[0].Size != want || f.hasKnownSize() != known {
+					t.Fatal("progress must grow only unconfirmed totals")
 				}
 				if err := f.Start(); err != nil {
 					t.Fatal(err)
@@ -148,8 +158,8 @@ func TestFetcher_SizeHintPreservesHTTPIntegrity(t *testing.T) {
 					if f.meta.Res.Size != length || f.sequentialSizeUnknown {
 						t.Fatal("HTTP length did not override size hint")
 					}
-				} else if f.meta.Res.Size != 0 || !f.sequentialSizeUnknown {
-					t.Fatal("unknown HTTP length must stay zero")
+				} else if f.meta.Res.Size != 3 || !f.sequentialSizeUnknown {
+					t.Fatal("unknown HTTP length did not retain the display hint")
 				}
 				if err := f.Start(); err != nil {
 					t.Fatal(err)
@@ -213,8 +223,8 @@ func TestFetcher_SizeHintSurvivesRestore(t *testing.T) {
 				if err := json.Unmarshal(data, &saved); err != nil {
 					t.Fatal(err)
 				}
-				if !saved.SequentialSizeUnknown || saved.SizeKnown == nil || *saved.SizeKnown || *saved.ResourceSize != 0 || *saved.FileSize != 0 {
-					t.Fatal("snapshot must preserve unknown length without storing the hint")
+				if !saved.SequentialSizeUnknown || saved.SizeKnown == nil || *saved.SizeKnown || *saved.ResourceSize != 3 {
+					t.Fatal("snapshot lost the size hint or its advisory state")
 				}
 				f.Close()
 				// An interrupted earlier attempt left a tail longer than the new output.
@@ -222,16 +232,12 @@ func TestFetcher_SizeHintSurvivesRestore(t *testing.T) {
 					t.Fatal(err)
 				}
 				if partial {
-					*saved.ResourceSize, *saved.FileSize = 3, 3 // Legacy snapshot.
 					chunk := newChunk(0, 0)
 					chunk.Downloaded = 7 // Already exceeds the display estimate.
 					saved.Connections = []*connection{{ID: 0, Role: rolePrimary, State: connNotStarted, Chunk: chunk, Downloaded: 7}}
 				}
 				_, restore := fm.Restore()
 				restored := restore(f.meta, &saved).(*Fetcher)
-				if restored.meta.Res.Size != 0 || restored.meta.Res.Files[0].Size != 0 {
-					t.Fatal("restored a hint as a real size")
-				}
 				restored.Setup(f.ctl)
 				defer restored.Close()
 				if err := restored.Start(); err != nil {

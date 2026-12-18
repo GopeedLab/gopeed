@@ -4382,7 +4382,7 @@ func (s *taskGroupTestStorage) Put(bucket, key string, value any) error {
 		return errors.New("group write failed")
 	}
 	if bucket == bucketTask && s.beforePut != nil {
-		if err := s.beforePut((*Task)(value.(*taskJSON))); err != nil {
+		if err := s.beforePut(value.(*Task)); err != nil {
 			return err
 		}
 	}

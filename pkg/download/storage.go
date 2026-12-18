@@ -40,7 +40,7 @@ func changeValue(p any, v any) {
 			rp.Elem().Set(reflect.Append(rp.Elem(), vv))
 		}
 	} else if rv.Kind() == reflect.Ptr {
-		rp.Elem().Set(rv.Elem().Convert(rp.Elem().Type()))
+		rp.Elem().Set(rv.Elem())
 	} else {
 		rp.Elem().Set(rv)
 	}
