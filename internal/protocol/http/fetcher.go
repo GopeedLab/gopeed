@@ -374,7 +374,7 @@ type Fetcher struct {
 	ifRange              string
 	rangeReprobeEligible bool
 	rangeValidatorPinned bool
-	// sizeKnown distinguishes a display estimate from an HTTP-confirmed length,
+	// sizeKnown distinguishes an unknown length from an HTTP-confirmed length,
 	// including zero. Nil preserves the interpretation of legacy snapshots.
 	sizeKnown *bool
 	// An interrupted chunked sequential response must restart from byte zero.
@@ -439,31 +439,25 @@ func (f *Fetcher) knownSize() int64 {
 	return 0
 }
 
-func (f *Fetcher) sizeHint() int64 {
-	if f.meta.Opts != nil && f.meta.Opts.Size > 0 {
-		return f.meta.Opts.Size
+// ResourceSnapshot copies the HTTP resource and its length authority together.
+// A confirmed empty response and an unknown length both have zero bytes.
+func (f *Fetcher) ResourceSnapshot() (*base.Resource, bool) {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	if f.meta.Res == nil {
+		return nil, false
 	}
-	return 0
+	res := *f.meta.Res
+	if len(res.Files) == 1 && res.Files[0] != nil {
+		file := *res.Files[0]
+		res.Files = []*base.FileInfo{&file}
+	}
+	return &res, f.hasKnownSize()
 }
 
 // setResourceSizeLocked publishes the value and its authority in one snapshot.
 func (f *Fetcher) setResourceSizeLocked(size int64, known bool) {
-	if !known {
-		size = f.sizeHint()
-	}
 	f.sizeKnown = &known
-	f.setDisplaySizeLocked(size)
-}
-
-func (f *Fetcher) UpdateDisplaySize(total int64) {
-	f.connMu.Lock()
-	defer f.connMu.Unlock()
-	if f.meta.Res != nil && !f.hasKnownSize() && f.meta.Res.Size != total {
-		f.setDisplaySizeLocked(total)
-	}
-}
-
-func (f *Fetcher) setDisplaySizeLocked(size int64) {
 	f.meta.Res.Size = size
 	if len(f.meta.Res.Files) > 0 && f.meta.Res.Files[0] != nil {
 		f.meta.Res.Files[0].Size = size
@@ -554,13 +548,9 @@ func (f *Fetcher) Resolve(req *base.Request) (resultErr error) {
 			}
 		}
 	}
-	// A hint is only a display value, even when the origin advertises Range.
 	known := resp.StatusCode == base.HttpCodePartialContent || resp.ContentLength >= 0
 	f.sizeKnown = &known
 	f.sequentialSizeUnknown = !res.Range && !known
-	if !known {
-		res.Size = f.sizeHint()
-	}
 
 	// Parse last modified time
 	var lastModifiedTime *time.Time
@@ -2561,9 +2551,6 @@ func (f *Fetcher) Patch(req *base.Request, opts *base.Options) error {
 	if opts != nil && opts.Size > 0 {
 		f.connMu.Lock()
 		f.meta.Opts.Size = opts.Size
-		if f.meta.Res != nil && !f.hasKnownSize() {
-			f.setResourceSizeLocked(0, false)
-		}
 		f.connMu.Unlock()
 	}
 	// Patch request info

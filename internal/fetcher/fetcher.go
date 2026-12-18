@@ -58,12 +58,6 @@ type DownloadCounter interface {
 	ReceivedBytes() int64
 }
 
-// DisplaySizeUpdater lets a fetcher publish a provisional total while the
-// protocol has no confirmed size. It must never override a confirmed length.
-type DisplaySizeUpdater interface {
-	UpdateDisplaySize(total int64)
-}
-
 // PathValidator is an optional interface for fetchers that can validate target
 // file and directory paths against the download directory before task creation.
 type PathValidator interface {

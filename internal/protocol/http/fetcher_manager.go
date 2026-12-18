@@ -20,9 +20,9 @@ type fetcherData struct {
 	RangeReprobeEligible  bool   // Origin advertised Range before falling back to sequential mode
 	RangeValidatorPinned  bool   // Recovered Range mode must keep the same If-Range validator
 	SequentialSizeUnknown bool   // Interrupted chunked sequential streams restart from byte zero
-	SizeKnown             *bool  // Nil for legacy snapshots; false means Size is only a display estimate
+	SizeKnown             *bool  // Nil for legacy snapshots; false means unknown length
 	Range                 *bool  // Authoritative Range mode; nil for records saved by older versions
-	ResourceSize          *int64 // Display size from the same snapshot; authority is recorded by SizeKnown
+	ResourceSize          *int64 // Resource size from the same snapshot; authority is recorded by SizeKnown
 	FileSize              *int64 // Single-file size from the same snapshot; nil for older records
 }
 
@@ -153,6 +153,28 @@ func snapshotConnectionsLocked(connections []*connection) []*connection {
 	return snapshot
 }
 
+// RestoreSize also runs before a paused task has a live fetcher. Older
+// checkpoints could store a display hint in both size fields.
+func (fd *fetcherData) RestoreSize(res *base.Resource) (knownEmpty bool) {
+	if res == nil {
+		return false
+	}
+	unknown := fd.SizeKnown != nil && !*fd.SizeKnown
+	if unknown {
+		res.Size = 0
+	} else if fd.ResourceSize != nil {
+		res.Size = *fd.ResourceSize
+	}
+	if len(res.Files) > 0 && res.Files[0] != nil {
+		if unknown {
+			res.Files[0].Size = 0
+		} else if fd.FileSize != nil {
+			res.Files[0].Size = *fd.FileSize
+		}
+	}
+	return fd.SizeKnown != nil && *fd.SizeKnown && res.Size == 0
+}
+
 func (fm *FetcherManager) Restore() (v any, f func(meta *fetcher.FetcherMeta, v any) fetcher.Fetcher) {
 	return &fetcherData{}, func(meta *fetcher.FetcherMeta, v any) fetcher.Fetcher {
 		fd := v.(*fetcherData)
@@ -182,12 +204,7 @@ func (fm *FetcherManager) Restore() (v any, f func(meta *fetcher.FetcherMeta, v 
 			// have been saved just before or after this record.
 			fetcher.meta.Res.Range = *fd.Range
 		}
-		if fd.ResourceSize != nil && fetcher.meta.Res != nil {
-			fetcher.meta.Res.Size = *fd.ResourceSize
-		}
-		if fd.FileSize != nil && fetcher.meta.Res != nil && len(fetcher.meta.Res.Files) > 0 && fetcher.meta.Res.Files[0] != nil {
-			fetcher.meta.Res.Files[0].Size = *fd.FileSize
-		}
+		fd.RestoreSize(fetcher.meta.Res)
 		return fetcher
 	}
 }

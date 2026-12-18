@@ -290,7 +290,17 @@ void main() {
     expect(record.downloadedBytes, 10);
     expect(record.totalBytes, 3);
     expect(record.remainingSeconds, isNull);
-    expect(const TaskFileNode(path: '', name: 'video.mp4', sizeBytes: 3, downloadedBytes: 10).progress, 1);
+    expect(const TaskFileNode(path: '', name: 'video.mp4', sizeBytes: 3, downloadedBytes: 10).progress, 0.99);
+  });
+
+  test('reaching the displayed total does not imply completion', () {
+    final task = buildTask([], 10, protocol: 'http');
+    expect(TaskRecord.fromApi(task).progress, 0.99);
+    task.progress.downloaded = 11;
+    task.meta.res!.size = 11;
+    expect(TaskRecord.fromApi(task).progress, 0.99);
+    task.status = api.Status.done;
+    expect(TaskRecord.fromApi(task).progress, 1);
   });
 
   test('only finished tasks and groups show 100 percent', () {

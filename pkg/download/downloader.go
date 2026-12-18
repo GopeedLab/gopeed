@@ -257,6 +257,9 @@ func (d *Downloader) Setup() error {
 			task.group = d.groups[task.ParentID]
 			d.assignFetcherManager(task)
 			initTask(task)
+			if err := d.restoreTaskSize(task); err != nil {
+				d.Logger.Warn().Err(err).Msgf("restore task size failed, task id: %s", task.ID)
+			}
 			if task.Status != base.DownloadStatusDone && task.Status != base.DownloadStatusError {
 				task.Status = base.DownloadStatusPause
 			}
@@ -381,7 +384,6 @@ func (d *Downloader) Setup() error {
 							elapsed := sampleSeconds(&task.downloadSampledAt, time.Now())
 							task.Progress.Speed = task.updateSpeed(delta, elapsed)
 							task.Progress.Downloaded = current
-							task.updateDisplaySize()
 						}
 
 						uploadDataChanged := false
@@ -539,7 +541,7 @@ func (d *Downloader) putTaskValue(task *Task, bucket string, value any) error {
 }
 
 func (d *Downloader) putTaskRecord(task *Task, snapshot *Task) error {
-	return d.putTaskValue(task, bucketTask, snapshot)
+	return d.putTaskValue(task, bucketTask, (*taskJSON)(snapshot))
 }
 
 func (d *Downloader) saveTask(task *Task) error {
@@ -572,7 +574,7 @@ func (d *Downloader) saveTaskLocked(task *Task) error {
 		}
 	}
 	snapshot := task.clone()
-	if err := d.storage.Put(bucketTask, task.ID, snapshot); err != nil {
+	if err := d.storage.Put(bucketTask, task.ID, (*taskJSON)(snapshot)); err != nil {
 		d.Logger.Error().Stack().Err(err).Msgf("persist task failed: %s", task.ID)
 		return err
 	}
@@ -1050,13 +1052,6 @@ func (d *Downloader) createResolved(rrId string, opts *base.Options, groupID str
 	if res := fetcher.Meta().Res; res != nil {
 		res.CalcSize(fetcher.Meta().Opts.SelectFiles)
 	}
-	// Resolve has no creation options. Publish a submitted HTTP estimate now
-	// while preserving any size already confirmed by the response.
-	if taskOpts.Size > 0 {
-		if err := fetcher.Patch(nil, &base.Options{Size: taskOpts.Size}); err != nil {
-			return "", err
-		}
-	}
 	taskId, err = d.doCreate(fetcher, nil, groupID)
 	return
 }
@@ -1093,7 +1088,6 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 
 		// Update task meta from fetcher and transfer any live Blob lease.
 		task.Meta = task.fetcher.Meta()
-		task.updateDisplaySize()
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
 		}
@@ -1603,15 +1597,9 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 		result.ExtractStatus = task.Progress.ExtractStatus
 		result.ExtractProgress = task.Progress.ExtractProgress
 	}
-	if task.Meta == nil || task.Meta.Res == nil {
-		if task.Meta != nil && task.Meta.Opts != nil && task.Protocol == "http" {
-			result.Total = max(0, task.Meta.Opts.Size)
-		}
-		return result, nil
-	}
-
-	result.Total = task.Meta.Res.Size
-	if task.fetcher == nil {
+	meta, total := task.displayMeta()
+	result.Total = total
+	if meta == nil || meta.Res == nil || task.fetcher == nil {
 		return result, nil
 	}
 
@@ -1620,7 +1608,7 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 	if task.Meta.Opts != nil {
 		selectedFiles = task.Meta.Opts.SelectFiles
 	}
-	resourceFiles := task.Meta.Res.Files
+	resourceFiles := meta.Res.Files
 	for progressIndex, downloaded := range fileProgress {
 		resourceIndex := progressIndex
 		if progressIndex < len(selectedFiles) {
@@ -2272,7 +2260,7 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 	task.lifetime.mu.Lock()
 	task.statusLock.Lock()
 	if !task.lifetime.deleted.Load() && task.Status == base.DownloadStatusError {
-		if persistErr := d.storage.Put(bucketTask, task.ID, task.cloneLocked()); persistErr != nil {
+		if persistErr := d.storage.Put(bucketTask, task.ID, (*taskJSON)(task.cloneLocked())); persistErr != nil {
 			d.Logger.Error().Stack().Err(persistErr).Msgf("persist failed task failed, task id: %s", task.ID)
 		}
 	}
@@ -2335,6 +2323,24 @@ func (d *Downloader) restoreTask(task *Task) error {
 		task.lifetime.restoreFetcher.Store(false)
 	}
 	return nil
+}
+
+// Paused tasks can be queried before their fetchers are restored. Use the
+// HTTP checkpoint to distinguish a legacy estimate from a confirmed length.
+func (d *Downloader) restoreTaskSize(task *Task) error {
+	if !task.hasSizeHint() || task.Meta.Res == nil || task.fetcherManager == nil {
+		return nil
+	}
+	state, _ := task.fetcherManager.Restore()
+	sizes, ok := state.(interface{ RestoreSize(*base.Resource) bool })
+	if !ok {
+		return nil
+	}
+	found, err := d.storage.Get(bucketSave, task.ID, state)
+	if err == nil && found {
+		task.knownEmpty = sizes.RestoreSize(task.Meta.Res)
+	}
+	return err
 }
 
 func (d *Downloader) restoreFetcher(task *Task) error {
@@ -2414,7 +2420,14 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 				return
 			}
 		}
-		if err = d.putTaskRecord(task, task.clone()); err != nil {
+		// Save the HTTP length authority even if this resolved task is queued
+		// before its first start (a confirmed zero must override the hint).
+		if task.hasSizeHint() && task.Meta.Res != nil {
+			err = d.saveTask(task)
+		} else {
+			err = d.putTaskRecord(task, task.clone())
+		}
+		if err != nil {
 			return
 		}
 		taskId = task.ID

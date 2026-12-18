@@ -68,8 +68,8 @@ class TaskFileNode {
 
   double? get progress {
     final downloaded = downloadedBytes;
-    if (downloaded == null || sizeBytes <= 0) return null;
-    return (downloaded / sizeBytes).clamp(0.0, 1.0);
+    if (downloaded == null) return null;
+    return taskProgress(downloaded, sizeBytes, completed: status == TaskStatus.completed);
   }
 }
 

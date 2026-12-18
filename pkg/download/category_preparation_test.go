@@ -25,13 +25,13 @@ type failNextTaskPutStorage struct {
 
 func (s *failNextTaskPutStorage) Put(bucket string, key string, value any) error {
 	if bucket == bucketTask && s.beforeTaskPut != nil {
-		s.beforeTaskPut(value.(*Task))
+		s.beforeTaskPut((*Task)(value.(*taskJSON)))
 	}
 	failBucket := s.failBucket
 	if failBucket == "" {
 		failBucket = bucketTask
 	}
-	if bucket == failBucket && (bucket != bucketTask || !value.(*Task).NeedsPreparation) && s.fail.CompareAndSwap(true, false) {
+	if bucket == failBucket && (bucket != bucketTask || !value.(*taskJSON).NeedsPreparation) && s.fail.CompareAndSwap(true, false) {
 		return errors.New("task snapshot write failed")
 	}
 	return s.Storage.Put(bucket, key, value)

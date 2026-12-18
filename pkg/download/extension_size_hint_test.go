@@ -2,6 +2,7 @@ package download
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,24 @@ import (
 
 	"github.com/GopeedLab/gopeed/pkg/base"
 )
+
+func checkTaskJSONSize(t *testing.T, task *Task, want int64) {
+	t.Helper()
+	if task == nil {
+		t.Fatal("task missing")
+	}
+	data, err := json.Marshal(task)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var result Task
+	if err := json.Unmarshal(data, &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Meta.Res.Size != want || result.Meta.Res.Files[0].Size != want || result.Meta.Opts.Size != task.Meta.Opts.Size {
+		t.Fatalf("unexpected task JSON, want size %d: %s", want, data)
+	}
+}
 
 func TestExtensionFileSizeIsAdvisory(t *testing.T) {
 	video, err := os.ReadFile("engine/testdata/ffmpeg/video.mp4")
@@ -146,10 +165,11 @@ func TestExtensionFileSizeHintWaitsForEOF(t *testing.T) {
 				if size > 0 && size < 10 {
 					want = 10
 				}
-				if task.Meta.Opts.Size != size || task.Meta.Res.Size != want || task.Meta.Res.Files[0].Size != want || d.taskStatus(task) != base.DownloadStatusRunning {
+				if task.Meta.Opts.Size != size || task.Meta.Res.Size != 0 || task.Meta.Res.Files[0].Size != 0 || d.taskStatus(task) != base.DownloadStatusRunning {
 					t.Errorf("unexpected size before EOF: opts=%d res=%d file=%d status=%s", task.Meta.Opts.Size, task.Meta.Res.Size, task.Meta.Res.Files[0].Size, d.taskStatus(task))
 				}
 				task.lock.Unlock()
+				checkTaskJSONSize(t, task, want)
 				runtime, err := d.RuntimeStatus(id)
 				if err != nil || runtime.Total != want || len(runtime.Files) != 1 || runtime.Files[0].Size != want {
 					t.Fatalf("runtime size before EOF: %+v err=%v", runtime, err)
@@ -165,9 +185,13 @@ func TestExtensionFileSizeHintWaitsForEOF(t *testing.T) {
 				if size > 0 && size < 12 {
 					want = 12
 				}
+				checkTaskJSONSize(t, task, want)
 				runtime, err = d.RuntimeStatus(id)
 				if err != nil || runtime.Total != want || runtime.Status != base.DownloadStatusRunning {
 					t.Fatalf("unexpected status after more bytes: %+v err=%v", runtime, err)
+				}
+				if task.Meta.Res.Size != 0 || task.Meta.Res.Files[0].Size != 0 {
+					t.Fatal("API reads mutated the unknown resource size")
 				}
 				if _, err := e.RunString(`finish()`); err != nil {
 					t.Fatal(err)
@@ -177,6 +201,7 @@ func TestExtensionFileSizeHintWaitsForEOF(t *testing.T) {
 				} else {
 					waitForTaskTerminal(t, d, id, 5*time.Second)
 					runtime, err = d.RuntimeStatus(id)
+					checkTaskJSONSize(t, task, 12)
 					if err != nil || runtime.Total != 12 || runtime.Downloaded != 12 {
 						t.Fatalf("unexpected final size: %+v err=%v", runtime, err)
 					}

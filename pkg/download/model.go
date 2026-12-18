@@ -85,7 +85,8 @@ type Task struct {
 	// does not have it and keeps its directory and name.
 	NeedsPreparation bool `json:"needsPreparation,omitempty"`
 
-	group *TaskGroup
+	group      *TaskGroup
+	knownEmpty bool // HTTP length confirmed as zero before the fetcher is restored.
 
 	producer         production.Source
 	producerReceived int64
@@ -187,17 +188,59 @@ func (t *Task) Name() string {
 	return t.Meta.Res.Files[0].Name
 }
 
-// Use the same downloaded count as the task, including generated streams whose
-// producer can be ahead of the HTTP connection. Keep the original option intact.
-func (t *Task) updateDisplaySize() {
-	if t.Meta == nil || t.Meta.Opts == nil || t.Meta.Opts.Size <= 0 || t.Progress == nil {
-		return
-	}
-	if updater, ok := t.fetcher.(fetcher.DisplaySizeUpdater); ok {
-		updater.UpdateDisplaySize(max(t.Meta.Opts.Size, t.Progress.Downloaded))
-	}
+func (t *Task) hasSizeHint() bool {
+	return t.Protocol == "http" && t.Status != base.DownloadStatusDone &&
+		t.Meta != nil && t.Meta.Opts != nil && t.Meta.Opts.Size > 0
 }
 
+// displayMeta returns a view for both task JSON and runtime polling. Never
+// synthesize a resource for an unresolved task or change the stored option.
+func (t *Task) displayMeta() (*fetcher.FetcherMeta, int64) {
+	if t.Meta == nil {
+		return nil, 0
+	}
+	if !t.hasSizeHint() {
+		if t.Meta.Res == nil {
+			return t.Meta, 0
+		}
+		return t.Meta, t.Meta.Res.Size
+	}
+	total := t.Meta.Opts.Size
+	if t.Progress != nil {
+		total = max(total, t.Progress.Downloaded)
+	}
+	if t.Meta.Res == nil {
+		return t.Meta, total
+	}
+	meta := *t.Meta
+	if f, ok := t.fetcher.(*http.Fetcher); ok {
+		res, known := f.ResourceSnapshot()
+		if res == nil {
+			return t.Meta, total
+		}
+		meta.Res = res
+		if known {
+			return &meta, res.Size
+		}
+	} else {
+		if meta.Res.Size > 0 || t.knownEmpty {
+			return t.Meta, meta.Res.Size
+		}
+		res := *meta.Res
+		if len(res.Files) == 1 && res.Files[0] != nil {
+			file := *res.Files[0]
+			res.Files = []*base.FileInfo{&file}
+		}
+		meta.Res = &res
+	}
+	meta.Res.Size = total
+	if len(meta.Res.Files) == 1 && meta.Res.Files[0] != nil {
+		meta.Res.Files[0].Size = total
+	}
+	return &meta, total
+}
+
+// taskJSON bypasses the API projection when cloning and persisting a task.
 type taskJSON Task
 
 func (t *Task) MarshalJSON() ([]byte, error) {
@@ -205,12 +248,15 @@ func (t *Task) MarshalJSON() ([]byte, error) {
 		t.statusLock.Lock()
 		defer t.statusLock.Unlock()
 	}
+	meta, _ := t.displayMeta()
 	jsonTask := struct {
 		*taskJSON
-		Name  string     `json:"name"`
-		Group *TaskGroup `json:"group,omitempty"`
+		Meta  *fetcher.FetcherMeta `json:"meta"`
+		Name  string               `json:"name"`
+		Group *TaskGroup           `json:"group,omitempty"`
 	}{
 		(*taskJSON)(t),
+		meta,
 		t.Name(),
 		t.group,
 	}
