@@ -100,6 +100,7 @@ class TaskRecord {
     this.remainingSeconds,
     this.waiting = false,
     this.browserCaptureSession,
+    this.downloadProgressSession,
   }) : assert(!uploading || uploadSpeed != null);
 
   final String id;
@@ -127,6 +128,7 @@ class TaskRecord {
   final int? remainingSeconds;
   final bool waiting;
   final String? browserCaptureSession;
+  final String? downloadProgressSession;
   final List<TaskFileNode> files;
   final bool uploading;
   final bool isFolder;
@@ -148,6 +150,9 @@ class TaskRecord {
       url.toLowerCase().contains(query) ||
       files.any((file) => '${file.path}/${file.name}'.toLowerCase().contains(query)) ||
       members.any((member) => member.matchesSearch(query));
+
+  bool belongsToProgressWindowSession(String sessionId) =>
+      browserCaptureSession == sessionId || downloadProgressSession == sessionId;
 
   bool get isIndeterminate => status == TaskStatus.downloading && !waiting && total == null;
 
@@ -173,6 +178,7 @@ class TaskRecord {
     return TaskRecord(
       id: task.id,
       browserCaptureSession: task.meta.req.labels?[Request.browserCaptureLabel],
+      downloadProgressSession: task.meta.req.labels?[Request.downloadProgressSessionLabel],
       name: fileName,
       status: status,
       error: task.error,
@@ -331,6 +337,7 @@ TaskRecord _groupRecord(api_task.TaskGroup group, List<TaskRecord> members) {
   return TaskRecord(
     id: group.id,
     browserCaptureSession: members.map((task) => task.browserCaptureSession).nonNulls.firstOrNull,
+    downloadProgressSession: members.map((task) => task.downloadProgressSession).nonNulls.firstOrNull,
     name: group.name,
     status: status,
     downloaded: _formatBytes(downloaded),

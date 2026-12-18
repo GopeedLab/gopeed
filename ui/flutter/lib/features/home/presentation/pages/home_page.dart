@@ -20,6 +20,7 @@ import '../../../../shared/widgets/responsive_navigation_layout.dart';
 import '../../../../shared/widgets/single_line_text_measure.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../util/util.dart';
+import '../../../tasks/application/download_progress_window_controller.dart';
 import '../../../tasks/application/tasks_controller.dart';
 import '../../../tasks/application/task_list_navigation.dart';
 import '../../../tasks/application/pending_update_task.dart';
@@ -584,7 +585,11 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
-  void _handleAddTask() => unawaited(AppRouter.openCreateTask());
+  void _handleAddTask() => unawaited(
+    AppRouter.openCreateTask(
+      downloadProgressSession: ref.read(downloadProgressWindowControllerProvider.notifier).sessionId,
+    ),
+  );
 
   Future<void> _runTaskAction(Future<void> Function() action) async {
     try {

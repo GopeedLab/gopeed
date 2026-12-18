@@ -236,7 +236,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   Future<void> _initHostRpc() async {
-    final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
+    final sessionId = ref.read(downloadProgressWindowControllerProvider.notifier).sessionId;
     await HostRpcService.instance.start(
       onCreate: (createTask, silent, panel) async {
         final pendingUpdate = ref.read(pendingUpdateTaskProvider);
@@ -249,13 +249,13 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         }
         final request = createTask.req;
         if (request != null) {
-          request.labels = {...?request.labels, Request.browserCaptureLabel: captureSession};
+          request.labels = {...?request.labels, Request.browserCaptureLabel: sessionId};
         }
         if (silent) {
           await ref.read(gopeedServiceProvider).createTask(createTask);
           return false;
         }
-        await AppRouter.openCreateTask(createTask: createTask, panel: panel);
+        await AppRouter.openCreateTask(createTask: createTask, panel: panel, downloadProgressSession: sessionId);
         return true;
       },
       onForward: ({required path, required method, data, query}) {
@@ -395,7 +395,9 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
 
   Future<void> _openCreateTask() async {
     await _showMainWindow();
-    await AppRouter.openCreateTask();
+    await AppRouter.openCreateTask(
+      downloadProgressSession: ref.read(downloadProgressWindowControllerProvider.notifier).sessionId,
+    );
   }
 
   Future<void> _go(String route) async {

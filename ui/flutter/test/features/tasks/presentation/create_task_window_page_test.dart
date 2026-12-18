@@ -14,6 +14,8 @@ import 'package:gopeed/api/model/create_task_batch.dart';
 import 'package:gopeed/api/model/downloader_config.dart';
 import 'package:gopeed/api/model/options.dart';
 import 'package:gopeed/api/model/request.dart';
+import 'package:gopeed/app/router/app_window_content.dart';
+import 'package:gopeed/core/window/app_window_payload.dart';
 import 'package:gopeed/api/model/resolve_result.dart';
 import 'package:gopeed/api/model/resolve_task.dart';
 import 'package:gopeed/api/model/resource.dart';
@@ -1908,6 +1910,64 @@ void _ftpTests() {
     expect((ftp.opts!.extra as Map)['connections'], 32);
     expect(http.opts!.selectFiles, [0]);
     expect(ftp.opts!.selectFiles, [0, 1]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('manual create session label reaches submitted requests and keeps initial labels', (tester) async {
+    tester.view.physicalSize = const Size(1024, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    CreateTask? submitted;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(
+        GopeedMethods.getConfig,
+        (_) => DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true,
+      )
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        final item = batch.reqs!.single;
+        submitted = CreateTask(rid: item.rid, req: item.req, opts: item.opts);
+        return CreateTaskBatchResult(taskIds: ['created-task']);
+      })
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    final payload = AppWindowPayload.fromRaw(
+      AppWindowPayload.createTask(
+        createTask: CreateTask(
+          req: Request(
+            url: 'https://example.com/manual.zip',
+            labels: const {Request.browserCaptureLabel: 'session-1', 'source': 'browser-extension'},
+          ),
+        ).toJson(),
+        downloadProgressSession: 'session-1',
+      ).toRaw(),
+    );
+    final router = GoRouter(
+      initialLocation: '/create',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+        GoRoute(path: '/create', builder: (_, _) => AppWindowContent.build(payload)),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appCapabilitiesProvider.overrideWithValue(AppCapabilities(LocalCapabilityInvoker(registry)))],
+        child: shad.ShadcnApp.router(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          routerConfig: router,
+          builder: (_, child) => AppComponentThemes(child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pumpAndSettle();
+    expect(submitted?.req?.labels, {
+      Request.browserCaptureLabel: 'session-1',
+      'source': 'browser-extension',
+      Request.downloadProgressSessionLabel: 'session-1',
+    });
     expect(tester.takeException(), isNull);
   });
 }

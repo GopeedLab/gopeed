@@ -18,6 +18,7 @@ abstract final class AppWindowContent {
       windowController: windowController,
       browserPanel: payload.browserPanel,
       initialTask: payload.createTask == null ? null : CreateTask.fromJson(payload.createTask!),
+      downloadProgressSession: payload.downloadProgressSession,
       onClose: onClose,
       modal: modal,
     ),

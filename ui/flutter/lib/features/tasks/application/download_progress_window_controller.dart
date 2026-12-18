@@ -15,8 +15,8 @@ final downloadProgressWindowControllerProvider = NotifierProvider<DownloadProgre
 
 /// Observes the main window's task list, including tasks created by external clients.
 class DownloadProgressWindowController extends Notifier<void> {
-  // Captures from this run can already be present in the first task snapshot.
-  final String captureSession = const Uuid().v4();
+  // Tasks created during this run can already be present in the first snapshot.
+  final String sessionId = const Uuid().v4();
 
   @override
   void build() {
@@ -26,9 +26,11 @@ class DownloadProgressWindowController extends Notifier<void> {
       final tasks = next.value;
       if (tasks == null || next.isLoading || next.hasError || tasks.lastError != null) return;
       final newTasks = tasks.tasks
-          .where((task) => task.browserCaptureSession == captureSession && !seen.contains(task.id))
+          .where((task) => task.belongsToProgressWindowSession(sessionId) && !seen.contains(task.id))
           .toList();
-      seen.addAll(tasks.allTasks.where((task) => task.browserCaptureSession == captureSession).map((task) => task.id));
+      seen.addAll(
+        tasks.allTasks.where((task) => task.belongsToProgressWindowSession(sessionId)).map((task) => task.id),
+      );
       final enabled = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.extra.showDownloadProgressWindow;
       if (enabled == true) {
         for (final task in newTasks) {

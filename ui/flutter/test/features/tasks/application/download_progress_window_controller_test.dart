@@ -17,10 +17,13 @@ void main() {
   late _Tasks tasks;
   late _Runtime runtime;
   late Completer<TasksState> firstSnapshot;
-  final old = _task('old', captureSession: 'previous-session');
+  final old = _task('old', browserCaptureSession: 'previous-session');
 
   TaskRecord captured(String id, {TaskStatus status = TaskStatus.downloading, List<TaskRecord> members = const []}) =>
-      _task(id, captureSession: windows.captureSession, status: status, members: members);
+      _task(id, browserCaptureSession: windows.sessionId, status: status, members: members);
+
+  TaskRecord manual(String id, {TaskStatus status = TaskStatus.downloading, List<TaskRecord> members = const []}) =>
+      _task(id, downloadProgressSession: windows.sessionId, status: status, members: members);
 
   Future<void> finishStartup([List<TaskRecord>? initialTasks]) async {
     firstSnapshot.complete(TasksState(tasks: initialTasks ?? [old]));
@@ -49,7 +52,7 @@ void main() {
   });
 
   test('opens a cold-start capture in the first snapshot only once', () async {
-    final initialTasks = [old, _task('legacy', captureSession: 'true'), _task('manual'), captured('cold')];
+    final initialTasks = [old, _task('legacy', browserCaptureSession: 'true'), _task('external'), captured('cold')];
     await finishStartup(initialTasks);
     expect(windows.opened, ['cold']);
     tasks.emit(initialTasks);
@@ -87,10 +90,43 @@ void main() {
     expect(windows.opened, ['group', 'next']);
   });
 
-  test('main app tasks never open automatically', () async {
+  test('tasks without this session marker never open automatically', () async {
     await finishStartup();
-    tasks.emit([_task('manual'), captured('browser')]);
+    tasks.emit([_task('external'), captured('browser')]);
     expect(windows.opened, ['browser']);
+  });
+
+  test('opens manual tasks created in this session once and ignores restored manual tasks', () async {
+    await finishStartup([old, _task('restored', downloadProgressSession: 'previous-session')]);
+    expect(windows.opened, isEmpty);
+    tasks.emit([
+      old,
+      _task('restored', downloadProgressSession: 'previous-session'),
+      manual('new'),
+      manual('fast', status: TaskStatus.completed),
+    ]);
+    expect(windows.opened, ['new', 'fast']);
+    tasks.emit([old, manual('new', status: TaskStatus.paused)]);
+    tasks.emit([old, manual('new')]);
+    expect(windows.opened, ['new', 'fast']);
+  });
+
+  test('the saved off setting applies to manual tasks and enabling does not backfill them', () async {
+    runtime.enable(false);
+    await finishStartup([old, manual('disabled')]);
+    expect(windows.opened, isEmpty);
+    runtime.enable(true);
+    tasks.emit([old, manual('disabled'), manual('enabled')]);
+    expect(windows.opened, ['enabled']);
+  });
+
+  test('manual groups open one window and manual batches open each new task once', () async {
+    await finishStartup();
+    final group = manual('group', members: [manual('member-1'), manual('member-2')]);
+    tasks.emit([old, group, manual('batch-1'), manual('batch-2')]);
+    expect(windows.opened, ['group', 'batch-1', 'batch-2']);
+    tasks.emit([old, group, manual('batch-1'), manual('batch-2')]);
+    expect(windows.opened, ['group', 'batch-1', 'batch-2']);
   });
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
@@ -100,7 +136,7 @@ void main() {
       debugDefaultTargetPlatformOverride = platform;
       container.invalidate(downloadProgressWindowControllerProvider);
       windows = container.read(downloadProgressWindowControllerProvider.notifier) as _Windows;
-      tasks.emit([captured('browser')]);
+      tasks.emit([captured('browser'), manual('manual')]);
       expect(windows.opened, isEmpty);
     });
   }
@@ -137,11 +173,13 @@ class _Runtime extends AppRuntimeController {
 TaskRecord _task(
   String id, {
   TaskStatus status = TaskStatus.downloading,
-  String? captureSession,
+  String? browserCaptureSession,
+  String? downloadProgressSession,
   List<TaskRecord> members = const [],
 }) => TaskRecord(
   id: id,
-  browserCaptureSession: captureSession,
+  browserCaptureSession: browserCaptureSession,
+  downloadProgressSession: downloadProgressSession,
   name: id,
   status: status,
   downloaded: '0 B',

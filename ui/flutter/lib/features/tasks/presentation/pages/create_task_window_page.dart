@@ -53,6 +53,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
     this.windowController,
     this.initialTask,
     this.browserPanel,
+    this.downloadProgressSession,
     this.onClose,
     this.modal = false,
   });
@@ -60,6 +61,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
   final multi_window.WindowController? windowController;
   final CreateTask? initialTask;
   final BrowserPanel? browserPanel;
+  final String? downloadProgressSession;
   final ValueChanged<bool>? onClose;
   final bool modal;
 
@@ -1165,11 +1167,15 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       case null:
         break;
     }
+    final labels = <String, String>{
+      ...?_initialLabels,
+      Request.downloadProgressSessionLabel: ?widget.downloadProgressSession,
+    };
     return Request(
       rawUrl: _initialRawUrl,
       url: url,
       extra: extra,
-      labels: _initialLabels,
+      labels: labels.isEmpty ? null : labels,
       proxy: _buildProxy(),
       skipVerifyCert: _skipVerifyCert,
     );

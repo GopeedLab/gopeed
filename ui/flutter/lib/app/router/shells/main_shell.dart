@@ -124,5 +124,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     }
   }
 
-  Future<void> _openCapturedCreateTask(CreateTask createTask) => AppRouter.openCreateTask(createTask: createTask);
+  Future<void> _openCapturedCreateTask(CreateTask createTask) => AppRouter.openCreateTask(
+    createTask: createTask,
+    downloadProgressSession: ref.read(downloadProgressWindowControllerProvider.notifier).sessionId,
+  );
 }

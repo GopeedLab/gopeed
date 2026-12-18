@@ -46,6 +46,19 @@ void main() {
     expect(decoded, isNot(contains('createHistory')));
   });
 
+  test('create-task payload round-trips the download progress session', () {
+    final payload = AppWindowPayload.createTask(
+      createTask: {
+        'req': {'url': 'https://example.com/file.zip'},
+      },
+      downloadProgressSession: 'session-1',
+    );
+    final decoded = AppWindowPayload.fromRaw(payload.toRaw());
+    expect(decoded.type, AppWindowType.createTask);
+    expect(decoded.downloadProgressSession, 'session-1');
+    expect(AppWindowPayload.fromRaw(AppWindowPayload.createTask().toRaw()).downloadProgressSession, isNull);
+  });
+
   test('create-task payload preserves nested browser request parameters', () {
     final payload = AppWindowPayload.createTask(
       createTask: {

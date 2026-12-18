@@ -46,6 +46,24 @@ void main() {
     expect(taskRecordsFromApi([task]).single.browserCaptureSession, 'session-id');
   });
 
+  test('download progress session label survives API and grouped task mapping', () {
+    final task = groupTestTask('manual', parentId: 'group');
+    expect(TaskRecord.fromApi(task).downloadProgressSession, isNull);
+    task.meta.req.labels = {
+      Request.browserCaptureLabel: 'browser-session',
+      Request.downloadProgressSessionLabel: 'manual-session',
+    };
+    final record = TaskRecord.fromApi(task);
+    expect(record.browserCaptureSession, 'browser-session');
+    expect(record.downloadProgressSession, 'manual-session');
+    expect(record.belongsToProgressWindowSession('browser-session'), isTrue);
+    expect(record.belongsToProgressWindowSession('manual-session'), isTrue);
+    expect(record.belongsToProgressWindowSession('other-session'), isFalse);
+    final group = taskRecordsFromApi([task]).single;
+    expect(group.browserCaptureSession, 'browser-session');
+    expect(group.downloadProgressSession, 'manual-session');
+  });
+
   test('members aggregate through parentId without a parent task', () {
     final records = taskRecordsFromApi([
       groupTestTask('first', parentId: 'group'),

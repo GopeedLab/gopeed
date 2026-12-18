@@ -44,6 +44,22 @@ void main() {
     expect(source('manual').creationItems().every((item) => item.req!.labels == null), isTrue);
   });
 
+  test('download progress session label reaches resolved members without losing extension labels', () {
+    final pending = source('manual');
+    pending.request.labels = {
+      Request.browserCaptureLabel: 'browser-session',
+      Request.downloadProgressSessionLabel: 'manual-session',
+    };
+    pending.files[0].req = Request(url: 'https://example.com/manual/0', labels: const {'mediaKind': 'video'});
+    final items = pending.creationItems();
+    expect(items, hasLength(2));
+    expect(items.first.req!.labels?['mediaKind'], 'video');
+    for (final item in items) {
+      expect(item.req!.labels?[Request.browserCaptureLabel], 'browser-session');
+      expect(item.req!.labels?[Request.downloadProgressSessionLabel], 'manual-session');
+    }
+  });
+
   test('one named extension group and all independent sources produce exactly two batches', () {
     final group = source('a')..selected.remove(0);
     final unnamed = source('b', name: '');
