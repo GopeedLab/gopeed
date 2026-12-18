@@ -219,8 +219,18 @@ func (f *Fetcher) doRequest(client *http.Client, req *http.Request, cancel conte
 		timeout = responseHeaderTimeout
 	}
 	timer := time.AfterFunc(timeout, cancel)
+	// Prefer a byte-addressable representation. Never request compressed offsets.
+	if req.Header.Get("Accept-Encoding") == "" || req.Header.Get("Range") != "" {
+		req.Header.Set("Accept-Encoding", "identity")
+	}
 	resp, err := client.Do(req)
 	if timer.Stop() {
+		if err == nil {
+			if decodeErr := decodeResponse(resp); decodeErr != nil {
+				resp.Body.Close()
+				return nil, decodeErr
+			}
+		}
 		return resp, err
 	}
 	// The timer fired: the request was cancelled while waiting for headers.

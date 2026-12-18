@@ -153,7 +153,8 @@ func TestStopPrefetchAndCopyDataSuccess(t *testing.T) {
 	payload := []byte("prefetched payload")
 	f, path := newPrefetchCopyFetcher(t, payload)
 	f.resolveFallback.Store(true)
-	f.file = openTargetFile(t, len(payload))
+	target := openTargetFile(t, len(payload))
+	f.file = target
 
 	copied, err := f.stopPrefetchAndCopyData()
 	if err != nil {
@@ -162,7 +163,7 @@ func TestStopPrefetchAndCopyDataSuccess(t *testing.T) {
 	if copied != int64(len(payload)) {
 		t.Fatalf("copied = %d, want %d", copied, len(payload))
 	}
-	got, err := os.ReadFile(f.file.Name())
+	got, err := os.ReadFile(target.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,8 @@ func TestStopPrefetchAndCopyDataShortReadRetainsPrefetch(t *testing.T) {
 	if err := os.Truncate(path, 4); err != nil {
 		t.Fatal(err)
 	}
-	f.file = openTargetFile(t, len(payload))
+	target := openTargetFile(t, len(payload))
+	f.file = target
 
 	copied, err := f.stopPrefetchAndCopyData()
 	if copied != 4 {
@@ -239,7 +241,7 @@ func TestStopPrefetchAndCopyDataShortReadRetainsPrefetch(t *testing.T) {
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("err = %v, want io.ErrUnexpectedEOF", err)
 	}
-	got, err := os.ReadFile(f.file.Name())
+	got, err := os.ReadFile(target.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
