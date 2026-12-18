@@ -59,7 +59,7 @@
   "autoTorrentDeleteAfterDownload": "创建 BT 任务后删除 .torrent 文件",
   "autoDeleteMissingFileTasks": "自动删除缺失文件任务",
   "autoExitWhenAllDone": "所有下载完成后自动退出",
-  "autoExitWhenAllDoneDescription": "仅桌面端。所有任务成功完成且没有上传活动后自动退出应用。存在失败或暂停的任务时不会退出。",
+  "autoExitWhenAllDoneDescription": "仅桌面端。所有任务成功完成且没有上传活动后自动退出应用。存在失败或暂停的任务、或解压失败时不会退出。",
   "items": "{count} 项",
   "subscribeTracker": "订阅 Tracker",
   "subscribeFail": "订阅失败，请检查网络或稍后重试",

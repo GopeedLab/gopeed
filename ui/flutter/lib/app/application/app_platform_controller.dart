@@ -14,15 +14,14 @@ import '../../api/model/downloader_config.dart';
 import '../../api/model/request.dart';
 import '../../api/model/task.dart' as api_task;
 import '../../core/capabilities/app_capabilities.dart';
-import '../../core/common/task_event.dart';
 import '../../core/entry/app_startup_options.dart';
 import '../../core/libgopeed_boot.dart';
 import '../../core/utils/file_explorer.dart';
 import '../../core/window/app_window_bootstrap.dart';
 import '../../core/window/window_capability_transport.dart';
+import '../../features/tasks/application/auto_exit_watch.dart';
 import '../../features/tasks/application/download_progress_window_controller.dart';
 import '../../features/tasks/application/pending_update_task.dart';
-import '../../features/tasks/domain/auto_exit_policy.dart';
 import '../../l10n/l10n.dart';
 import '../../shared/widgets/app_toast.dart';
 import '../../util/package_info.dart';
@@ -67,11 +66,8 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
   bool _hideTaskbarEntry = false;
-  final AutoExitPolicy _autoExitPolicy = AutoExitPolicy();
-  StreamSubscription<TaskEvent>? _autoExitTaskSubscription;
-  Timer? _autoExitTimer;
-  bool _autoExitChecking = false;
-  bool _autoExitTriggered = false;
+  AutoExitWatch? _autoExitWatch;
+  Future<void>? _exiting;
   AppUpdateStatus _updateStatus = AppUpdateStatus.idle;
   VersionInfo? _latestVersion;
   String? _updateError;
@@ -95,12 +91,10 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       );
     });
     ref.onDispose(() {
+      _autoExitWatch?.stop();
+      _autoExitWatch = null;
       if (!_started) return;
       _started = false;
-      _autoExitTimer?.cancel();
-      _autoExitTimer = null;
-      unawaited(_autoExitTaskSubscription?.cancel());
-      _autoExitTaskSubscription = null;
       windowManager.removeListener(this);
       trayManager.removeListener(this);
       unawaited(HostRpcService.instance.stop());
@@ -162,43 +156,20 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   void _initAutoExitWatch() {
-    final previousSubscription = _autoExitTaskSubscription;
-    if (previousSubscription != null) unawaited(previousSubscription.cancel());
-    _autoExitTaskSubscription = LibgopeedBoot.instance.taskEvents.listen((event) {
-      if (event.type == TaskEventType.done) {
-        _autoExitPolicy.noteTaskDone();
-      }
-    });
-    _autoExitTimer?.cancel();
-    _autoExitTimer = Timer.periodic(const Duration(seconds: 1), (_) => unawaited(_checkAutoExit()));
+    _autoExitWatch?.stop();
+    final watch = AutoExitWatch(
+      isEnabled: () => ref.read(appRuntimeControllerProvider).value?.downloaderConfig.autoExitWhenAllDone ?? false,
+      loadTasks: () => ref.read(gopeedServiceProvider).getTasks(api_task.Status.values),
+      exit: _exit,
+      logWarning: (message, error, stackTrace) => logger.w(message, error, stackTrace),
+    );
+    _autoExitWatch = watch;
+    watch.start(LibgopeedBoot.instance.taskEvents);
   }
 
-  Future<void> _checkAutoExit() async {
-    if (_autoExitTriggered || _autoExitChecking || !_started) return;
-    final runtime = ref.read(appRuntimeControllerProvider).value;
-    final enabled = runtime?.downloaderConfig.autoExitWhenAllDone ?? false;
-    if (!enabled) {
-      _autoExitPolicy.reset();
-      return;
-    }
-    _autoExitChecking = true;
-    try {
-      final tasks = await ref.read(gopeedServiceProvider).getTasks(api_task.Status.values);
-      if (!ref.mounted || _autoExitTriggered || !_started) return;
-      final stillEnabled = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.autoExitWhenAllDone ?? false;
-      if (!stillEnabled) {
-        _autoExitPolicy.reset();
-        return;
-      }
-      if (!_autoExitPolicy.shouldAutoExit(enabled: true, tasks: tasks)) return;
-      _autoExitTriggered = true;
-      await _exit();
-    } catch (error, stackTrace) {
-      logger.w('auto exit task check failed', error, stackTrace);
-    } finally {
-      _autoExitChecking = false;
-    }
-  }
+  /// Whether the desktop auto-exit watch is wired up; only desktop builds start it.
+  @visibleForTesting
+  bool get autoExitWatchActive => _autoExitWatch != null;
 
   Future<void> _initMainWindow(ExtraConfig extra) async {
     final options = ref.read(appStartupOptionsProvider);
@@ -458,13 +429,32 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     }
   }
 
-  Future<void> _exit() async {
+  Future<void> _exit() {
+    return _exiting ??= _performExit();
+  }
+
+  Future<void> _performExit() async {
     try {
-      await HostRpcService.instance.stop();
-      await AppWindowCapabilityHost.instance.stop();
-      await LibgopeedBoot.instance.stop();
-    } catch (_) {}
-    await windowManager.destroy();
+      await _stopForExit(HostRpcService.instance.stop, 'host rpc');
+      await _stopForExit(AppWindowCapabilityHost.instance.stop, 'capability host');
+      await _stopForExit(LibgopeedBoot.instance.stop, 'libgopeed');
+      try {
+        await windowManager.destroy();
+      } catch (error, stackTrace) {
+        logger.w('exit: destroy window failed', error, stackTrace);
+        rethrow;
+      }
+    } finally {
+      _exiting = null;
+    }
+  }
+
+  Future<void> _stopForExit(Future<void> Function() stop, String name) async {
+    try {
+      await stop();
+    } catch (error, stackTrace) {
+      logger.w('exit: stop $name failed', error, stackTrace);
+    }
   }
 
   @override
