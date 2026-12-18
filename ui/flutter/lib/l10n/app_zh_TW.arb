@@ -496,5 +496,6 @@
   "actions": "操作",
   "taskGroupDeleteImpact": "將影響 {taskCount} 個下載任務和 {fileCount} 個檔案。",
   "runInBackground": "背景執行",
-  "downloadBackgroundHint": "關閉此視窗不會中斷下載任務。"
+  "downloadBackgroundHint": "關閉此視窗不會中斷下載任務。",
+  "extensionPasswordLeaveBlank": "留空表示保持已儲存的密碼"
 }

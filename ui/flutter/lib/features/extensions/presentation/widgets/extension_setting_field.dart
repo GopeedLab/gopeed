@@ -2,6 +2,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../api/model/extension.dart';
+import '../../../../l10n/l10n.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 
@@ -37,6 +38,18 @@ class ExtensionSettingField extends StatelessWidget {
         valueListenable: controller,
         builder: (context, value, _) =>
             Switch(value: value.text == 'true', onChanged: (enabled) => controller.text = enabled.toString()),
+      );
+    }
+
+    if (setting.type == SettingType.password) {
+      return Builder(
+        builder: (context) => AppTextField(
+          controller: controller,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          placeholder: Text(context.l10n.extensionPasswordLeaveBlank),
+        ),
       );
     }
 
