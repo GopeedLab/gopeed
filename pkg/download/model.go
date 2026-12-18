@@ -190,11 +190,23 @@ func (t *Task) Name() string {
 
 type taskJSON Task
 
+// statusLock protects task fields, but a live HTTP fetcher also publishes
+// resource metadata from its reader goroutine. Take locks in that order.
+func (t *Task) lockResource() func() {
+	if f, ok := t.fetcher.(interface{ ResourceLocker() sync.Locker }); ok {
+		lock := f.ResourceLocker()
+		lock.Lock()
+		return lock.Unlock
+	}
+	return func() {}
+}
+
 func (t *Task) MarshalJSON() ([]byte, error) {
 	if t.statusLock != nil {
 		t.statusLock.Lock()
 		defer t.statusLock.Unlock()
 	}
+	defer t.lockResource()()
 	jsonTask := struct {
 		*taskJSON
 		Name  string     `json:"name"`
@@ -254,6 +266,7 @@ func (t *Task) clone() *Task {
 
 // cloneLocked copies the persisted fields when the caller holds statusLock.
 func (t *Task) cloneLocked() *Task {
+	defer t.lockResource()()
 	return (*Task)(util.DeepClone((*taskJSON)(t)))
 }
 

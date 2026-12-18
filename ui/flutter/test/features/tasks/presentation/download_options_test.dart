@@ -318,7 +318,7 @@ void main() {
     final items = planDownloads([source]).single.request.reqs!;
     expect(items.map((item) => item.opts!.name), ['P1.360p.mp4', 'P2.480p.mp4', 'P3.480p.mp4']);
     expect(items.map((item) => item.req!.extension!.options!['quality']), [360, 480, 480]);
-    expect(items.first.opts!.size, 0);
+    expect(items.first.opts!.size, 123);
     expect(items.first.req!.labels, {'provider': '1'});
     expect(items.first.req!.extra, {
       'header': {'User-Agent': 'UA'},
@@ -479,6 +479,7 @@ void main() {
   testWidgets('a refreshed preview updates the filename, size cell and selected total', (tester) async {
     final source = pending('video');
     final result = example()..previewId = 'session';
+    result.res.files.last.options!.first.value = 480;
     for (final choice in result.res.files.first.options!.first.options!) {
       choice.fileName = null;
     }
@@ -507,6 +508,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.previewError, isNull);
     expect(source.files.first.size, 456);
+    expect(source.creationItems().first.opts!.size, 456);
     expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsNothing);
     expect(
       tester.getTopLeft(find.byKey(const ValueKey('resolve-check-folder:video'))).dx,

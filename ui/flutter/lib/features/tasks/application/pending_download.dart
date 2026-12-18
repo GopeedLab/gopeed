@@ -271,7 +271,7 @@ class PendingDownload {
       if (captureSession != null) {
         req.labels = {...?req.labels, Request.browserCaptureLabel: captureSession};
       }
-      member.size = selection == null && !file.sizeEstimated && httpUrl.hasMatch(req.url) ? file.size : 0;
+      member.size = file.size > 0 && httpUrl.hasMatch(req.url) ? file.size : 0;
       if (RegExp(r'^(ftps?|ftpes):', caseSensitive: false).hasMatch(req.url)) {
         final extra = OptsExtraFtp.fromJson(Map<String, dynamic>.from(member.extra as Map? ?? const {}));
         extra.connections = extra.connections.clamp(0, 32);

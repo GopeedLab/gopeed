@@ -1637,12 +1637,14 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 		return result, nil
 	}
 
-	result.Total = task.Meta.Res.Size
 	if task.fetcher == nil {
+		result.Total = task.Meta.Res.Size
 		return result, nil
 	}
 
 	fileProgress := task.fetcher.Progress()
+	defer task.lockResource()()
+	result.Total = task.Meta.Res.Size
 	var selectedFiles []int
 	if task.Meta.Opts != nil {
 		selectedFiles = task.Meta.Opts.SelectFiles
@@ -2264,7 +2266,7 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 		task.lock.Unlock()
 		return
 	}
-	if !d.markTaskError(task, err) {
+	if !d.markTaskError(task, err, resetFetcher) {
 		task.lock.Unlock()
 		return
 	}
@@ -3000,7 +3002,7 @@ func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher
 	return true
 }
 
-func (d *Downloader) markTaskError(task *Task, err error) bool {
+func (d *Downloader) markTaskError(task *Task, err error, sourceFailed bool) bool {
 	if task == nil || task.statusLock == nil {
 		return false
 	}
@@ -3008,6 +3010,17 @@ func (d *Downloader) markTaskError(task *Task, err error) bool {
 	defer task.statusLock.Unlock()
 	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning {
 		return false
+	}
+	// A failed stream can end the local HTTP response cleanly. The bytes
+	// produced before the upstream failure are not the final file size.
+	if sourceFailed && d.blob != nil && task.Meta != nil && task.Meta.Req != nil && task.Meta.Res != nil && task.Meta.Opts != nil {
+		if meta, e := d.blob.Metadata(task.Meta.Req.URL); e == nil && meta.Size <= 0 {
+			size := max(int64(0), task.Meta.Opts.Size)
+			task.Meta.Res.Size = size
+			if files := task.Meta.Res.Files; len(files) == 1 && files[0] != nil {
+				files[0].Size = size
+			}
+		}
 	}
 	task.fail(err)
 	task.runGeneration++

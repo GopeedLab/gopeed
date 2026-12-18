@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/GopeedLab/gopeed/internal/tempfiles"
 )
@@ -93,6 +94,7 @@ func (h *HTTPSpool) fetch(offset int64) error {
 	source := h.source.(*httpInput)
 	end := offset + min(3*SpoolBlockSize, h.source.Size()-offset)
 	buffer := make([]byte, 64*1024)
+	retries := 0
 	for offset < end {
 		n, err, _ := h.disk.spool.readAt(buffer[:min(int64(len(buffer)), end-offset)], offset)
 		if err != nil {
@@ -160,7 +162,17 @@ func (h *HTTPSpool) fetch(offset int64) error {
 			return nil
 		}()
 		if err != nil {
-			return err
+			// Resume a truncated media response at the first unwritten byte.
+			// Each new response still goes through Range and validator checks.
+			if !errors.Is(err, io.ErrUnexpectedEOF) || offset >= end || retries >= 3 {
+				return fmt.Errorf("ffmpeg: media range at byte %d of %d: %w", offset, source.size, err)
+			}
+			select {
+			case <-h.ctx.Done():
+				return h.ctx.Err()
+			case <-time.After(200 * time.Millisecond << retries):
+			}
+			retries++
 		}
 	}
 	return nil
