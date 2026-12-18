@@ -115,7 +115,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                             end: density.cardPadding.right,
                             top: math.max(
                               0,
-                              density.cardPadding.top + (_nameRowHeight(density) - density.actionTapTarget) / 2,
+                              density.cardPadding.top + (AppDesignTokens.compactTaskIconSize - density.actionTapTarget) / 2,
                             ),
                             child: Row(mainAxisSize: MainAxisSize.min, children: actions),
                           ),
@@ -128,9 +128,6 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
       ),
     );
   }
-
-  /// Height of the name row: the icon, which is the tallest thing in it.
-  static double _nameRowHeight(AppDensity density) => density.cardIconSize;
 
   Widget _content(AppDensity density, AppPalette palette, TaskRecord task, List<Widget> actions) {
     return Padding(
@@ -155,7 +152,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                       )
                     : const SizedBox.shrink(),
               ),
-              TaskCardIcon(task: task, expanded: widget.expanded),
+              TaskCardIcon(task: task, expanded: widget.expanded, compact: true),
               const SizedBox(width: 12),
               Expanded(
                 child: MiddleEllipsisText(
@@ -178,13 +175,7 @@ class _TaskCardMobileState extends State<TaskCardMobile> {
                 SizedBox(width: actions.length * density.actionTapTarget + AppDesignTokens.space8),
             ],
           ),
-          if (task.status != TaskStatus.completed)
-            TaskCardFooter(task: task, progressGap: 4, compact: true)
-          else ...[
-            const SizedBox(height: 8),
-            TaskCardCompletedMeta(task: task, compact: true),
-            const SizedBox(height: 10),
-          ],
+          TaskCardFooter(task: task, compact: true),
         ],
       ),
     );
