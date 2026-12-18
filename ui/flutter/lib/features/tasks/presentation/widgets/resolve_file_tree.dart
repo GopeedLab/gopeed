@@ -109,7 +109,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
                 : configurable && _selected.contains(key)
                 ? source.fileName(entry.$1)
                 : file.name,
-            size: configurable ? 0 : file.size,
+            size: file.size,
             data: key,
           ),
         );
@@ -134,9 +134,6 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
             rowHeight: _hasOptions || _hasThumbnails
                 ? math.max(44.0, AppDensity.of(context).rowHeight)
                 : AppDensity.of(context).rowHeight,
-            trailingHeader: _hasOptions
-                ? Text(context.l10n.downloadSettings, maxLines: 1, overflow: TextOverflow.ellipsis)
-                : null,
             trailingBuilder: _hasOptions ? _optionPicker : null,
             pinTrailingColumn: _hasOptions,
             preferredTrailingWidth: _optionWidth,
@@ -177,7 +174,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
           selectedCount: _selected.length,
           totalCount: _files.length,
           selectedSize: _selected.fold(0, (sum, key) => sum + _files[key]!.size),
-          unknownSize: _selected.any((key) => _files[key]!.size <= 0 || _sourcesById[key.$1]!.hasFileOptions(key.$2)),
+          unknownSize: _selected.any((key) => _files[key]!.size <= 0),
           activeTypeFilters: _activeTypeFilters,
           onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video),
           onSelectAudio: () => _toggleTypeFilter(_FileTypeFilter.audio),
@@ -193,7 +190,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     if (source == null ||
         source.created ||
         (key == null ? !source.hasBatchOptions : key.$2 < 0 || !source.hasFileOptions(key.$2))) {
-      return node.size > 0 ? Text(Util.fmtByte(node.size)) : const SizedBox.shrink();
+      return const SizedBox.shrink();
     }
     if (key != null && !_selected.contains(key)) return const SizedBox.shrink();
     return DownloadOptionPicker(

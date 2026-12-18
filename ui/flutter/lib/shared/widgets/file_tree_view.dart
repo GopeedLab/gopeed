@@ -204,13 +204,17 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     return LayoutBuilder(
       builder: (context, constraints) {
         final treeWidth = constraints.hasBoundedWidth ? constraints.maxWidth : _treeFallbackWidth;
+        // Keep room for the filename and fixed size cell even in a narrow dialog.
+        final optionBudget = treeWidth >= Breakpoints.mobile
+            ? treeWidth * .44
+            : (treeWidth - _treeSizeColumnWidth - 192).clamp(40.0, _treeCustomTrailingColumnWidth);
         final trailingColumnWidth = !hasTrailingColumn
             ? 0.0
             : widget.trailingBuilder == null
             ? _treeSizeColumnWidth
-            : widget.pinTrailingColumn && treeWidth >= Breakpoints.mobile
-            ? math.max(_treeWideTrailingColumnWidth, math.min(widget.preferredTrailingWidth, treeWidth * .44))
-            : _treeCustomTrailingColumnWidth;
+            : !widget.pinTrailingColumn
+            ? _treeCustomTrailingColumnWidth
+            : _treeSizeColumnWidth + math.min(widget.preferredTrailingWidth, optionBudget);
         // Folder expansion must not switch between frozen and scrolling columns.
         final scrollWholeTree = treeWidth < Breakpoints.mobile && !widget.pinTrailingColumn;
         final horizontalOverflow = _horizontalOverflow(
@@ -308,11 +312,20 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     final visuallyExpanded = pendingNode?.expanded ?? node.expanded;
     final leading = widget.leadingBuilder?.call(context, data);
     final trailing = widget.trailingBuilder?.call(context, data);
-    final trailingContent =
-        trailing ??
-        (data.size > 0
-            ? Text(Util.fmtByte(data.size), style: contentTextStyle.copyWith(color: palette.textSecondary))
-            : const SizedBox.shrink());
+    final size = data.size > 0
+        ? Text(Util.fmtByte(data.size), maxLines: 1, style: contentTextStyle.copyWith(color: palette.textSecondary))
+        : const SizedBox.shrink();
+    final trailingContent = widget.pinTrailingColumn && widget.showSizeColumn && trailing != null
+        ? Row(
+            children: [
+              Expanded(child: trailing),
+              SizedBox(
+                width: _treeSizeColumnWidth,
+                child: Align(alignment: Alignment.centerRight, child: size),
+              ),
+            ],
+          )
+        : trailing ?? size;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -1164,7 +1177,6 @@ const _treeHeaderControlHeight = 24.0;
 const _treeRowHeight = 28.0;
 const _treeSizeColumnWidth = 72.0;
 const _treeCustomTrailingColumnWidth = 116.0;
-const _treeWideTrailingColumnWidth = 188.0;
 const _treeTrailingGap = 4.0;
 const _treeHorizontalPadding = 16.0;
 const _treeNodeExpandChrome = _treeExpandButtonWidth + _treeExpandLeadingGap;

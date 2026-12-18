@@ -10,7 +10,7 @@ import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/gopeed_capability.dart';
 import 'package:gopeed/features/tasks/application/pending_download.dart';
-import 'package:shadcn_flutter/shadcn_flutter.dart' show AlertDialog, Select, Switch;
+import 'package:shadcn_flutter/shadcn_flutter.dart' show AlertDialog, Icons, Select, Switch;
 
 import 'resolve_download_dialog_test.dart' show open, pending;
 
@@ -54,15 +54,28 @@ ResolveResult example({int count = 2}) {
 }
 
 Future<void> choose(WidgetTester tester, String node, String label) async {
-  await tester.tap(find.byKey(ValueKey('resolve-options-$node')));
+  final picker = find.byKey(ValueKey('resolve-options-$node'));
+  final more = find.descendant(of: picker, matching: find.byKey(const ValueKey('more-options')));
+  final inDialog = more.evaluate().isNotEmpty;
+  if (inDialog) {
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Select<int>).last);
+  } else {
+    await tester.tap(picker);
+  }
   // Desktop popovers track their anchor and schedule frames until closed.
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
   await tester.pump();
   expect(find.text('Follow Settings'), findsNothing);
   expect(find.text('File defaults'), findsNothing);
-  await tester.tap(find.text(label).last);
+  await tester.tap(find.text(inDialog ? label.split(' (').first : label).last);
   await tester.pumpAndSettle();
+  if (inDialog) {
+    await tester.tap(find.text('Save').last);
+    await tester.pumpAndSettle();
+  }
 }
 
 const _inlineThumbnail =
@@ -146,7 +159,8 @@ void main() {
         await open(tester, [source], registry, width: width);
         await tester.pumpAndSettle();
         Future<void> edit(String node, int control, String choice) async {
-          await tester.tap(find.byKey(ValueKey('resolve-options-$node')));
+          final picker = find.byKey(ValueKey('resolve-options-$node'));
+          await tester.tap(find.descendant(of: picker, matching: find.byKey(const ValueKey('more-options'))));
           await tester.pumpAndSettle();
           await tester.tap(find.byType(Select<int>).at(control));
           await tester.pump();
@@ -169,7 +183,7 @@ void main() {
         expect(find.byType(Select<int>), findsOneWidget);
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        expect(find.text('Audio only'), findsOneWidget);
+        expect(source.fileName(1), 'P2.m4a');
         final items = source.creationItems();
         expect(items.first.req!.extension!.options, {'mode': 'video', 'range': 'hdr'});
         expect(items.last.req!.extension!.options, {'mode': 'audio'});
@@ -390,6 +404,8 @@ void main() {
           });
         await open(tester, [source], registry, width: width);
         await tester.pumpAndSettle();
+        expect(find.textContaining('123 B'), findsNWidgets(2));
+        expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '246 B');
         await choose(tester, 'folder:video', '360P (2/2)');
         expect(source.fileName(0), 'P1.360p.mp4');
         expect(source.fileName(1), 'P2.360p.mp4');
@@ -413,6 +429,41 @@ void main() {
       variant: TargetPlatformVariant.only(width < 600 ? TargetPlatform.android : TargetPlatform.macOS),
     );
   }
+
+  testWidgets('a refreshed preview updates the filename, size cell and selected total', (tester) async {
+    final source = pending('video');
+    final result = example()..previewId = 'session';
+    for (final choice in result.res.files.first.options!.first.options!) {
+      choice.fileName = null;
+    }
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.resolve, (_) => result)
+      ..bind(
+        GopeedMethods.updateResolveOptions,
+        (input) => <String, dynamic>{
+          'files': [
+            <String, dynamic>{
+              'index': 0,
+              'name': 'preview.mp4',
+              'size': 456,
+              'options': [
+                <String, dynamic>{...result.res.files.first.options!.first.toJson(), 'value': 360},
+              ],
+            },
+          ],
+        },
+      );
+    await open(tester, [source], registry, width: 1024);
+    await tester.pumpAndSettle();
+    await choose(tester, 'file:video:0', '360P');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(source.previewError, isNull);
+    expect(source.files.first.size, 456);
+    expect(find.text('preview.mp4'), findsOneWidget);
+    expect(find.text('456 B'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '579 B');
+  });
 
   testWidgets('a single file follows the quality unless it has been renamed manually', (tester) async {
     final source = pending('video');
@@ -461,7 +512,7 @@ void main() {
       Finder dropdown(Finder parent) => find.descendant(of: parent, matching: find.byType(Select<List<Object>>));
       final more = find.descendant(of: row, matching: find.byKey(const ValueKey('more-options')));
       expect(tester.getSize(row).width, lessThanOrEqualTo(400));
-      expect(find.descendant(of: row, matching: find.text('+2')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byIcon(Icons.tune)), findsOneWidget);
       expect(find.descendant(of: row, matching: find.byType(EditableText)), findsNothing);
       final height = tester.getSize(row).height;
       Future<void> tap(Finder item) async {

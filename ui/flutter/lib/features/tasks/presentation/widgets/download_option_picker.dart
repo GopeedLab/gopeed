@@ -42,7 +42,7 @@ class DownloadOptionPicker extends StatelessWidget {
   }
 
   static const double _maxWidth = 400;
-  static const double _moreWidth = 58;
+  static const double _moreWidth = 36;
 
   static double _controlWidth(Setting field) {
     if (field.type == SettingType.boolean) return 128;
@@ -63,7 +63,6 @@ class DownloadOptionPicker extends StatelessWidget {
   }
 
   static int _visibleCount(List<DownloadField> fields, double width) {
-    if (fields.length == 1) return 1;
     for (final (i, field) in fields.indexed) {
       final reserve = i == fields.length - 1 ? 0 : _moreWidth + AppDesignTokens.space8;
       width -= _controlWidth(field.setting);
@@ -132,8 +131,6 @@ class DownloadOptionPicker extends StatelessWidget {
         final hidden = controls.skip(count);
         final invalid = hidden.any((state) => !state.valid && !(batch && state.value == null));
         final unavailable = hidden.any((state) => state.unavailable);
-        final summary = hidden.expand((field) => field.summary).join(' · ');
-        final description = summary.isEmpty ? title : '$title · $summary';
         final warning = invalid
             ? context.l10n.invalidOption
             : unavailable
@@ -170,40 +167,16 @@ class DownloadOptionPicker extends StatelessWidget {
             if (hidden.isNotEmpty) ...[
               if (count > 0) const SizedBox(width: AppDesignTokens.space8),
               SizedBox(
-                width: count > 0 ? _moreWidth : constraints.maxWidth,
+                width: _moreWidth,
                 child: AppTooltip(
                   message: warning ?? hidden.map((state) => state.setting.title).join(' · '),
-                  child: OutlineButton(
-                    key: const ValueKey('more-options'),
-                    density: ButtonDensity.compact,
-                    onPressed: () => _open(context, title, controls.take(count).map((s) => s.setting.name).toSet()),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppDesignTokens.space4,
-                        vertical: AppDesignTokens.space4,
-                      ),
-                      child: Row(
-                        children: [
-                          if (count == 0 && warning != null) ...[
-                            Icon(Icons.info_outline, size: 14, color: invalid ? palette.error : palette.textSecondary),
-                            const SizedBox(width: AppDesignTokens.space4),
-                          ],
-                          Expanded(
-                            child: Text(
-                              count > 0
-                                  ? '+${hidden.length}'
-                                  : batch || summary.isEmpty
-                                  ? description
-                                  : summary,
-                              maxLines: count > 0 ? 1 : 2,
-                              textAlign: count > 0 ? TextAlign.center : TextAlign.start,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 12, height: 1.2, color: invalid ? palette.error : null),
-                            ),
-                          ),
-                          const Icon(Icons.expand_more, size: 14),
-                        ],
-                      ),
+                  child: Semantics(
+                    label: warning ?? title,
+                    child: IconButton.ghost(
+                      key: const ValueKey('more-options'),
+                      size: ButtonSize.small,
+                      onPressed: () => _open(context, title, controls.take(count).map((s) => s.setting.name).toSet()),
+                      icon: Icon(Icons.tune, size: 18, color: invalid ? palette.error : palette.textSecondary),
                     ),
                   ),
                 ),
