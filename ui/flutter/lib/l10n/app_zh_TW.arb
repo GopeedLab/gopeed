@@ -36,6 +36,7 @@
   "noStoragePermission": "需要儲存空間權限",
   "selectFile": "選擇檔案",
   "rename": "重新命名",
+  "renameTaskInvalidName": "名稱不能為空或包含路徑分隔符",
   "basic": "基本",
   "advanced": "進階",
   "general": "一般",

@@ -138,6 +138,14 @@ class TaskRecord {
   bool get canUpdateUrl =>
       !isGroup && protocol == api_task.Protocol.http && (status == TaskStatus.paused || status == TaskStatus.failed);
 
+  bool get canRename {
+    if (isGroup) return false;
+    if (status != TaskStatus.completed && status != TaskStatus.failed) return false;
+    if (uploading) return false;
+    if (protocol == api_task.Protocol.bt && (isFolder || files.length > 1)) return false;
+    return true;
+  }
+
   bool get canPause => isGroup ? members.any((task) => task.canPause) : status == TaskStatus.downloading;
   bool get canResume =>
       isGroup ? members.any((task) => task.canResume) : status == TaskStatus.paused || status == TaskStatus.failed;

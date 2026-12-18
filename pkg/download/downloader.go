@@ -1107,6 +1107,160 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 	return nil
 }
 
+// Rename moves the downloaded file or folder of a finished task and keeps the
+// persisted task metadata in sync. Only tasks without an active transfer are
+// eligible; a failure leaves both the filesystem and the task untouched.
+func (d *Downloader) Rename(id string, name string) error {
+	task := d.GetTask(id)
+	if task == nil {
+		return ErrTaskNotFound
+	}
+	newName, err := validateRenameName(name)
+	if err != nil {
+		return err
+	}
+
+	changed := false
+	if err := func() error {
+		task.lock.Lock()
+		defer task.lock.Unlock()
+		task.lifetime.mu.Lock()
+		defer task.lifetime.mu.Unlock()
+		task.statusLock.Lock()
+		defer task.statusLock.Unlock()
+
+		if task.lifetime.deleted.Load() {
+			return ErrTaskNotFound
+		}
+		switch task.Status {
+		case base.DownloadStatusDone, base.DownloadStatusError:
+		default:
+			return fmt.Errorf("only finished or failed tasks can be renamed (status: %s)", task.Status)
+		}
+		if task.NeedsPreparation {
+			return errors.New("task has not been prepared yet")
+		}
+		if task.Uploading {
+			return errors.New("task is uploading and cannot be renamed")
+		}
+		if task.Meta == nil || task.Meta.Opts == nil || task.Meta.Res == nil {
+			return errors.New("task metadata is incomplete")
+		}
+		if len(task.Meta.Res.Files) == 0 {
+			return errors.New("task has no downloaded files")
+		}
+		if strings.TrimSpace(task.Meta.Opts.Path) == "" {
+			return errors.New("task download directory is missing")
+		}
+
+		isFolder := task.Meta.Res.Name != ""
+		if !isFolder && len(task.Meta.Res.Files) != 1 {
+			return errors.New("task with multiple files cannot be renamed")
+		}
+		if task.Protocol == "bt" && (isFolder || len(task.Meta.Res.Files) != 1) {
+			return errors.New("bt task with multiple files cannot be renamed")
+		}
+
+		parent := filepath.Clean(task.Meta.Opts.Path)
+		oldPath := ""
+		if isFolder {
+			folderName := task.Meta.Res.Name
+			if task.Meta.Opts.Name != "" {
+				folderName = task.Meta.Opts.Name
+			}
+			oldPath = filepath.Join(parent, folderName)
+		} else {
+			fileName := task.Meta.Res.Files[0].Name
+			if task.Meta.Opts.Name != "" {
+				fileName = task.Meta.Opts.Name
+			}
+			oldPath = filepath.Join(parent, task.Meta.Res.Files[0].Path, fileName)
+			parent = filepath.Dir(oldPath)
+		}
+		limit := util.FilenameLimitForDir(parent)
+		if limit.Len(newName) > limit.Max {
+			return fmt.Errorf("name is too long (limit %d %s)", limit.Max, limit.Unit())
+		}
+		newPath := filepath.Join(parent, newName)
+		if filepath.Dir(filepath.Clean(newPath)) != filepath.Clean(parent) {
+			return errors.New("name must not escape the download directory")
+		}
+
+		info, statErr := os.Lstat(oldPath)
+		if errors.Is(statErr, os.ErrNotExist) {
+			return errors.New("downloaded file or folder does not exist")
+		}
+		if statErr != nil {
+			return statErr
+		}
+		if isFolder != info.IsDir() {
+			return errors.New("downloaded path type does not match task metadata")
+		}
+		oldClean := filepath.Clean(oldPath)
+		newClean := filepath.Clean(newPath)
+		if oldClean != newClean {
+			if targetInfo, targetErr := os.Lstat(newClean); targetErr == nil {
+				if !os.SameFile(info, targetInfo) {
+					return errors.New("a file or folder with this name already exists")
+				}
+			} else if !errors.Is(targetErr, os.ErrNotExist) {
+				return targetErr
+			}
+			if err := os.Rename(oldClean, newClean); err != nil {
+				return err
+			}
+		}
+
+		oldOptsName := task.Meta.Opts.Name
+		oldResName := task.Meta.Res.Name
+		oldFileName := task.Meta.Res.Files[0].Name
+		restoreMeta := func() {
+			task.Meta.Opts.Name = oldOptsName
+			task.Meta.Res.Name = oldResName
+			task.Meta.Res.Files[0].Name = oldFileName
+		}
+		if isFolder {
+			task.Meta.Res.Name = newName
+			task.Meta.Opts.Name = newName
+		} else {
+			task.Meta.Res.Files[0].Name = newName
+			task.Meta.Opts.Name = newName
+		}
+		if err := d.storage.Put(bucketTask, task.ID, task.cloneLocked()); err != nil {
+			restoreMeta()
+			if oldClean != newClean {
+				if rollbackErr := os.Rename(newClean, oldClean); rollbackErr != nil {
+					return errors.Join(err, fmt.Errorf("restore renamed path: %w", rollbackErr))
+				}
+			}
+			return err
+		}
+		changed = true
+		return nil
+	}(); err != nil {
+		return err
+	}
+
+	if changed {
+		d.emit(EventKeyProgress, task)
+	}
+	return nil
+}
+
+func validateRenameName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("name is required")
+	}
+	if name == "." || name == ".." || strings.ContainsRune(name, 0) {
+		return "", errors.New("invalid name")
+	}
+	if strings.ContainsAny(name, "/\\") || filepath.Base(name) != name {
+		return "", errors.New("name must not contain path separators")
+	}
+	return name, nil
+}
+
 func (d *Downloader) Pause(filter *TaskFilter) (err error) {
 	if filter == nil || filter.IsEmpty() {
 		return d.pauseAll()

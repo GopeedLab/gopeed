@@ -28,6 +28,10 @@ void main() {
     final actions = <String>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getTasks, (_) => raw)
+      ..bind(GopeedMethods.renameTask, (params) {
+        actions.add('rename:${params['id']}:${params['name']}');
+        return const RpcUnit();
+      })
       ..bind(GopeedMethods.pauseTask, (id) {
         actions.add('pause:$id');
         return const RpcUnit();
@@ -67,12 +71,14 @@ void main() {
     await controller.resume('group');
     await controller.pauseAll(['group']);
     await controller.resumeAll(['group']);
+    await controller.renameTask('group', 'renamed.txt');
     await controller.deleteSelected(['group'], force: true);
     expect(actions, [
       'pause:group',
       'resume:group',
       'pauseBatch:[group]',
       'resumeBatch:[group]',
+      'rename:group:renamed.txt',
       'delete:[group]:true',
     ]);
     expect(container.read(tasksControllerProvider).value?.tasks, isEmpty);
