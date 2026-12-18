@@ -496,5 +496,17 @@
   "actions": "操作",
   "taskGroupDeleteImpact": "将影响 {taskCount} 个下载任务和 {fileCount} 个文件。",
   "runInBackground": "后台运行",
-  "downloadBackgroundHint": "关闭此窗口不会中断下载任务。"
+  "downloadBackgroundHint": "关闭此窗口不会中断下载任务。",
+  "domainHeaderRules": "域名请求头规则",
+  "domainHeaderRulesDescription": "为匹配的域名添加自定义 HTTP 请求头，任务自身的请求头优先。",
+  "domainHeaderRulesEmpty": "暂无域名请求头规则",
+  "addDomainHeaderRule": "添加域名请求头规则",
+  "editDomainHeaderRule": "编辑域名请求头规则",
+  "domainHeaderDomain": "域名",
+  "domainHeaderDomainHint": "example.com 或 *.example.org",
+  "addHeader": "添加请求头",
+  "domainHeaderInvalidDomain": "请输入 example.com 或 *.example.org 格式的域名",
+  "domainHeaderNameInvalid": "请求头名称包含非法字符",
+  "domainHeaderValueInvalid": "请求头值只能为单行",
+  "domainHeaderDuplicateName": "请求头名称重复"
 }
