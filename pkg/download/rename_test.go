@@ -223,7 +223,12 @@ func TestRenameRejectsInvalidNamesAndConflicts(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := createDoneRenameTask(t, d, &base.Options{Path: dir, Name: "original.bin"})
-	for _, name := range []string{"", "   ", ".", "..", "../escape", "nested/name", `nested\name`, "/absolute"} {
+	for _, name := range []string{
+		"", "   ", ".", "..", "../escape", "nested/name", `nested\name`, "/absolute",
+		// Platform-invalid names rejected like createTaskGroup, so Windows never
+		// folds or strips characters into a different on-disk name.
+		"trailing.", "trailing. ", "bad:name", "bad*name", "bad?name", "bad\"name", "bad<name", "bad>name", "bad|name",
+	} {
 		if err := d.Rename(id, name); err == nil {
 			t.Fatalf("Rename(%q) unexpectedly succeeded", name)
 		}
@@ -244,6 +249,26 @@ func TestRenameRejectsInvalidNamesAndConflicts(t *testing.T) {
 	task := d.GetTask(id)
 	if task.Name() != "original.bin" || task.Meta.Opts.Name != "original.bin" {
 		t.Fatalf("metadata changed after failed renames: %+v", task.Meta)
+	}
+}
+
+func TestRenameTrimsSurroundingWhitespace(t *testing.T) {
+	d := newRenameDownloader(t, nil, newRenameTestManager(nil))
+	dir := t.TempDir()
+	oldPath := filepath.Join(dir, "original.bin")
+	if err := os.WriteFile(oldPath, []byte("payload"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id := createDoneRenameTask(t, d, &base.Options{Path: dir, Name: "original.bin"})
+	if err := d.Rename(id, "  trimmed.bin  "); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "trimmed.bin")); err != nil {
+		t.Fatalf("trimmed file missing: %v", err)
+	}
+	task := d.GetTask(id)
+	if task.Name() != "trimmed.bin" || task.Meta.Opts.Name != "trimmed.bin" || task.Meta.Res.Files[0].Name != "trimmed.bin" {
+		t.Fatalf("trimmed metadata = %+v", task.Meta)
 	}
 }
 
