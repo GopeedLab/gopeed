@@ -16,7 +16,9 @@ import 'task_meta_plan.dart';
 import 'task_name_ellipsis.dart';
 
 class TaskCardProgressBar extends StatelessWidget {
-  const TaskCardProgressBar({super.key, required this.task, this.height = 2});
+  const TaskCardProgressBar({super.key, required this.task, this.height = defaultHeight});
+
+  static const defaultHeight = 2.0;
 
   final TaskRecord task;
   final double height;
@@ -56,15 +58,18 @@ class TaskUpdateListeningIndicator extends StatelessWidget {
 }
 
 class TaskCardIcon extends StatelessWidget {
-  const TaskCardIcon({super.key, required this.task, this.expanded = false});
+  const TaskCardIcon({super.key, required this.task, this.expanded = false, this.compact = false});
 
   final TaskRecord task;
   final bool expanded;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
     final density = AppDensity.of(context);
+    final size = compact ? AppDesignTokens.compactTaskIconSize : density.cardIconSize;
+    final glyphSize = compact ? AppDesignTokens.compactTaskIconGlyphSize : density.cardIconGlyphSize;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -72,21 +77,20 @@ class TaskCardIcon extends StatelessWidget {
         if (task.isGroup) ...[
           Icon(
             expanded ? Icons.expand_more : Icons.chevron_right,
-            size: density.cardIconGlyphSize,
+            size: math.min(density.cardIconGlyphSize, 24),
             color: palette.textSecondary,
           ),
           const SizedBox(width: AppDesignTokens.space4),
         ],
-        SizedBox(
-          width: density.cardIconSize,
-          height: density.cardIconSize,
+        SizedBox.square(
+          dimension: size,
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppDesignTokens.controlRadius),
             clipBehavior: Clip.hardEdge,
             child: ColoredBox(
               color: palette.taskCardIconBg,
               child: Center(
-                child: Icon(task.icon, size: density.cardIconGlyphSize, color: palette.textSecondary),
+                child: Icon(task.icon, size: glyphSize, color: palette.textSecondary),
               ),
             ),
           ),
@@ -97,17 +101,11 @@ class TaskCardIcon extends StatelessWidget {
 }
 
 class TaskCardFooter extends StatelessWidget {
-  const TaskCardFooter({super.key, required this.task, this.progressGap = 6, this.compact = false});
+  const TaskCardFooter({super.key, required this.task, this.compact = false});
 
   static const bottomPadding = 10.0;
 
-  /// Space between the progress bar and the meta line. Tight enough that a
-  /// 72 px desktop row still fits a name, the bar and the meta line, and the
-  /// row grows from there when the system text size does.
-  static const metaGap = 4.0;
-
   final TaskRecord task;
-  final double progressGap;
 
   /// True on the phone layout: it shows exactly two values at the two ends of
   /// the line instead of dropping values from a wide set.
@@ -115,41 +113,33 @@ class TaskCardFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final failed = task.status == TaskStatus.failed;
-    final density = AppDensity.of(context);
-    // Center the failure icon on the last line of the meta text, whatever the
-    // text size is, then include the space around that line in the tap target
-    // without moving the progress bar on failure.
-    final metaHeight = density.metaFontSize * density.metaLineHeight;
-    final indicatorBottom = bottomPadding - (TaskFailureIndicator.footerSize - metaHeight) / 2;
-    // Line the icon up with the vertical center of the action column, whose
-    // box is as wide as the touch target; it was drawn for a 21 px action box.
-    final indicatorEnd = failed ? math.max(0.0, density.actionTapTarget / 2 - 10) : 0.0;
-    // The meta text stops before the reserved slot the icon occupies.
-    final metaEnd = failed ? indicatorEnd + TaskFailureIndicator.iconInset : 0.0;
-    return Stack(
+    final meta = Padding(
+      padding: const EdgeInsets.only(top: AppDesignTokens.space8, bottom: bottomPadding),
+      child: compact ? _TaskCompactMeta(task: task) : _TaskCardProgressMeta(task: task),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          // Stretch, so the meta line uses the card's full width instead of
-          // being centered.
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: progressGap),
-            TaskCardProgressBar(task: task),
-            const SizedBox(height: metaGap),
-            Padding(
-              padding: EdgeInsetsDirectional.only(end: metaEnd, bottom: bottomPadding),
-              child: compact ? _TaskCompactMeta(task: task) : _TaskCardProgressMeta(task: task),
+        SizedBox(height: compact ? AppDesignTokens.space8 : 2),
+        if (task.status == TaskStatus.completed)
+          const SizedBox(height: TaskCardProgressBar.defaultHeight)
+        else
+          TaskCardProgressBar(task: task),
+        if (task.status == TaskStatus.failed)
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(child: meta),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+                  child: TaskFailureIndicator(task: task, inFooter: true),
+                ),
+              ],
             ),
-          ],
-        ),
-        if (failed)
-          PositionedDirectional(
-            end: indicatorEnd,
-            bottom: indicatorBottom,
-            child: TaskFailureIndicator(task: task, inFooter: true),
-          ),
+          )
+        else
+          meta,
       ],
     );
   }
@@ -162,6 +152,7 @@ class _TaskCardProgressMeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final completed = task.status == TaskStatus.completed;
     final statusText = switch (task.status) {
       TaskStatus.downloading => task.localizedRemaining(context.l10n) ?? context.l10n.downloading,
       TaskStatus.paused => task.localizedRemaining(context.l10n) ?? context.l10n.pause,
@@ -169,41 +160,21 @@ class _TaskCardProgressMeta extends StatelessWidget {
       TaskStatus.failed => null,
     };
 
+    final size = switch (task.total) {
+      _ when completed => task.total ?? task.downloaded,
+      final total? => '${task.downloaded} / $total',
+      null when task.downloadedBytes == 0 => context.l10n.unknownSize,
+      null => task.downloaded,
+    };
     return _TaskMetaLine(
-      size: task.total != null
-          ? '${task.downloaded} / ${task.total}'
-          : task.downloadedBytes == 0
-          ? context.l10n.unknownSize
-          : task.downloaded,
+      size: size,
       sizeCompact: _percentLabel(task),
       speed: task.speed,
       uploadSpeed: task.uploading ? task.uploadSpeed : null,
       status: statusText,
       // A task that is only uploading (a seeding torrent) gives the download
       // speed up first, not the upload one.
-      seeding: task.isSeeding || (task.uploading && task.speed == null),
-    );
-  }
-}
-
-class TaskCardCompletedMeta extends StatelessWidget {
-  const TaskCardCompletedMeta({super.key, required this.task, this.compact = false});
-
-  final TaskRecord task;
-
-  /// See [TaskCardFooter.compact].
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    if (compact) return _TaskCompactMeta(task: task);
-    return _TaskMetaLine(
-      size: task.total ?? task.downloaded,
-      sizeCompact: _percentLabel(task),
-      speed: task.speed,
-      uploadSpeed: task.uploading ? task.uploadSpeed : null,
-      status: context.l10n.completed,
-      seeding: task.uploading,
+      seeding: task.uploading && (completed || task.isSeeding || task.speed == null),
     );
   }
 }
@@ -223,6 +194,8 @@ class _TaskCompactMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final size = task.total ?? (task.downloadedBytes == 0 ? l10n.unknownSize : task.downloaded);
+    final value = _compactValue(l10n);
     final palette = AppPalette.of(context);
     final density = AppDensity.of(context);
     // The same style the wide meta line uses, so the two layouts read alike.
@@ -234,8 +207,6 @@ class _TaskCompactMeta extends StatelessWidget {
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    final size = task.total ?? (task.downloadedBytes == 0 ? l10n.unknownSize : task.downloaded);
-    final value = _compactValue(l10n);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -247,9 +218,7 @@ class _TaskCompactMeta extends StatelessWidget {
     );
   }
 
-  /// The single value on the right: the rate that matters, or the state. A
-  /// failed task shows its error icon instead, which the footer keeps in the
-  /// corner of the line.
+  /// The single value on the right is the transfer rate or the task state.
   TaskMetaValue? _compactValue(AppLocalizations l10n) {
     switch (task.status) {
       case TaskStatus.completed:

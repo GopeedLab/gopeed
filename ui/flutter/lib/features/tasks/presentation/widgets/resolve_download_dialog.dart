@@ -7,7 +7,7 @@ import 'package:path/path.dart' as path;
 import '../../../../core/capabilities/gopeed_capability.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/theme/app_palette.dart';
-import '../../../../shared/widgets/app_form_row.dart';
+import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../application/pending_download.dart';
@@ -197,16 +197,33 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
               ),
             ),
             if (_originalFileName != null) ...[
-              const SizedBox(height: 12),
-              AppFormRow(
-                label: context.l10n.rename,
-                child: AppTextField(
-                  key: const ValueKey('resolve-rename-input'),
-                  controller: _renameController,
-                  focusNode: _renameFocus,
-                  hintText: context.l10n.keepOriginalName,
-                  enabled: !_submitting,
-                ),
+              const SizedBox(height: AppDesignTokens.space16),
+              Row(
+                children: [
+                  Icon(Icons.edit_outlined, size: 16, color: AppPalette.of(context).textSecondary),
+                  const SizedBox(width: AppDesignTokens.space8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: screen.width * 0.25),
+                    child: Text(
+                      context.l10n.rename,
+                      style: TextStyle(color: AppPalette.of(context).textSecondary, fontSize: 13),
+                    ),
+                  ),
+                  const SizedBox(width: AppDesignTokens.space12),
+                  Expanded(
+                    child: AppTextField(
+                      key: const ValueKey('resolve-rename-input'),
+                      controller: _renameController,
+                      focusNode: _renameFocus,
+                      hintText: context.l10n.keepOriginalName,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppDesignTokens.space12,
+                        vertical: AppDesignTokens.space8,
+                      ),
+                      enabled: !_submitting,
+                    ),
+                  ),
+                ],
               ),
             ],
             if (_errorText != null)

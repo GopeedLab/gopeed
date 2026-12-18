@@ -874,22 +874,18 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                 decoration: BoxDecoration(
                   border: stacked ? null : Border(top: BorderSide(color: palette.border)),
                 ),
-                // A Wrap, not a Row: with a large system text size the two
-                // buttons no longer fit side by side.
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  runSpacing: 8,
-                  children: [
-                    CreateTaskActionButtons(
-                      submitting: _creating,
-                      onCancel: _closeWindow,
-                      onSubmit: _confirm,
-                      cancelLabel: context.l10n.cancel,
-                      submitLabel: context.l10n.confirm,
-                      cancelButtonKey: const ValueKey('create-task-cancel-button'),
-                      submitButtonKey: const ValueKey('create-task-confirm-button'),
-                    ),
-                  ],
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  heightFactor: 1,
+                  child: CreateTaskActionButtons(
+                    submitting: _creating,
+                    onCancel: _closeWindow,
+                    onSubmit: _confirm,
+                    cancelLabel: context.l10n.cancel,
+                    submitLabel: context.l10n.confirm,
+                    cancelButtonKey: const ValueKey('create-task-cancel-button'),
+                    submitButtonKey: const ValueKey('create-task-confirm-button'),
+                  ),
                 ),
               ),
             ),
