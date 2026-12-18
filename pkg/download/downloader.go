@@ -1258,6 +1258,12 @@ func validateRenameName(name string) (string, error) {
 	if strings.ContainsAny(name, "/\\") || filepath.Base(name) != name {
 		return "", errors.New("name must not contain path separators")
 	}
+	// Same platform-independent rule as createTaskGroup: reject characters and
+	// trailing dots that Windows folds or strips, so the persisted name always
+	// matches the on-disk name. TrimSpace above already drops trailing spaces.
+	if strings.ContainsAny(name, `:*?"<>|`) || strings.HasSuffix(name, ".") {
+		return "", errors.New("name contains characters that are not allowed in a filename")
+	}
 	return name, nil
 }
 
