@@ -1,0 +1,10 @@
+{
+  "player_id": "e7620c75",
+  "signature_timestamp": 20786,
+  "exported": [
+    "nsigFunction",
+    "rawValues"
+  ],
+  "output_bytes": 180371,
+  "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9"
+}

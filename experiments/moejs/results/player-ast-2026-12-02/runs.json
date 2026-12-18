@@ -1,0 +1,284 @@
+[
+  {
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 26.507,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 45.201723,
+    "extract_seconds": 0.269,
+    "parse_seconds": 22.648,
+    "peak_rss_bytes": 1293500416,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.045529125,
+    "total_seconds": 49.424,
+    "wall_seconds": 49.428706792
+  },
+  {
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 1.842,
+    "clone_implementation": "native",
+    "cpu_seconds": 4.025775,
+    "extract_seconds": 0.005,
+    "parse_seconds": 2.18,
+    "peak_rss_bytes": 692895744,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.033916208,
+    "total_seconds": 4.027,
+    "wall_seconds": 4.028007708
+  },
+  {
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 2.8,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 5.426478,
+    "extract_seconds": 0.004,
+    "parse_seconds": 2.622,
+    "peak_rss_bytes": 931938304,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.021189375,
+    "total_seconds": 5.426,
+    "wall_seconds": 5.428128292
+  },
+  {
+    "engine": "wkwebview",
+    "round": 1,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 0.165,
+    "clone_implementation": "native",
+    "extract_seconds": 0.005,
+    "parse_seconds": 0.187,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.976578,
+    "total_seconds": 0.357,
+    "wall_seconds": 0.361379125
+  },
+  {
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 1.825,
+    "clone_implementation": "native",
+    "cpu_seconds": 3.97783,
+    "extract_seconds": 0.004,
+    "parse_seconds": 2.148,
+    "peak_rss_bytes": 709066752,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.030141166,
+    "total_seconds": 3.977,
+    "wall_seconds": 3.977076916
+  },
+  {
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 2.744,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 5.400567,
+    "extract_seconds": 0.004,
+    "parse_seconds": 2.651,
+    "peak_rss_bytes": 916324352,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.016485584,
+    "total_seconds": 5.399,
+    "wall_seconds": 5.399284375
+  },
+  {
+    "engine": "wkwebview",
+    "round": 2,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 0.169,
+    "clone_implementation": "native",
+    "extract_seconds": 0.005,
+    "parse_seconds": 0.175,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.28503925,
+    "total_seconds": 0.349,
+    "wall_seconds": 0.352684834
+  },
+  {
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 24.822,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 42.43045,
+    "extract_seconds": 0.077,
+    "parse_seconds": 20.324,
+    "peak_rss_bytes": 1563951104,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.036840334,
+    "total_seconds": 45.223,
+    "wall_seconds": 45.364670916
+  },
+  {
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 2.759,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 5.435313,
+    "extract_seconds": 0.004,
+    "parse_seconds": 2.678,
+    "peak_rss_bytes": 910704640,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.020445208,
+    "total_seconds": 5.441,
+    "wall_seconds": 5.442201833
+  },
+  {
+    "engine": "wkwebview",
+    "round": 3,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 0.171,
+    "clone_implementation": "native",
+    "extract_seconds": 0.005,
+    "parse_seconds": 0.19,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.849324416,
+    "total_seconds": 0.366,
+    "wall_seconds": 0.370371292
+  },
+  {
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 26.311,
+    "clone_implementation": "extension_polyfill",
+    "cpu_seconds": 43.263666,
+    "extract_seconds": 0.11,
+    "parse_seconds": 19.836,
+    "peak_rss_bytes": 1793933312,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.041353625,
+    "total_seconds": 46.257,
+    "wall_seconds": 46.26205525
+  },
+  {
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "exit_code": 0,
+    "analyze_seconds": 1.842,
+    "clone_implementation": "native",
+    "cpu_seconds": 3.981105,
+    "extract_seconds": 0.004,
+    "parse_seconds": 2.137,
+    "peak_rss_bytes": 708837376,
+    "result": {
+      "exported": [
+        "nsigFunction",
+        "rawValues"
+      ],
+      "output_bytes": 180371,
+      "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+      "signature_timestamp": 20786
+    },
+    "setup_seconds": 0.032532625,
+    "total_seconds": 3.983,
+    "wall_seconds": 3.982754958
+  }
+]
