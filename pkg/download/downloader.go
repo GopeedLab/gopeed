@@ -464,8 +464,12 @@ func (d *Downloader) cleanupNonExistingTasks() {
 		}
 
 		var targetPath string
-		// Determine if it is a single file or a directory (multi-file torrent)
-		if task.Meta.Res.Name != "" {
+		// Determine if it is a single file or a directory (multi-file torrent).
+		// A staged task has not published its files yet, so the final path is
+		// expected to be missing; check its staging directory instead.
+		if task.Meta.Staged() {
+			targetPath = task.Meta.WriteRoot()
+		} else if task.Meta.Res.Name != "" {
 			targetPath = task.Meta.FolderPath()
 		} else {
 			targetPath = task.Meta.SingleFilepath()
@@ -2643,11 +2647,10 @@ func (d *Downloader) prepareTask(task *Task) error {
 			name = *resourceName
 		}
 		*resourceName = limit.SafeFilename(*resourceName)
-		var reserved func(candidate string) bool
-		if staging != nil {
-			reserved = func(candidate string) bool {
-				return d.stagedTargetReserved(filepath.Join(parent, candidate), task.ID)
-			}
+		// Consult staged reservations even when this task is not staged: a
+		// staged task created before staging was disabled still owns its name.
+		reserved := func(candidate string) bool {
+			return d.stagedTargetReserved(filepath.Join(parent, candidate), task.ID)
 		}
 		preparedOpts.Name, err = limit.UniqueNameReserved(parent, name, reserved)
 		if err != nil {

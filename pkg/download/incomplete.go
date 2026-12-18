@@ -180,7 +180,28 @@ func (d *Downloader) commitStagedTask(task *Task, f fetcher.Fetcher) error {
 	if finalDir == "" {
 		return errors.New("download directory is empty")
 	}
-	renamed, err := moveStagedFiles(stageDir, finalDir, suffix, singleFileName)
+	// After a rename while the task was paused, the staging directory can hold
+	// files under the previous name or folder. Only publish the files that
+	// match the current prepared name; stale siblings are removed with the
+	// staging directory.
+	onlyRel := ""
+	if meta.Opts != nil && meta.Res != nil {
+		if meta.Res.Name == "" && len(meta.Res.Files) == 1 {
+			file := meta.Res.Files[0]
+			name := file.Name
+			if meta.Opts.Name != "" {
+				name = meta.Opts.Name
+			}
+			onlyRel = filepath.Join(file.Path, name+suffix)
+		} else {
+			folder := meta.Res.Name
+			if meta.Opts.Name != "" {
+				folder = meta.Opts.Name
+			}
+			onlyRel = folder
+		}
+	}
+	renamed, err := moveStagedFilesFiltered(stageDir, finalDir, suffix, singleFileName, onlyRel)
 	if err != nil {
 		return err
 	}
@@ -213,6 +234,13 @@ func removeStagedFiles(meta *fetcher.FetcherMeta) error {
 // base name when an existing destination forced a unique name for a single
 // file task.
 func moveStagedFiles(stageDir, finalDir, suffix, singleFileName string) (string, error) {
+	return moveStagedFilesFiltered(stageDir, finalDir, suffix, singleFileName, "")
+}
+
+// moveStagedFilesFiltered is moveStagedFiles restricted to onlyRel (a file or
+// folder relative to stageDir) when that path exists. When onlyRel is empty or
+// missing, every staged file is moved, which keeps older layouts working.
+func moveStagedFilesFiltered(stageDir, finalDir, suffix, singleFileName, onlyRel string) (string, error) {
 	info, err := os.Stat(stageDir)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -222,6 +250,16 @@ func moveStagedFiles(stageDir, finalDir, suffix, singleFileName string) (string,
 	}
 	if !info.IsDir() {
 		return "", fmt.Errorf("incomplete staging path %q is not a directory", stageDir)
+	}
+	filterFile := false
+	if onlyRel != "" {
+		expected := filepath.Join(stageDir, filepath.FromSlash(onlyRel))
+		if expectedInfo, err := os.Stat(expected); err != nil {
+			onlyRel = ""
+		} else {
+			onlyRel = filepath.Clean(onlyRel)
+			filterFile = !expectedInfo.IsDir()
+		}
 	}
 	var files []string
 	err = filepath.WalkDir(stageDir, func(path string, entry os.DirEntry, err error) error {
@@ -237,6 +275,16 @@ func moveStagedFiles(stageDir, finalDir, suffix, singleFileName string) (string,
 		}
 		if isHLSInternalRelPath(rel) {
 			return nil
+		}
+		if onlyRel != "" {
+			cleanRel := filepath.Clean(rel)
+			if filterFile {
+				if cleanRel != onlyRel {
+					return nil
+				}
+			} else if cleanRel != onlyRel && !strings.HasPrefix(cleanRel, onlyRel+string(filepath.Separator)) {
+				return nil
+			}
 		}
 		files = append(files, path)
 		return nil

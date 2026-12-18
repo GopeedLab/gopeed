@@ -1205,3 +1205,122 @@ func TestCommitStagedTaskGuards(t *testing.T) {
 		t.Fatal("staged task whose stage path is a file must fail")
 	}
 }
+
+func TestDownloader_IncompleteStagingSurvivesAutoCleanup(t *testing.T) {
+	payload := bytes.Repeat([]byte("auto-cleanup-"), 4096)
+	url, server := startGatedDownloadServer(t, "keep.bin", payload, 32*1024)
+	storageDir := t.TempDir()
+	downloadDir := t.TempDir()
+	incompleteDir := t.TempDir()
+	newBolt := func() *Downloader {
+		d := NewDownloader(&DownloaderConfig{Storage: NewBoltStorage(storageDir), StorageDir: t.TempDir(), TempDir: t.TempDir()})
+		if err := d.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+
+	first := newBolt()
+	cfg, err := first.GetConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.DownloadDir = downloadDir
+	cfg.AutoDeleteMissingFileTasks = true
+	cfg.Incomplete = &base.IncompleteConfig{Enabled: true, Dir: incompleteDir, Extension: ".part"}
+	if err := first.PutConfig(cfg); err != nil {
+		t.Fatal(err)
+	}
+	taskID, err := first.CreateDirect(&base.Request{URL: url}, &base.Options{Path: downloadDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := first.GetTask(taskID)
+	stagedPath := filepath.Join(incompleteDir, taskID, "keep.bin.part")
+	waitForNonEmptyFile(t, stagedPath)
+	if err := first.Pause(&TaskFilter{IDs: []string{taskID}}); err != nil {
+		t.Fatal(err)
+	}
+	server.releaseAll()
+	waitTaskStatus(t, first, task, base.DownloadStatusPause)
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	restarted := newBolt()
+	defer restarted.Close()
+	loaded := restarted.GetTask(taskID)
+	if loaded == nil {
+		t.Fatal("staged task was deleted by startup auto-cleanup")
+	}
+	if !loaded.Meta.Staged() {
+		t.Fatalf("restarted task lost staging meta: %+v", loaded.Meta)
+	}
+	if _, err := os.Stat(stagedPath); err != nil {
+		t.Fatalf("staged file was removed: %v", err)
+	}
+}
+
+func TestCommitStagedTaskPublishesOnlyCurrentStagedFiles(t *testing.T) {
+	newTask := func(stageDir, finalDir, optName, resName string, files ...*base.FileInfo) *Task {
+		return &Task{
+			ID:         "staged-current",
+			Status:     base.DownloadStatusRunning,
+			lock:       new(sync.Mutex),
+			statusLock: new(sync.Mutex),
+			lifetime:   &taskLifetime{},
+			Meta: &fetcher.FetcherMeta{
+				StageDir:    stageDir,
+				StageSuffix: ".part",
+				Opts:        &base.Options{Path: finalDir, Name: optName},
+				Res:         &base.Resource{Name: resName, Files: files},
+			},
+		}
+	}
+
+	t.Run("single file after rename", func(t *testing.T) {
+		d := newSetupCategoryDownloader(t)
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(stageDir, "old.bin.part"), []byte("stale"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(stageDir, "new.bin.part"), []byte("fresh"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		task := newTask(stageDir, finalDir, "new.bin", "", &base.FileInfo{Name: "old.bin"})
+		if err := d.commitStagedTask(task, nil); err != nil {
+			t.Fatalf("commitStagedTask: %v", err)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "new.bin"), []byte("fresh"))
+		entries, err := os.ReadDir(finalDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(entries) != 1 {
+			t.Fatalf("final directory entries = %v, want only new.bin", entries)
+		}
+		assertNotExists(t, stageDir)
+	})
+
+	t.Run("folder after rename", func(t *testing.T) {
+		d := newSetupCategoryDownloader(t)
+		stageDir := t.TempDir()
+		finalDir := t.TempDir()
+		for _, dir := range []struct{ folder, content string }{{"oldfolder", "stale"}, {"newfolder", "fresh"}} {
+			path := filepath.Join(stageDir, dir.folder, "a.bin.part")
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(dir.content), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		task := newTask(stageDir, finalDir, "newfolder", "oldfolder", &base.FileInfo{Name: "a.bin"})
+		if err := d.commitStagedTask(task, nil); err != nil {
+			t.Fatalf("commitStagedTask: %v", err)
+		}
+		assertFileContent(t, filepath.Join(finalDir, "newfolder", "a.bin"), []byte("fresh"))
+		assertNotExists(t, filepath.Join(finalDir, "oldfolder"))
+	})
+}
