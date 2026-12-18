@@ -162,7 +162,7 @@ func TestStopPrefetchAndCopyDataSuccess(t *testing.T) {
 	if copied != int64(len(payload)) {
 		t.Fatalf("copied = %d, want %d", copied, len(payload))
 	}
-	got, err := os.ReadFile(f.file.Name())
+	got, err := os.ReadFile(f.file.(*os.File).Name())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestStopPrefetchAndCopyDataShortReadRetainsPrefetch(t *testing.T) {
 	if !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Fatalf("err = %v, want io.ErrUnexpectedEOF", err)
 	}
-	got, err := os.ReadFile(f.file.Name())
+	got, err := os.ReadFile(f.file.(*os.File).Name())
 	if err != nil {
 		t.Fatal(err)
 	}

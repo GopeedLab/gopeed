@@ -234,10 +234,10 @@ func (f *Fetcher) selected() []int {
 // directories below the URL kept.
 func (f *Fetcher) localPath(index int) string {
 	if f.meta.Res.Name == "" {
-		return f.meta.SingleFilepath()
+		return f.meta.WriteSingleFilepath()
 	}
 	file := f.meta.Res.Files[index]
-	return path.Join(f.meta.FolderPath(), file.Path, file.Name)
+	return f.meta.WriteFolderFilepath(file.Path, file.Name)
 }
 
 // remotePath is the server path of a file. A single file uses the URL's own

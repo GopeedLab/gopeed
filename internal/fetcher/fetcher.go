@@ -69,6 +69,61 @@ type FetcherMeta struct {
 	Req  *base.Request  `json:"req"`
 	Res  *base.Resource `json:"res"`
 	Opts *base.Options  `json:"opts"`
+	// StageDir is the per-task directory that holds incomplete download files.
+	// It is empty when the task writes directly into Opts.Path.
+	StageDir string `json:"stageDir,omitempty"`
+	// StageSuffix is appended to every staged file name until completion.
+	StageSuffix string `json:"stageSuffix,omitempty"`
+}
+
+// Staged reports whether the task writes into an incomplete staging directory.
+func (m *FetcherMeta) Staged() bool {
+	return m != nil && m.StageDir != ""
+}
+
+// WriteRoot returns the directory the task tree is written into while the
+// download is incomplete. Staged tasks use StageDir instead of Opts.Path.
+func (m *FetcherMeta) WriteRoot() string {
+	if m == nil {
+		return ""
+	}
+	if m.Staged() {
+		return m.StageDir
+	}
+	if m.Opts == nil {
+		return ""
+	}
+	return m.Opts.Path
+}
+
+// WriteSingleFilepath returns the path a single file resource is written to
+// while the download is incomplete. Completed tasks and tasks without staging
+// write to SingleFilepath.
+func (m *FetcherMeta) WriteSingleFilepath() string {
+	if !m.Staged() {
+		return m.SingleFilepath()
+	}
+	file := m.Res.Files[0]
+	fileName := file.Name
+	if m.Opts.Name != "" {
+		fileName = m.Opts.Name
+	}
+	return path.Join(m.StageDir, file.Path, fileName+m.StageSuffix)
+}
+
+// WriteFolderFilepath returns the path a file inside a folder resource is
+// written to while the download is incomplete.
+func (m *FetcherMeta) WriteFolderFilepath(filePath, name string) string {
+	folder := ""
+	if m.Opts != nil && m.Opts.Name != "" {
+		folder = m.Opts.Name
+	} else if m.Res != nil {
+		folder = m.Res.Name
+	}
+	if m.Staged() {
+		return path.Join(m.StageDir, folder, filePath, name+m.StageSuffix)
+	}
+	return path.Join(m.Opts.Path, folder, filePath, name)
 }
 
 // FolderPath return the folder path of the meta info.

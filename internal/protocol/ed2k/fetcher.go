@@ -94,7 +94,7 @@ func (f *Fetcher) Start() (err error) {
 		return err
 	}
 
-	targetPath := f.meta.SingleFilepath()
+	targetPath := f.meta.WriteSingleFilepath()
 	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
 		return err
 	}

@@ -445,7 +445,7 @@ func (f *Fetcher) Start() (err error) {
 		segs:       f.state.Segments,
 		extra:      copyReqExtra(f.extra),
 		client:     f.client,
-		outputPath: f.meta.SingleFilepath(),
+		outputPath: f.meta.WriteSingleFilepath(),
 		stagingID:  f.state.StagingID,
 		planHash:   planFingerprint(f.state),
 		tempDir:    f.resolveStagingDirLocked(),
@@ -877,10 +877,7 @@ func (f *Fetcher) resolveStagingDirLocked() string {
 			// being fixed. It is left behind as orphaned temp data.
 			f.state.StagingID = randomStagingID()
 		}
-		dir := ""
-		if f.meta.Opts != nil {
-			dir = f.meta.Opts.Path
-		}
+		dir := f.meta.WriteRoot()
 		f.state.StagingDir = filepath.Join(dir, tempDirPrefix+f.state.StagingID)
 	}
 	return f.state.StagingDir
