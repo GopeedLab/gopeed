@@ -469,6 +469,24 @@ func (f *Fetcher) setResourceSizeLocked(size int64, known bool) {
 		size = f.sizeHint()
 	}
 	f.sizeKnown = &known
+	f.setDisplaySizeLocked(size)
+}
+
+// RefreshSizeHint uses the task's progress, which can come from a Blob producer
+// rather than the HTTP connection. It never changes the confirmed length.
+func (f *Fetcher) RefreshSizeHint(downloaded int64) {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	hint := f.sizeHint()
+	if hint <= 0 || f.meta.Res == nil || f.hasKnownSize() {
+		return
+	}
+	if total := max(hint, downloaded); total != f.meta.Res.Size {
+		f.setDisplaySizeLocked(total)
+	}
+}
+
+func (f *Fetcher) setDisplaySizeLocked(size int64) {
 	f.meta.Res.Size = size
 	if len(f.meta.Res.Files) > 0 && f.meta.Res.Files[0] != nil {
 		f.meta.Res.Files[0].Size = size

@@ -10,6 +10,13 @@ import '../../../core/utils/transfer_rate_formatter.dart';
 
 enum TaskStatus { downloading, completed, paused, failed }
 
+// Byte counts can reach the displayed total before the download finishes.
+double? taskProgress(int downloaded, int? total, {required bool completed}) {
+  if (completed) return 1;
+  if (total == null || total <= 0) return null;
+  return (downloaded / total).clamp(0.0, 0.99);
+}
+
 enum TaskAssetType {
   file,
   folder,
@@ -61,8 +68,8 @@ class TaskFileNode {
 
   double? get progress {
     final downloaded = downloadedBytes;
-    if (downloaded == null || sizeBytes <= 0) return null;
-    return (downloaded / sizeBytes).clamp(0.0, 1.0);
+    if (downloaded == null) return null;
+    return taskProgress(downloaded, sizeBytes, completed: status == TaskStatus.completed);
   }
 }
 
@@ -162,8 +169,8 @@ class TaskRecord {
   factory TaskRecord.fromApi(api_task.Task task) {
     final totalBytes = task.meta.res?.size ?? task.meta.opts.size;
     final downloadedBytes = task.progress.downloaded;
-    final progress = totalBytes > 0 ? (downloadedBytes / totalBytes).clamp(0.0, 1.0) : null;
     final status = _statusFromApi(task.status);
+    final progress = taskProgress(downloadedBytes, totalBytes, completed: status == TaskStatus.completed);
     final name = task.name.isNotEmpty ? task.name : task.meta.res?.name;
     final fileName = (name == null || name.isEmpty) ? task.meta.req.url : name;
     final rawUrl = task.meta.req.rawUrl;
@@ -343,11 +350,7 @@ TaskRecord _groupRecord(api_task.TaskGroup group, List<TaskRecord> members) {
     uploadedBytes: uploaded,
     uploadSpeedBytes: uploadSpeed,
     uploading: uploading,
-    progress: completed
-        ? 1
-        : total != null && total > 0
-        ? (downloaded / total).clamp(0.0, 1.0)
-        : null,
+    progress: taskProgress(downloaded, total, completed: completed),
     remainingSeconds: total != null && speed > 0 && total > downloaded ? ((total - downloaded) / speed).ceil() : null,
     waiting: status == TaskStatus.downloading && !running,
     downloadDuration: downloadDuration,

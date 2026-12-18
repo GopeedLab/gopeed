@@ -22,6 +22,7 @@ import (
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/internal/fetcher"
 	"github.com/GopeedLab/gopeed/internal/logger"
+	internalhttp "github.com/GopeedLab/gopeed/internal/protocol/http"
 	"github.com/GopeedLab/gopeed/internal/tempfiles"
 	webviewproxy "github.com/GopeedLab/gopeed/internal/webview/proxy"
 	"github.com/GopeedLab/gopeed/pkg/base"
@@ -381,6 +382,9 @@ func (d *Downloader) Setup() error {
 							elapsed := sampleSeconds(&task.downloadSampledAt, time.Now())
 							task.Progress.Speed = task.updateSpeed(delta, elapsed)
 							task.Progress.Downloaded = current
+							if f, ok := task.fetcher.(*internalhttp.Fetcher); ok && task.Meta.Opts != nil && task.Meta.Opts.Size > 0 {
+								f.RefreshSizeHint(current)
+							}
 						}
 
 						uploadDataChanged := false
@@ -1092,6 +1096,9 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 
 		// Update task meta from fetcher and transfer any live Blob lease.
 		task.Meta = task.fetcher.Meta()
+		if f, ok := task.fetcher.(*internalhttp.Fetcher); ok && opts != nil && opts.Size > 0 {
+			f.RefreshSizeHint(task.Progress.Downloaded)
+		}
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
 		}

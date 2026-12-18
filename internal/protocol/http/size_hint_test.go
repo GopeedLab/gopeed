@@ -48,6 +48,13 @@ func TestFetcher_OptionsSizeHintAndPatch(t *testing.T) {
 				if f.meta.Res.Size != want {
 					t.Fatal("hint update overrode a real size or failed to update an estimate")
 				}
+				f.RefreshSizeHint(12)
+				if !known {
+					want = 12
+				}
+				if f.meta.Res.Size != want || f.meta.Res.Files[0].Size != want || f.hasKnownSize() != known {
+					t.Fatal("progress must grow only unconfirmed totals")
+				}
 				if err := f.Start(); err != nil {
 					t.Fatal(err)
 				}
