@@ -1309,6 +1309,56 @@ func (d *Downloader) ContinueOnStartup() error {
 	return d.Continue(nil)
 }
 
+// ShouldAutoExit reports whether the desktop shell may exit because the user
+// enabled autoExitWhenAllDone and every task has completed. It is only a
+// predicate: the embedded backend never exits the process itself, the desktop
+// shell stops it through the normal shutdown path.
+//
+// Every task must be done with no active upload/seeding and no active or failed
+// archive extraction. Failed, paused, waiting, ready and running tasks are
+// unfinished work and keep the app open; so does an empty task list. The
+// desktop shell additionally requires a task to have been active or completed
+// in the current session, so stale history does not exit the app on startup.
+func (d *Downloader) ShouldAutoExit() bool {
+	d.configLock.RLock()
+	enabled := d.cfg != nil && d.cfg.DownloaderStoreConfig != nil && d.cfg.DownloaderStoreConfig.AutoExitWhenAllDone
+	d.configLock.RUnlock()
+	if !enabled {
+		return false
+	}
+	d.lock.Lock()
+	tasks := append([]*Task(nil), d.tasks...)
+	d.lock.Unlock()
+	if len(tasks) == 0 {
+		return false
+	}
+	for _, task := range tasks {
+		if task == nil {
+			return false
+		}
+		if task.statusLock == nil {
+			return false
+		}
+		task.statusLock.Lock()
+		status := task.Status
+		uploading := task.Uploading
+		extractStatus := ExtractStatusNone
+		if task.Progress != nil {
+			extractStatus = task.Progress.ExtractStatus
+		}
+		task.statusLock.Unlock()
+		if status != base.DownloadStatusDone || uploading {
+			return false
+		}
+		switch extractStatus {
+		case ExtractStatusNone, ExtractStatusDone:
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	d.lock.Lock()
 	var groupIDs []string

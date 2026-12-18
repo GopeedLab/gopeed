@@ -12,6 +12,7 @@ DownloaderConfig _$DownloaderConfigFromJson(Map<String, dynamic> json) =>
         maxRunning: (json['maxRunning'] as num?)?.toInt() ?? 0,
         autoStartTasks: json['autoStartTasks'] as bool? ?? false,
         autoDeleteMissingFileTasks: json['autoDeleteMissingFileTasks'] as bool? ?? false,
+        autoExitWhenAllDone: json['autoExitWhenAllDone'] as bool? ?? false,
         categories:
             (json['categories'] as List<dynamic>?)
                 ?.map((e) => DownloadCategory.fromJson(e as Map<String, dynamic>))
@@ -43,6 +44,7 @@ Map<String, dynamic> _$DownloaderConfigToJson(DownloaderConfig instance) => <Str
   'api': instance.api.toJson(),
   'autoStartTasks': instance.autoStartTasks,
   'autoDeleteMissingFileTasks': instance.autoDeleteMissingFileTasks,
+  'autoExitWhenAllDone': instance.autoExitWhenAllDone,
   'categories': instance.categories.map((e) => e.toJson()).toList(),
   'autoCategorize': instance.autoCategorize,
 };

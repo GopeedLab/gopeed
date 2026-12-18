@@ -58,6 +58,8 @@
   "autoTorrentEnable": "自動從 .torrent 檔案建立 BT 任務",
   "autoTorrentDeleteAfterDownload": "建立 BT 任務後刪除 .torrent 檔案",
   "autoDeleteMissingFileTasks": "自動刪除缺失檔案任務",
+  "autoExitWhenAllDone": "所有下載完成後自動結束",
+  "autoExitWhenAllDoneDescription": "僅桌面端。所有任務成功完成且沒有上傳活動後自動結束應用程式。有失敗或暫停的任務時不會結束。",
   "items": "{count} 個項目",
   "subscribeTracker": "訂閱 Tracker",
   "subscribeFail": "訂閱失敗，請檢查網路或稍後再試",
