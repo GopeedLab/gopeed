@@ -3631,7 +3631,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: _singleResolveTree(
           files: [
-            FileInfo(path: '', name: 'root.txt', size: 1),
+            FileInfo(path: '', name: 'root.txt', size: -1),
             FileInfo(path: 'folder', name: 'first.txt', size: 2),
             FileInfo(path: 'folder/nested', name: 'second.txt', size: 3),
             FileInfo(path: 'folder/nested/deeper', name: 'third.txt', size: 4),
@@ -3643,6 +3643,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('root.txt'), findsOneWidget);
+    expect(find.byKey(const ValueKey('resolve-tree-selected-size')), findsNothing);
+    expect(find.text('Unknown size'), findsNothing);
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('nested'), findsOneWidget);
     expect(find.text('second.txt'), findsNothing);
@@ -3682,9 +3684,9 @@ void main() {
           padding: const EdgeInsets.all(24),
           child: _singleResolveTree(
             files: [
-              FileInfo(path: 'videos', name: 'clip.mp4', size: 0),
-              FileInfo(path: 'docs', name: 'notes.txt', size: 0),
-              FileInfo(path: 'docs', name: 'manual.pdf', size: 0),
+              FileInfo(path: 'videos', name: 'clip.mp4', size: 345673891234),
+              FileInfo(path: 'docs', name: 'notes.txt', size: 345673891234),
+              FileInfo(path: 'docs', name: 'manual.pdf', size: 345673891234),
             ],
             initialSelection: const [0, 1, 2],
             onSelectionChanged: (values) => selected = values,
@@ -3721,7 +3723,7 @@ void main() {
     expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsOneWidget);
     expect(find.byType(shad.OutlinedContainer), findsOneWidget);
     expect(find.text('clip.mp4'), findsOneWidget);
-    expect(find.text('Unknown size'), findsOneWidget);
+    expect(find.text('Unknown size'), findsNothing);
     expect(tester.widget<Text>(find.text('clip.mp4')).style?.color, AppPalette.light.textPrimary);
     final baselines = tester
         .widgetList<Baseline>(
@@ -3802,7 +3804,7 @@ void main() {
     expect(find.text('clip.mp4'), findsOneWidget);
     expect(selected, [0, 1, 2]);
 
-    tester.view.physicalSize = const Size(280, 620);
+    tester.view.physicalSize = const Size(246, 620);
     await tester.pumpAndSettle();
     expect(
       tester.getRect(find.byKey(const ValueKey('resolve-tree-selection-stats'))).top,

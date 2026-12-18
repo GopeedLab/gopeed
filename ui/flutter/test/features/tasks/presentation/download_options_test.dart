@@ -507,9 +507,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(source.previewError, isNull);
     expect(source.files.first.size, 456);
+    expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsNothing);
+    expect(
+      tester.getTopLeft(find.byKey(const ValueKey('resolve-check-folder:video'))).dx,
+      tester.getTopLeft(find.byKey(const ValueKey('resolve-check-file:video:0'))).dx,
+    );
     expect(find.text('preview.mp4'), findsOneWidget);
-    expect(find.text('≈456 B'), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '≈579 B');
+    expect(find.text('456 B'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '579 B');
   });
 
   testWidgets('a single file follows the quality unless it has been renamed manually', (tester) async {
