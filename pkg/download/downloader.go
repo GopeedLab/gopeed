@@ -1245,8 +1245,8 @@ func (d *Downloader) Rename(id string, name string) error {
 		if !isFolder && len(task.Meta.Res.Files) != 1 {
 			return errors.New("task with multiple files cannot be renamed")
 		}
-		if task.Protocol == "bt" && (isFolder || len(task.Meta.Res.Files) != 1) {
-			return errors.New("bt task with multiple files cannot be renamed")
+		if task.Protocol == "bt" {
+			return errors.New("bt tasks cannot be renamed")
 		}
 
 		parent := filepath.Clean(task.Meta.Opts.Path)
