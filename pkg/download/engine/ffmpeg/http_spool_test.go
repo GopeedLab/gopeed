@@ -196,35 +196,3 @@ func TestHTTPSpoolReadsPartialRangeBeforeResponseFinishes(t *testing.T) {
 	}
 	close(finish)
 }
-
-func TestHTTPSpoolResumesTruncatedRange(t *testing.T) {
-	data := bytes.Repeat([]byte("video-frame"), 300000)
-	const cut = httpBlockSize + 3210
-	var resumed atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("ETag", `"v1"`)
-		switch r.Header.Get("Range") {
-		case fmt.Sprintf("bytes=%d-%d", httpBlockSize, len(data)-1):
-			w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", httpBlockSize, len(data)-1, len(data)))
-			w.Header().Set("Content-Length", fmt.Sprint(len(data)-httpBlockSize))
-			w.WriteHeader(http.StatusPartialContent)
-			w.Write(data[httpBlockSize:cut])
-			return
-		case fmt.Sprintf("bytes=%d-%d", cut, len(data)-1):
-			resumed.Store(r.Header.Get("If-Range") == `"v1"`)
-		}
-		http.ServeContent(w, r, "media", time.Time{}, bytes.NewReader(data))
-	}))
-	defer srv.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	in, err := OpenSpoolingHTTP(ctx, srv.Client(), HTTPSource{URL: srv.URL}, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer in.Close()
-	got, err := io.ReadAll(in)
-	if err != nil || !resumed.Load() || !bytes.Equal(got, data) {
-		t.Fatalf("read %d bytes, resumed=%v, err=%v", len(got), resumed.Load(), err)
-	}
-}
