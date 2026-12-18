@@ -68,15 +68,27 @@ void main() {
     test('never clips on web or other platforms', () {
       const windows11 = '"Windows 11 Pro" 10.0 (Build 22631)';
       expect(
-        AppWindowChrome.clipsRoundedCornersFor(web: true, platform: TargetPlatform.windows, operatingSystemVersion: windows11),
+        AppWindowChrome.clipsRoundedCornersFor(
+          web: true,
+          platform: TargetPlatform.windows,
+          operatingSystemVersion: windows11,
+        ),
         isFalse,
       );
       expect(
-        AppWindowChrome.clipsRoundedCornersFor(web: false, platform: TargetPlatform.macOS, operatingSystemVersion: windows11),
+        AppWindowChrome.clipsRoundedCornersFor(
+          web: false,
+          platform: TargetPlatform.macOS,
+          operatingSystemVersion: windows11,
+        ),
         isFalse,
       );
       expect(
-        AppWindowChrome.clipsRoundedCornersFor(web: false, platform: TargetPlatform.linux, operatingSystemVersion: windows11),
+        AppWindowChrome.clipsRoundedCornersFor(
+          web: false,
+          platform: TargetPlatform.linux,
+          operatingSystemVersion: windows11,
+        ),
         isFalse,
       );
     });
