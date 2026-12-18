@@ -1117,40 +1117,48 @@ func (d *Downloader) FinishTask(id string) error {
 		return ErrTaskNotFound
 	}
 
-	task.lock.Lock()
-	defer task.lock.Unlock()
-	if task.lifetime != nil && task.lifetime.deleted.Load() {
-		return ErrTaskNotFound
-	}
+	if err := func() error {
+		task.lock.Lock()
+		defer task.lock.Unlock()
+		if task.lifetime != nil && task.lifetime.deleted.Load() {
+			return ErrTaskNotFound
+		}
 
-	task.statusLock.Lock()
-	status := task.Status
-	f := task.fetcher
-	task.statusLock.Unlock()
-	if status != base.DownloadStatusDone {
-		return fmt.Errorf("%w: task is not done", ErrUnsupportedOperation)
-	}
-	if f == nil && task.fetcherManager != nil && task.Meta != nil && task.Meta.Req != nil {
-		if err := d.restoreTask(task); err != nil {
+		task.statusLock.Lock()
+		status := task.Status
+		f := task.fetcher
+		task.statusLock.Unlock()
+		if status != base.DownloadStatusDone {
+			return fmt.Errorf("%w: task is not done", ErrUnsupportedOperation)
+		}
+		if f == nil && task.fetcherManager != nil && task.Meta != nil && task.Meta.Req != nil {
+			if err := d.restoreTask(task); err != nil {
+				return err
+			}
+			f = task.fetcher
+		}
+		finisher, ok := f.(fetcher.Finisher)
+		if !ok {
+			return fmt.Errorf("%w: task protocol %s does not support finish", ErrUnsupportedOperation, task.Protocol)
+		}
+		if err := finisher.Finish(); err != nil {
 			return err
 		}
-		f = task.fetcher
-	}
-	finisher, ok := f.(fetcher.Finisher)
-	if !ok {
-		return fmt.Errorf("%w: task protocol %s does not support finish", ErrUnsupportedOperation, task.Protocol)
-	}
-	if err := finisher.Finish(); err != nil {
+
+		task.statusLock.Lock()
+		task.Uploading = false
+		task.statusLock.Unlock()
+		if task.fetcherManager != nil && task.fetcher != nil {
+			return d.saveTask(task)
+		}
+		return d.putTaskRecord(task, task.clone())
+	}(); err != nil {
 		return err
 	}
 
-	task.statusLock.Lock()
-	task.Uploading = false
-	task.statusLock.Unlock()
-	if task.fetcherManager != nil && task.fetcher != nil {
-		return d.saveTask(task)
-	}
-	return d.putTaskRecord(task, task.clone())
+	// Emit outside task.lock so listeners may safely call back into the task.
+	d.emit(EventKeyProgress, task)
+	return nil
 }
 
 func (d *Downloader) Pause(filter *TaskFilter) (err error) {
