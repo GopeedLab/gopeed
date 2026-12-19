@@ -23,8 +23,9 @@ import (
 )
 
 type ResolveResult struct {
-	ID  string         `json:"id"`
-	Res *base.Resource `json:"res"`
+	PreviewID string         `json:"previewId,omitempty"`
+	ID        string         `json:"id"`
+	Res       *base.Resource `json:"res"`
 	// SuggestedDownloadDir is the category directory the created task would be
 	// routed to. It is only set when auto categorize is enabled, the resource is
 	// a single file, a category matches and its directory passes the white list
@@ -189,11 +190,23 @@ func (t *Task) Name() string {
 
 type taskJSON Task
 
+// statusLock protects task fields, but a live HTTP fetcher also publishes
+// resource metadata from its reader goroutine. Take locks in that order.
+func (t *Task) lockResource() func() {
+	if f, ok := t.fetcher.(interface{ ResourceLocker() sync.Locker }); ok {
+		lock := f.ResourceLocker()
+		lock.Lock()
+		return lock.Unlock
+	}
+	return func() {}
+}
+
 func (t *Task) MarshalJSON() ([]byte, error) {
 	if t.statusLock != nil {
 		t.statusLock.Lock()
 		defer t.statusLock.Unlock()
 	}
+	defer t.lockResource()()
 	jsonTask := struct {
 		*taskJSON
 		Name  string     `json:"name"`
@@ -253,6 +266,7 @@ func (t *Task) clone() *Task {
 
 // cloneLocked copies the persisted fields when the caller holds statusLock.
 func (t *Task) cloneLocked() *Task {
+	defer t.lockResource()()
 	return (*Task)(util.DeepClone((*taskJSON)(t)))
 }
 

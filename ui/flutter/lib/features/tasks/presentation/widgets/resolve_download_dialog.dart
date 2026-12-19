@@ -24,7 +24,10 @@ Future<bool> showResolveDownloadsDialog(
   final dialog = showAppDialog<bool>(
     context: context,
     barrierDismissable: false,
-    builder: (_) => _ResolveDownloadsDialog(sources: sources, service: service, onBatchCreated: onBatchCreated),
+    // A dialog can run in its own desktop window or outside the page Scaffold.
+    builder: (_) => DrawerOverlay(
+      child: _ResolveDownloadsDialog(sources: sources, service: service, onBatchCreated: onBatchCreated),
+    ),
   );
   return await dialog.future == true;
 }
@@ -48,7 +51,6 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   bool _cancelled = false;
   bool _submitting = false;
   String? _errorText;
-
   @override
   void initState() {
     super.initState();
@@ -79,8 +81,10 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   }
 
   void _prepareRename(PendingDownload source) {
-    if (source.files.length != 1 || source.isBt || (source.isFtp && source.result!.res.name.isNotEmpty)) return;
-    final original = source.files.single.name;
+    if (source.files.length != 1 || source.isBt || (source.isFtp && source.result!.res.name.isNotEmpty)) {
+      return;
+    }
+    final original = source.fileName(0);
     if (original.isEmpty) return;
     _originalFileName = original;
     var draft = source.options.name;
@@ -112,7 +116,9 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   }
 
   Future<void> _submit() async {
-    if (_submitting || widget.sources.any((source) => source.loading)) return;
+    if (_submitting || widget.sources.any((source) => source.loading || source.invalidSelection)) {
+      return;
+    }
     if (_originalFileName != null) {
       final name = _renameController.text.trim();
       widget.sources.single.options.name = name == _originalFileName ? '' : name;
@@ -149,7 +155,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
     final screen = MediaQuery.sizeOf(context);
     final canCreate =
         !_submitting &&
-        !widget.sources.any((source) => source.loading) &&
+        !widget.sources.any((source) => source.loading || source.invalidSelection) &&
         widget.sources.any((source) => source.hasSelection);
     return AlertDialog(
       barrierColor: Colors.transparent,
@@ -176,9 +182,31 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
             SizedBox(
               height: (screen.height * 0.48).clamp(120.0, 440.0),
               child: IgnorePointer(
-                ignoring: _submitting,
+                ignoring: _submitting || widget.sources.any((s) => s.updating),
                 child: ResolveFileTree(
                   sources: List.of(widget.sources),
+                  onOptionsChanged: () async {
+                    final refresh = Future.wait(widget.sources.map((source) => source.refreshOptions(widget.service)));
+                    setState(() => _errorText = null);
+                    await refresh;
+                    if (!mounted || _cancelled) return;
+                    setState(() {
+                      _errorText = widget.sources.map((s) => s.previewError).whereType<String>().firstOrNull;
+                      if (widget.sources.length != 1) return;
+                      final source = widget.sources.single;
+                      if (source.files.length != 1) {
+                        _originalFileName = null;
+                        return;
+                      }
+                      if (_originalFileName == null) {
+                        _prepareRename(source);
+                        return;
+                      }
+                      final next = widget.sources.single.fileName(0);
+                      if (_renameController.text == _originalFileName) _renameController.text = next;
+                      _originalFileName = next;
+                    });
+                  },
                   onSelectionChanged: (selection) {
                     final selectedBySource = <String, List<int>>{};
                     for (final (sourceId, index) in selection) {

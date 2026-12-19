@@ -7,6 +7,33 @@ import 'package:gopeed/app/rpc/host_rpc_service.dart';
 import 'package:gopeed/app/rpc/server.dart';
 
 void main() {
+  test('legacy create without an ID keeps silent mode and never opens a callback stream', () async {
+    final host = HostRpcService.instance;
+    final calls = <bool>[];
+    final binding = await host.start(
+      binding: const RpcBinding(network: 'tcp', address: '127.0.0.1:0'),
+      onCreate: (task, silent, panel) async {
+        expect(task.req?.url, 'https://example.org/a');
+        expect(panel, isNull);
+        calls.add(silent);
+        return true;
+      },
+      onForward: ({required method, required path, data, query}) async => null,
+    );
+    addTearDown(host.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    for (final silent in [true, false]) {
+      final request = await client.postUrl(Uri.parse('http://${binding.address}/create'));
+      request.headers.set('X-Gopeed-Host-Meta', jsonEncode({'silent': silent}));
+      request.write(jsonEncode(base64Encode(utf8.encode('{"req":{"url":"https://example.org/a"}}'))));
+      final response = await request.close();
+      expect(response.statusCode, 200);
+      expect(await utf8.decoder.bind(response).join(), isEmpty);
+    }
+    expect(calls, [true, false]);
+  });
+
   test('create ACK precedes panel events, and events stop with their own panel', () async {
     final host = HostRpcService.instance;
     final binding = await host.start(

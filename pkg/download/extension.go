@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -168,7 +169,18 @@ func (d *Downloader) UpdateExtensionSettings(identity string, settings map[strin
 	updated := ext.snapshot()
 	for _, setting := range updated.Settings {
 		if value, ok := settings[setting.Name]; ok {
-			setting.Value = tryParse(value, setting.Type)
+			if setting.Multiple {
+				values, err := multiSettingValues(setting, value, true)
+				if err != nil {
+					return err
+				}
+				setting.Value = values
+			} else {
+				if kind := reflect.ValueOf(value).Kind(); kind == reflect.Slice || kind == reflect.Array {
+					return fmt.Errorf("setting %q expects a single value", setting.Name)
+				}
+				setting.Value = tryParse(value, setting.Type)
+			}
 		}
 	}
 	if err := d.storage.Put(bucketExtension, ext.Identity, updated); err != nil {
@@ -191,6 +203,9 @@ func (d *Downloader) SwitchExtension(identity string, status bool) error {
 		return err
 	}
 	ext.Disabled = updated.Disabled
+	if !status {
+		d.dropPreviews(identity)
+	}
 	return nil
 }
 
@@ -219,6 +234,7 @@ func (d *Downloader) DeleteExtension(identity string) error {
 	// remove from extensions
 	for i, e := range d.extensions {
 		if e.Identity == identity {
+			d.dropPreviews(identity)
 			d.extensions = append(d.extensions[:i], d.extensions[i+1:]...)
 			break
 		}
@@ -365,25 +381,40 @@ func (d *Downloader) parseExtensionByPath(path string) (*Extension, error) {
 	return &ext, nil
 }
 
-func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, err error) {
-	err = doTrigger(d,
+func (d *Downloader) triggerOnResolve(req *base.Request) (*base.Resource, error) {
+	return d.resolveWithExtensions(req, d.GetExtensions(), nil)
+}
+
+func (d *Downloader) resolveWithExtensions(req *base.Request, extensions []*Extension, p *filePreview) (res *base.Resource, err error) {
+	err = doTrigger(d, extensions,
 		EventOnResolve,
 		req,
 		&OnResolveContext{
 			Req: req,
 		},
 		func(ext *Extension, gopeed *Instance, ctx *OnResolveContext) {
-			// Validate resource structure
-			if ctx.Res != nil && len(ctx.Res.Files) > 0 {
+			if ctx.Res == nil {
+				return
+			}
+			if len(ctx.Res.Files) > 0 {
 				if err := ctx.Res.Validate(); err != nil {
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
 				}
-				// The target volume is unknown until task preparation.
-				ctx.Res.Name = util.ReplaceInvalidFilename(ctx.Res.Name)
-				for _, file := range ctx.Res.Files {
-					file.Name = util.ReplaceInvalidFilename(file.Name)
+				if p != nil {
+					p.captureResource(ctx.Res, req, gopeed.session, ext.Identity)
 				}
+				ctx.Res.OnOptionsChange = nil
+				for i, file := range ctx.Res.Files {
+					c := *file
+					c.Req = file.Req.WithResolveDefaults(req)
+					if p != nil {
+						p.capture(file, &c, gopeed.session, ext.Identity)
+					}
+					c.OnOptionsChange = nil
+					ctx.Res.Files[i] = &c
+				}
+				ctx.Res.SanitizeExtensionResult()
 				ensureResourceRequestRawURLs(req, ctx.Res)
 				ctx.Res.CalcSize(nil)
 			}
@@ -393,8 +424,41 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 	return
 }
 
+func (d *Downloader) resolveTaskExtensions(task base.ResolveTask, p *filePreview) (*base.Resource, error) {
+	req := task.Req
+	identity := req.ExtensionConfig().Identity
+	if identity == "" {
+		if req.BrowserAnchor() != nil {
+			return nil, errors.New("browser anchor requires an extension identity")
+		}
+		return d.resolveWithExtensions(req, d.GetExtensions(), p)
+	}
+	if err := req.Validate(); err != nil {
+		return nil, err
+	}
+	ext, err := d.GetExtension(identity)
+	if err != nil || ext.Disabled {
+		return nil, ErrExtensionNotFound
+	}
+	if req.BrowserAnchor() != nil {
+		req, err = ext.browserRequest(req)
+		if err != nil {
+			return nil, err
+		}
+	}
+	res, err := d.resolveWithExtensions(req, []*Extension{ext}, p)
+	if err == nil && res != nil && req.BrowserAnchor() != nil {
+		for _, file := range res.Files {
+			if err := file.Req.Validate(); err != nil {
+				return nil, fmt.Errorf("invalid file %q: %w", file.Name, err)
+			}
+		}
+	}
+	return res, err
+}
+
 func (d *Downloader) triggerOnStart(task *Task) error {
-	return doTrigger(d,
+	return doTrigger(d, d.GetExtensions(),
 		EventOnStart,
 		task.Meta.Req,
 		&OnStartContext{
@@ -413,7 +477,7 @@ func (d *Downloader) triggerOnStart(task *Task) error {
 }
 
 func (d *Downloader) triggerOnError(task *Task, err error) {
-	doTrigger(d,
+	doTrigger(d, d.GetExtensions(),
 		EventOnError,
 		task.Meta.Req,
 		&OnErrorContext{
@@ -425,7 +489,7 @@ func (d *Downloader) triggerOnError(task *Task, err error) {
 }
 
 func (d *Downloader) triggerOnDone(task *Task) {
-	doTrigger(d,
+	doTrigger(d, d.GetExtensions(),
 		EventOnDone,
 		task.Meta.Req,
 		&OnDoneContext{
@@ -435,18 +499,16 @@ func (d *Downloader) triggerOnDone(task *Task) {
 	)
 }
 
-func doTrigger[T any](d *Downloader, event ActivationEvent, req *base.Request, ctx T, handler func(ext *Extension, gopeed *Instance, ctx T)) error {
-	// init extension global object
-	gopeed := &Instance{
-		Events: make(InstanceEvents),
-	}
+func doTrigger[T any](d *Downloader, extensions []*Extension, event ActivationEvent, req *base.Request, ctx T, handler func(ext *Extension, gopeed *Instance, ctx T)) error {
 	var err error
-	for _, ext := range d.GetExtensions() {
+	for _, ext := range extensions {
 		if ext.Disabled {
 			continue
 		}
 		for _, script := range ext.Scripts {
 			if script.match(event, req) {
+				// A retained file callback must keep its own script environment.
+				gopeed := &Instance{Events: make(InstanceEvents)}
 				gopeed.Info = NewExtensionInfo(ext)
 				gopeed.Logger = newInstanceLogger(ext, d.ExtensionLogger)
 				gopeed.Settings = parseSettings(ext.Settings)
@@ -486,6 +548,7 @@ func doTrigger[T any](d *Downloader, event ActivationEvent, req *base.Request, c
 							session.Close()
 						}
 					}()
+					gopeed.session = session
 					gopeed.Runtime = &InstanceRuntime{
 						WebView: d.newExtensionWebViewRuntime(session, ext.buildIdentity()),
 					}
@@ -544,9 +607,10 @@ type Extension struct {
 	// Homepage homepage url
 	Homepage string `json:"homepage"`
 	// Repository git repository info
-	Repository *Repository `json:"repository"`
-	Scripts    []*Script   `json:"scripts"`
-	Settings   []*Setting  `json:"settings"`
+	Repository *Repository       `json:"repository"`
+	Scripts    []*Script         `json:"scripts"`
+	Browser    *ExtensionBrowser `json:"browser,omitempty"`
+	Settings   []*Setting        `json:"settings"`
 	// Disabled if true, this extension will be ignored
 	Disabled bool `json:"disabled"`
 
@@ -569,6 +633,9 @@ func (e *Extension) snapshot() *Extension {
 	for _, setting := range e.Settings {
 		if setting != nil {
 			copy := *setting
+			if values, ok := setting.Value.([]any); ok {
+				copy.Value = slices.Clone(values)
+			}
 			ext.Settings = append(ext.Settings, &copy)
 		}
 	}
@@ -587,10 +654,20 @@ func (e *Extension) validate() error {
 		if setting == nil {
 			return fmt.Errorf("invalid extension setting")
 		}
+		if setting.Multiple {
+			if err := validateMultiSetting(setting); err != nil {
+				return err
+			}
+		}
 	}
 	for _, script := range e.Scripts {
 		if script == nil || !filepath.IsLocal(script.Entry) {
 			return fmt.Errorf("invalid extension script entry")
+		}
+	}
+	if e.Browser != nil {
+		if err := e.Browser.validate(e.Scripts); err != nil {
+			return err
 		}
 	}
 	if e.Title == "" {
@@ -636,49 +713,23 @@ func (e *Extension) update(newExt *Extension) error {
 	e.Homepage = newExt.Homepage
 	e.Repository = newExt.Repository
 	e.Scripts = newExt.Scripts
-	// merge settings
-	// if new setting not exist in old settings, append it
-	for _, newSetting := range newExt.Settings {
-		var exist bool
-		for _, setting := range e.Settings {
-			if setting.Name == newSetting.Name {
-				exist = true
-				break
-			}
-		}
-		if !exist {
-			e.Settings = append(e.Settings, newSetting)
-		}
+	e.Browser = newExt.Browser
+	// Adopt the new manifest, retaining values compatible with the new definitions.
+	previous := make(map[string]*Setting, len(e.Settings))
+	for _, setting := range e.Settings {
+		previous[setting.Name] = setting
 	}
-	// if old setting not exist in new settings, remove it
-	for i := 0; i < len(e.Settings); i++ {
-		var exist bool
-		for _, setting := range newExt.Settings {
-			if setting.Name == e.Settings[i].Name {
-				exist = true
-				break
+	e.Settings = make([]*Setting, 0, len(newExt.Settings))
+	for _, definition := range newExt.Settings {
+		setting := *definition
+		if old := previous[setting.Name]; old != nil && old.Type == setting.Type {
+			if setting.Multiple {
+				setting.Value = mergeMultiSetting(old, &setting)
+			} else if !old.Multiple {
+				setting.Value = old.Value
 			}
 		}
-		if !exist {
-			e.Settings = append(e.Settings[:i], e.Settings[i+1:]...)
-			i--
-		}
-	}
-	// if new setting exist in old settings, update it
-	for _, newSetting := range newExt.Settings {
-		for _, setting := range e.Settings {
-			if setting.Name == newSetting.Name {
-				setting.Title = newSetting.Title
-				setting.Description = newSetting.Description
-				setting.Options = newSetting.Options
-				// if type changed, reset value
-				if setting.Type != newSetting.Type {
-					setting.Type = newSetting.Type
-					setting.Value = newSetting.Value
-				}
-				break
-			}
-		}
+		e.Settings = append(e.Settings, &setting)
 	}
 	e.UpdatedAt = time.Now()
 	return nil
@@ -736,34 +787,20 @@ type Match struct {
 	Labels []string `json:"labels"`
 }
 
-type SettingType string
+// Keep the public manifest types compatible with existing API clients.
+type SettingType = base.SettingType
+type Setting = base.Setting
+type Option = base.Option
 
 const (
-	SettingTypeString  SettingType = "string"
-	SettingTypeNumber  SettingType = "number"
-	SettingTypeBoolean SettingType = "boolean"
+	SettingTypeString  = base.SettingTypeString
+	SettingTypeNumber  = base.SettingTypeNumber
+	SettingTypeBoolean = base.SettingTypeBoolean
 )
-
-type Setting struct {
-	Name        string `json:"name"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Required    bool   `json:"required"`
-	// setting type
-	Type SettingType `json:"type"`
-	// setting value
-	Value any `json:"value"`
-	//Multiple bool      `json:"multiple"`
-	Options []*Option `json:"options"`
-}
-
-type Option struct {
-	Label string `json:"label"`
-	Value any    `json:"value"`
-}
 
 // Instance inject to js context when extension script is activated
 type Instance struct {
+	session  *engineSession
 	Events   InstanceEvents   `json:"events"`
 	Info     *ExtensionInfo   `json:"info"`
 	Logger   *InstanceLogger  `json:"logger"`
@@ -949,11 +986,13 @@ func (t *OnErrorExtensionTask) Continue() error {
 func parseSettings(settings []*Setting) map[string]any {
 	m := make(map[string]any)
 	for _, s := range settings {
-		var val any
-		if s.Value != nil {
-			val = s.Value
+		if s.Multiple {
+			// Scripts may mutate their own array without changing the stored preferences.
+			values, _ := s.Value.([]any)
+			m[s.Name] = append([]any{}, values...)
+		} else {
+			m[s.Name] = tryParse(s.Value, s.Type)
 		}
-		m[s.Name] = tryParse(val, s.Type)
 	}
 	return m
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
@@ -81,6 +82,15 @@ func loadExtension(d *download.Downloader, dir string, overrides kvFlag) error {
 	settings := make(map[string]any, len(overrides))
 	for key, value := range overrides {
 		settings[key] = value
+	}
+	for _, field := range ext.Settings {
+		if raw, ok := overrides[field.Name]; ok && field.Multiple {
+			var choices []any
+			if err := json.Unmarshal([]byte(raw), &choices); err != nil || choices == nil {
+				return fmt.Errorf("--setting %s requires a JSON array", field.Name)
+			}
+			settings[field.Name] = choices
+		}
 	}
 	return d.UpdateExtensionSettings(ext.Identity, settings)
 }

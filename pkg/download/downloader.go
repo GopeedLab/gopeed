@@ -104,6 +104,7 @@ type Progress struct {
 }
 
 type Downloader struct {
+	previews            sync.Map
 	backgroundCtx       context.Context
 	cancelBackground    context.CancelFunc
 	protocolJobs        *protocolScheduler
@@ -630,7 +631,14 @@ func (d *Downloader) Resolve(req *base.Request) (*ResolveResult, error) {
 
 // ResolveWithID lets a preview cancel before metadata is available. Clients
 // that do not supply an ID retain the server-generated resource ID behavior.
-func (d *Downloader) ResolveWithID(id string, req *base.Request) (rr *ResolveResult, err error) {
+func (d *Downloader) ResolveWithID(id string, req *base.Request) (*ResolveResult, error) {
+	return d.ResolveTask(base.ResolveTask{ID: id, Req: req})
+}
+
+// ResolveTask scopes extension dispatch by identity. Fallback controls only
+// the protocol resolver, never whether other extensions may run.
+func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err error) {
+	id, req := task.ID, task.Req
 	if id == "" {
 		id, err = gonanoid.New()
 		if err != nil {
@@ -663,12 +671,29 @@ func (d *Downloader) ResolveWithID(id string, req *base.Request) (rr *ResolveRes
 		}
 	}()
 	ensureRequestRawURL(req)
-	res, err := d.triggerOnResolve(req)
+	p := newFilePreview(d)
+	defer func() {
+		if p.id == "" {
+			p.close()
+		}
+	}()
+	res, err := d.resolveTaskExtensions(task, p)
 	if err != nil {
 		return nil, err
 	}
 	if res != nil && len(res.Files) > 0 {
-		return &ResolveResult{Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}, nil
+		if err := p.open(d, res); err != nil {
+			return nil, err
+		}
+		return &ResolveResult{PreviewID: p.id, Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}, nil
+	}
+	if req.ExtensionConfig().Fallback != nil && !*req.Extension.Fallback {
+		return nil, errors.New("no extension returned downloadable files")
+	}
+	if req.BrowserAnchor() != nil {
+		// Browser credentials are for the selected resolver only. A generic
+		// fetcher must not inherit them when the resolver declines the link.
+		req = &base.Request{URL: req.URL, RawURL: req.URL}
 	}
 	f, err := d.buildFetcher(req.URL)
 	if err != nil {
@@ -778,6 +803,10 @@ func (d *Downloader) CreateDirect(req *base.Request, opts *base.Options) (taskId
 }
 
 func (d *Downloader) createDirect(req *base.Request, opts *base.Options, groupID string) (taskId string, err error) {
+	if err := req.Validate(); err != nil {
+		return "", err
+	}
+
 	ensureRequestRawURL(req)
 	var fetcher fetcher.Fetcher
 	fetcher, err = d.buildFetcher(req.URL)
@@ -1615,12 +1644,14 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 		return result, nil
 	}
 
-	result.Total = task.Meta.Res.Size
 	if task.fetcher == nil {
+		result.Total = task.Meta.Res.Size
 		return result, nil
 	}
 
 	fileProgress := task.fetcher.Progress()
+	defer task.lockResource()()
+	result.Total = task.Meta.Res.Size
 	var selectedFiles []int
 	if task.Meta.Opts != nil {
 		selectedFiles = task.Meta.Opts.SelectFiles
@@ -1720,6 +1751,7 @@ func (d *Downloader) Close() error {
 		return nil
 	}
 	d.cancelBackground()
+	d.dropPreviews("")
 	d.closeResolvedResources()
 	d.waitForExtensionGit()
 	if d.protocolJobs != nil {
@@ -2241,7 +2273,7 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 		task.lock.Unlock()
 		return
 	}
-	if !d.markTaskError(task, err) {
+	if !d.markTaskError(task, err, resetFetcher) {
 		task.lock.Unlock()
 		return
 	}
@@ -2977,7 +3009,7 @@ func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher
 	return true
 }
 
-func (d *Downloader) markTaskError(task *Task, err error) bool {
+func (d *Downloader) markTaskError(task *Task, err error, sourceFailed bool) bool {
 	if task == nil || task.statusLock == nil {
 		return false
 	}
@@ -2985,6 +3017,17 @@ func (d *Downloader) markTaskError(task *Task, err error) bool {
 	defer task.statusLock.Unlock()
 	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning {
 		return false
+	}
+	// A failed stream can end the local HTTP response cleanly. The bytes
+	// produced before the upstream failure are not the final file size.
+	if sourceFailed && d.blob != nil && task.Meta != nil && task.Meta.Req != nil && task.Meta.Res != nil && task.Meta.Opts != nil {
+		if meta, e := d.blob.Metadata(task.Meta.Req.URL); e == nil && meta.Size <= 0 {
+			size := max(int64(0), task.Meta.Opts.Size)
+			task.Meta.Res.Size = size
+			if files := task.Meta.Res.Files; len(files) == 1 && files[0] != nil {
+				files[0].Size = size
+			}
+		}
 	}
 	task.fail(err)
 	task.runGeneration++
