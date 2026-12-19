@@ -15,6 +15,9 @@ func TestParseFilenameMatchesExactParameter(t *testing.T) {
 		{"escaped backslash in preceding parameter", `attachment; note="text\\"; filename*=UTF-8''release%2520.zip`, "release%20.zip"},
 		{"extended filename takes precedence", "attachment; filename=release.zip; filename*=UTF-8''preview.zip", "preview.zip"},
 		{"Latin-1 extended filename", "attachment; filename=cafe.txt; filename*=iso-8859-1'fr'caf%E9%2Bnotes.txt", "café+notes.txt"},
+		{"adjacent encoded words", `attachment; filename="=?UTF-8?Q?caf=C3=A9?= =?UTF-8?Q?_notes.pdf?="`, "café notes.pdf"},
+		{"UTF8 aliases with plain extension", `attachment; filename="=?UTF8?B?5rWL?= =?UTF8?B?6K+V?=.zip"`, "测试.zip"},
+		{"invalid encoded word", `attachment; filename="=?UTF8?B?%21?="`, "=?UTF8?B?!?="},
 		{"fallback matches the full name", "attachment; x-filename=preview.zip; filename= release notes.zip", "release notes.zip"},
 	}
 	for _, tt := range tests {
