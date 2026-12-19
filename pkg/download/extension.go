@@ -379,6 +379,7 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
 				}
+				stripDuplicateResourceFolder(ctx.Res)
 				// The target volume is unknown until task preparation.
 				ctx.Res.Name = util.ReplaceInvalidFilename(ctx.Res.Name)
 				for _, file := range ctx.Res.Files {
@@ -391,6 +392,43 @@ func (d *Downloader) triggerOnResolve(req *base.Request) (res *base.Resource, er
 		},
 	)
 	return
+}
+
+// stripDuplicateResourceFolder removes a single leading file path segment that
+// repeats the resource folder name. Resource file paths are relative to
+// res.Name by convention (see Resource.Name and FileInfo.Path in
+// pkg/base/model.go), so extensions that report a share title as the folder name
+// and also include the same folder in each file path would otherwise nest the
+// folder twice in the preview tree and in the download directory. Only the first
+// repeated segment is removed; any deeper repetition is left to the caller.
+func stripDuplicateResourceFolder(res *base.Resource) {
+	folder := strings.TrimSpace(res.Name)
+	if folder == "" {
+		return
+	}
+	// File paths are already sanitized by some extensions, so keep the raw name
+	// first and fall back to the sanitized name for matching.
+	folders := []string{folder}
+	if sanitized := util.ReplaceInvalidFilename(folder); sanitized != folder {
+		folders = append(folders, sanitized)
+	}
+	for _, file := range res.Files {
+		if file == nil {
+			continue
+		}
+		filePath := strings.Trim(strings.ReplaceAll(file.Path, "\\", "/"), "/")
+		for _, candidate := range folders {
+			prefix := candidate + "/"
+			if filePath == candidate {
+				file.Path = ""
+				break
+			}
+			if strings.HasPrefix(filePath, prefix) {
+				file.Path = strings.TrimPrefix(filePath, prefix)
+				break
+			}
+		}
+	}
 }
 
 func (d *Downloader) triggerOnStart(task *Task) error {

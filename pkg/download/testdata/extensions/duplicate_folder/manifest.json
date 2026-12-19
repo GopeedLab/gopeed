@@ -1,0 +1,16 @@
+{
+  "name": "duplicate_folder",
+  "title": "gopeed extension duplicate folder test",
+  "version": "0.0.1",
+  "scripts": [
+    {
+      "event": "onResolve",
+      "match": {
+        "urls": [
+          "*://example.com/share*"
+        ]
+      },
+      "entry": "index.js"
+    }
+  ]
+}
