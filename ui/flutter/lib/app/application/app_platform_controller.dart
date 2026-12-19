@@ -171,6 +171,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         await windowManager.minimize();
       case StartupWindowAction.hide:
         await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: true);
+        AppWindowBootstrap.maximizeOnFirstShow(extra.windowState);
     }
   }
 

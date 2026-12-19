@@ -79,6 +79,27 @@ void main() {
     expect(calls.map((call) => call.method), contains('maximize'));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets(
+    'a hidden start maximizes the window when it is first shown',
+    (tester) async {
+      Future<void> emit(String eventName) => messenger.handlePlatformMessage(
+        windowChannel.name,
+        windowChannel.codec.encodeMethodCall(MethodCall('onEvent', {'eventName': eventName})),
+        (_) {},
+      );
+      Iterable<String> maximizeCalls() => calls.map((call) => call.method).where((method) => method == 'maximize');
+
+      AppWindowBootstrap.maximizeOnFirstShow(WindowStateConfig(isMaximized: true));
+      await emit('focus');
+      expect(maximizeCalls(), isEmpty);
+
+      await emit('show');
+      await emit('show');
+      expect(maximizeCalls(), hasLength(1));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('a failed startup shows the main window', (tester) async {
     await AppWindowBootstrap.setupMainWindow();
     await tester.pump();
