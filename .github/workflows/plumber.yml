@@ -1,0 +1,37 @@
+name: plumber
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plumber-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plumber:
+    name: Check workflow security
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Plumber reads the workflow states and one run log to tell what the job tokens can write
+      actions: read
+      # Uploads the findings to Code Scanning
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: getplumber/plumber@v0.7.37
+        with:
+          min-points: 85
+          # Pull requests from forks get a read-only token, Code Scanning refuses their upload
+          upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
