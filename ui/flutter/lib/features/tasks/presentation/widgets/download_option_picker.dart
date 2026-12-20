@@ -176,7 +176,11 @@ class DownloadOptionPicker extends StatelessWidget {
                           size: 14,
                           color: state.unavailable ? palette.textSecondary : palette.error,
                         ),
-                      Expanded(child: _control(state)),
+                      Expanded(
+                        child: batch && state.setting.type == SettingType.boolean
+                            ? Align(alignment: Alignment.centerRight, child: _control(state))
+                            : _control(state),
+                      ),
                     ],
                   ),
                 ),

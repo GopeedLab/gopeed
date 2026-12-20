@@ -111,6 +111,9 @@ void main() {
       expect(find.byKey(const ValueKey('resolve-check-folder:a')), findsNothing);
       expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsNothing);
       expect(find.text('Bilibili'), findsOneWidget);
+      final toggle = find.byType(Switch);
+      final picker = find.byKey(const ValueKey('resolve-options-folder:a'));
+      expect(tester.getTopRight(toggle).dx, closeTo(tester.getTopRight(picker).dx, 1));
       expect(find.text('Danmaku'), findsOneWidget);
       expect(
         tester.getCenter(find.text('Danmaku')).dy,
