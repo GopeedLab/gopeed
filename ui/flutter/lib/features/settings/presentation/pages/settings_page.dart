@@ -367,12 +367,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               title: context.l10n.general,
               child: _SettingsGroup(
                 children: [
-                  SettingsItem(
-                    title: context.l10n.browserExtension,
-                    subtitle: context.l10n.browserExtensionDescription,
-                    child: _BrowserExtensionLinks(onOpen: _openBrowserExtension),
-                  ),
-                  if (Util.isWindows() || Util.isLinux())
+                  if (!Util.isFlatpak())
+                    SettingsItem(
+                      title: context.l10n.browserExtension,
+                      subtitle: context.l10n.browserExtensionDescription,
+                      child: _BrowserExtensionLinks(onOpen: _openBrowserExtension),
+                    ),
+                  if (Util.isWindows() || (Util.isLinux() && !Util.isFlatpak()))
                     SettingsItem(
                       title: context.l10n.launchAtStartup,
                       child: shad.Switch(

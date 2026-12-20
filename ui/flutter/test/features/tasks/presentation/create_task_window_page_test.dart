@@ -696,6 +696,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final cancel = tester.getRect(find.byKey(const ValueKey('create-task-cancel-button')));
+    final confirm = tester.getRect(find.byKey(const ValueKey('create-task-confirm-button')));
+    expect(cancel.center.dy, confirm.center.dy);
+    expect(confirm.left - cancel.right, 12);
+    expect(confirm.right, tester.getRect(find.byKey(const ValueKey('create-task-actions'))).right - 24);
     await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/video.mp4');
     await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
     await tester.pump();

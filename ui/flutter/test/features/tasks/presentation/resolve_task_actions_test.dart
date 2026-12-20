@@ -61,6 +61,9 @@ void main() {
         final cancelRect = tester.getRect(cancel);
         final createRect = tester.getRect(create);
         expect(cancelRect.size, createRect.size);
+        if (width >= 760) {
+          expect(cancelRect.center.dy, createRect.center.dy);
+        }
         if (cancelRect.center.dy == createRect.center.dy) {
           expect(createRect.left - cancelRect.right, 12);
         } else {

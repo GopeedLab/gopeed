@@ -15,6 +15,8 @@ class AppDesignTokens {
   static const double filterSidebarWidth = 192;
   static const double contentHeaderHeight = 48;
   static const double taskRowHeight = 72;
+  static const double compactTaskIconSize = 32;
+  static const double compactTaskIconGlyphSize = 24;
   static const double controlRadius = 4;
   static const double dialogActionMinWidth = 100;
   static const double dialogBackdropBlur = 5;
@@ -140,9 +142,9 @@ class AppDensity {
     actionIconSize: 16,
     actionButtonSize: 28,
     actionTapTarget: 28,
-    cardPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-    cardIconSize: 32,
-    cardIconGlyphSize: 20,
+    cardPadding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+    cardIconSize: 48,
+    cardIconGlyphSize: 36,
     rowHeight: 36,
     headerButtonSize: 34,
     headerIconSize: 18,
@@ -166,7 +168,7 @@ class AppDensity {
     // The 48 dp touch target around a 32 px icon already supplies 8 px on each
     // side, so the card does not need its own 16 px padding on top of it: the
     // icon keeps 16 px from the card edge and the name gets the room back.
-    cardPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    cardPadding: EdgeInsets.fromLTRB(8, 8, 8, 0),
     cardIconSize: 36,
     cardIconGlyphSize: 22,
     rowHeight: 44,

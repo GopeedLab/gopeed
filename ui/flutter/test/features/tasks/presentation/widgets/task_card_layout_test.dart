@@ -183,6 +183,56 @@ void main() {
     expect(find.text('1.23 MB/s'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+  for (final (platform, width, scale) in [
+    (TargetPlatform.android, 320.0, 1.0),
+    (TargetPlatform.iOS, 390.0, 1.5),
+    (TargetPlatform.macOS, 719.0, 1.0),
+  ]) {
+    testWidgets('completion preserves the compact layout at $width', (tester) async {
+      final size = Size(width, 400);
+      await _pumpCard(tester, size: size, textScale: scale);
+      final card = tester.getRect(find.byType(TaskCard));
+      final icon = tester.getRect(find.byType(TaskCardIcon));
+      final title = tester.getTopLeft(find.byType(MiddleEllipsisText));
+      final meta = tester.getTopLeft(find.text('2.0 GB'));
+      final bar = tester.getRect(find.byType(TaskCardProgressBar));
+      expect(icon.size, const Size.square(AppDesignTokens.compactTaskIconSize));
+      expect(bar.top - icon.bottom, greaterThanOrEqualTo(AppDesignTokens.space8));
+      expect(meta.dy - bar.bottom, greaterThanOrEqualTo(AppDesignTokens.space8));
+
+      await _pumpCard(tester, size: size, textScale: scale, task: _done);
+      expect(find.byType(TaskCardProgressBar), findsNothing);
+      expect(tester.getRect(find.byType(TaskCard)), card);
+      expect(tester.getRect(find.byType(TaskCardIcon)), icon);
+      expect(tester.getTopLeft(find.byType(MiddleEllipsisText)), title);
+      expect(tester.getTopLeft(find.text('2.0 GB')), meta);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets('a failed phone card keeps its error action when the label no longer fits', (tester) async {
+    const failed = TaskRecord(
+      id: 'failed',
+      name: 'archive.zip',
+      status: TaskStatus.failed,
+      downloaded: '1.2 GB',
+      total: '2.0 GB',
+      progress: 0.6,
+      url: 'https://example.com/archive.zip',
+      storagePath: '/downloads/archive.zip',
+      files: [],
+      uploading: false,
+    );
+    await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: failed);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(tester.widget<Text>(find.text('Failed')).style?.decoration, TextDecoration.underline);
+
+    await _pumpCard(tester, size: const Size(320, 400), textScale: 2, task: failed);
+    expect(find.text('2.0 GB'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
   testWidgets('the phone meta line follows the task state', (tester) async {
     await _pumpCard(tester, size: const Size(390, 400), textScale: 1, task: _paused);
     expect(find.text('630 MB'), findsOneWidget);
@@ -376,11 +426,30 @@ void main() {
     expect(meta.bottom, lessThanOrEqualTo(rect.bottom - 4));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
+  testWidgets(
+    'desktop completion hides progress without moving the title, icon or metadata',
+    (tester) async {
+      await _pumpCard(tester, size: const Size(1280, 400), textScale: 1);
+      final title = tester.getRect(find.byType(MiddleEllipsisText));
+      final icon = tester.getRect(find.byType(TaskCardIcon));
+      final meta = tester.getTopLeft(find.text('1.2 GB / 2.0 GB'));
+      expect(find.byType(TaskCardProgressBar), findsOneWidget);
+      await _pumpCard(tester, size: const Size(1280, 400), textScale: 1, task: _done);
+      expect(find.byType(TaskCardProgressBar), findsNothing);
+      expect(tester.getRect(find.byType(TaskCardIcon)), icon);
+      expect(tester.getTopLeft(find.text('2.0 GB')), meta);
+      expect(tester.getRect(find.byType(MiddleEllipsisText)), title);
+      expect(tester.getTopLeft(find.byType(TaskCardIcon)).dy, closeTo(title.top, 2));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('the completed card stays inside its row', (tester) async {
     await _pumpCard(tester, size: const Size(1280, 400), textScale: 1.25, task: _done);
     expect(tester.takeException(), isNull);
     final rect = tester.getRect(find.byType(TaskCard));
     expect(rect.height, greaterThanOrEqualTo(AppDesignTokens.taskRowHeight));
+    expect(tester.getCenter(find.byType(TaskCardIcon)).dy, closeTo(rect.center.dy, 0.5));
     final meta = tester.getRect(find.text('2.0 GB'));
     expect(meta.bottom, lessThanOrEqualTo(rect.bottom));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

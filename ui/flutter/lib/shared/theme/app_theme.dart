@@ -14,21 +14,44 @@ class AppTheme {
   // UI font the deterministic fallback for Chinese text.
   static const _windowsFontFamilyFallback = <String>['Microsoft YaHei UI'];
 
-  static bool get _usesWindowsFontFallback => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  // Minimal Linux installs (arm64 Ubuntu images, containers) may not ship any
+  // CJK font, so Flutter's automatic fallback renders Chinese as tofu boxes.
+  // List the common Noto CJK, Source Han Sans, WenQuanYi, and Droid families
+  // explicitly; the deb package depends on fonts-noto-cjk so the first entry
+  // resolves on stock Ubuntu.
+  static const _linuxFontFamilyFallback = <String>[
+    'Noto Sans CJK SC',
+    'Noto Sans CJK TC',
+    'Noto Sans CJK HK',
+    'Noto Sans CJK JP',
+    'Noto Sans CJK KR',
+    'Source Han Sans SC',
+    'Source Han Sans CN',
+    'WenQuanYi Zen Hei',
+    'WenQuanYi Micro Hei',
+    'Droid Sans Fallback',
+  ];
+
+  static List<String>? get _fontFamilyFallback {
+    if (kIsWeb) return null;
+    return switch (defaultTargetPlatform) {
+      TargetPlatform.windows => _windowsFontFamilyFallback,
+      TargetPlatform.linux => _linuxFontFamilyFallback,
+      _ => null,
+    };
+  }
 
   static shad.Typography _typography() {
     if (defaultTargetPlatform == TargetPlatform.android) return _androidTypography;
 
     const typography = shad.Typography.geist();
-    if (!_usesWindowsFontFallback) return typography;
+    final fallback = _fontFamilyFallback;
+    if (fallback == null) return typography;
 
     return typography.copyWith(
       // Do not pass `package` here: Flutter prefixes every fallback family
       // with the package name when it is set, including system font names.
-      sans: () => const TextStyle(
-        fontFamily: 'packages/shadcn_flutter/GeistSans',
-        fontFamilyFallback: _windowsFontFamilyFallback,
-      ),
+      sans: () => TextStyle(fontFamily: 'packages/shadcn_flutter/GeistSans', fontFamilyFallback: fallback),
     );
   }
 
@@ -104,13 +127,12 @@ class AppTheme {
       ),
       useMaterial3: true,
     );
+    final fallback = _fontFamilyFallback;
     return theme.copyWith(
       extensions: <material.ThemeExtension<dynamic>>[palette],
-      textTheme: _usesWindowsFontFallback
-          ? theme.textTheme.apply(fontFamilyFallback: _windowsFontFamilyFallback)
-          : theme.textTheme,
-      primaryTextTheme: _usesWindowsFontFallback
-          ? theme.primaryTextTheme.apply(fontFamilyFallback: _windowsFontFamilyFallback)
+      textTheme: fallback != null ? theme.textTheme.apply(fontFamilyFallback: fallback) : theme.textTheme,
+      primaryTextTheme: fallback != null
+          ? theme.primaryTextTheme.apply(fontFamilyFallback: fallback)
           : theme.primaryTextTheme,
     );
   }

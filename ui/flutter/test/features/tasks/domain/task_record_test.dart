@@ -285,12 +285,33 @@ void main() {
     final task = buildTask([], 3)..protocol = api.Protocol.http;
     task.progress.speed = 2;
     final record = TaskRecord.fromApi(task);
-    expect(record.progress, 1);
+    expect(record.progress, 0.99);
     expect(record.status, TaskStatus.downloading);
     expect(record.downloadedBytes, 10);
     expect(record.totalBytes, 3);
     expect(record.remainingSeconds, isNull);
-    expect(const TaskFileNode(path: '', name: 'video.mp4', sizeBytes: 3, downloadedBytes: 10).progress, 1);
+    expect(const TaskFileNode(path: '', name: 'video.mp4', sizeBytes: 3, downloadedBytes: 10).progress, 0.99);
+  });
+
+  test('reaching the displayed total does not imply completion', () {
+    final task = buildTask([], 10, protocol: 'http');
+    expect(TaskRecord.fromApi(task).progress, 0.99);
+    task.progress.downloaded = 11;
+    task.meta.res!.size = 11;
+    expect(TaskRecord.fromApi(task).progress, 0.99);
+    task.status = api.Status.done;
+    expect(TaskRecord.fromApi(task).progress, 1);
+  });
+
+  test('only finished tasks and groups show 100 percent', () {
+    final task = groupTestTask('full', parentId: 'group', size: 100, downloaded: 100);
+    for (final status in [api.Status.running, api.Status.pause, api.Status.error, api.Status.done]) {
+      task.status = status;
+      final group = taskRecordsFromApi([task]).single;
+      final expected = status == api.Status.done ? 1.0 : 0.99;
+      expect(group.progress, expected);
+      expect(group.members.single.progress, expected);
+    }
   });
 
   test('queued task uses the creation estimate until a resolved size is available', () {

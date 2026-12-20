@@ -4326,7 +4326,7 @@ void main() {
     expect(find.text('Downloaded'), findsNothing);
   });
 
-  testWidgets('failed task icons occupy the footer status slot and reveal the reason on hover or touch', (tester) async {
+  testWidgets('failed task labels occupy the footer status slot and reveal the reason on hover or touch', (tester) async {
     const task = TaskRecord(
       id: 'failed-card',
       name: 'failed.zip',
@@ -4364,11 +4364,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final indicator = find.byIcon(Icons.error_outline_rounded);
+      final indicator = find.text('Failed');
       expect(indicator, findsOneWidget);
       final errorCenter = tester.getCenter(indicator);
       // The phone footer is the two-value layout: the total size starts the
-      // line, the error icon ends it and no rate is shown.
+      // line, the failure label ends it and no rate is shown.
       final phone = width < 720;
       final left = find.text(phone ? '100 B' : '50 B / 100 B');
       expect(errorCenter.dy, tester.getCenter(left).dy);
@@ -4378,8 +4378,7 @@ void main() {
         expect(errorCenter.dx, greaterThan(tester.getRect(left).right));
       }
       expect(errorCenter.dy, greaterThan(tester.getRect(find.byIcon(Icons.delete_outline)).bottom));
-      expect(errorCenter.dx, closeTo(tester.getCenter(find.byIcon(Icons.delete_outline)).dx, 0.5));
-      expect(find.text('Failed'), findsNothing);
+      expect(tester.getRect(indicator).right, closeTo(tester.getRect(find.byType(TaskProgressBar)).right, 0.5));
       expect(find.text('Connection failed'), findsNothing);
       expect(find.text('Connection refused'), findsNothing);
       if (phone) {
