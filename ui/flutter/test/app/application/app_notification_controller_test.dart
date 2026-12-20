@@ -68,15 +68,13 @@ void main() {
   List<Map<dynamic, dynamic>> shownNotifications() =>
       calls.where((call) => call.method == 'show').map((call) => call.arguments as Map).toList();
 
-  test('only Linux builds with the Flathub channel use the notification portal', () {
-    if (const String.fromEnvironment('UPDATE_CHANNEL') == 'linuxFlathub') {
-      expect(updateChannel, UpdateChannel.linuxFlathub);
-      expect(usesFlatpakNotifications(isLinux: true, channel: updateChannel), isTrue);
-    }
-    for (final channel in [null, ...UpdateChannel.values]) {
-      expect(usesFlatpakNotifications(isLinux: true, channel: channel), channel == UpdateChannel.linuxFlathub);
-      expect(usesFlatpakNotifications(isLinux: false, channel: channel), isFalse);
-    }
+  test('only Linux builds on the Flathub channel use the notification portal', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final isFlatpak = Platform.isLinux && Platform.environment.containsKey('FLATPAK_ID');
+    final flathubChannel = isFlatpak || const String.fromEnvironment('UPDATE_CHANNEL') == 'linuxFlathub';
+    expect(updateChannel == UpdateChannel.linuxFlathub, flathubChannel);
+    expect(container.read(flatpakNotificationsProvider) != null, Platform.isLinux && flathubChannel);
   });
 
   test('Flatpak routes task notifications and clicks through the portal only', () async {
@@ -96,12 +94,13 @@ void main() {
     expect(calls, isEmpty);
     final sent = notifications.sent;
     expect(sent.map((n) => n.body), ['single', 'folder', 'failed']);
-    expect(sent[0].actions, ['open_file', 'open_folder']);
-    expect(sent[1].actions, ['open_folder']);
+    expect(sent[0].actions, ['open-file', 'open-folder']);
+    expect(sent[1].actions, ['open-folder']);
     expect(sent[2].actions, isEmpty);
-    notifications.click(sent[1].id, 'open_file'); // Not offered on a folder.
-    notifications.click(sent[1].id, 'open_folder');
-    notifications.click(sent[0].id, 'open_file');
+    notifications.click(sent[1].id, 'open-file'); // Not offered on a folder.
+    notifications.click(sent[1].id, 'open-folder');
+    notifications.click(sent[0].id, 'open_file'); // Only the portal key is accepted.
+    notifications.click(sent[0].id, 'open-file');
     notifications.click(sent[2].id, 'default');
     await pumpEventQueue();
     expect(notifier.openedFiles, ['/downloads/archive.zip']);

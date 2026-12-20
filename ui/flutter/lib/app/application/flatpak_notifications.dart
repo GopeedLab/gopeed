@@ -8,11 +8,10 @@ import '../../util/log_util.dart';
 import '../../util/updater.dart';
 import '../../util/util.dart';
 
-bool usesFlatpakNotifications({required bool isLinux, required UpdateChannel? channel}) =>
-    isLinux && channel == UpdateChannel.linuxFlathub;
+const _defaultAction = 'default';
 
 final flatpakNotificationsProvider = Provider<FlatpakNotifications?>((ref) {
-  if (!usesFlatpakNotifications(isLinux: Util.isLinux(), channel: updateChannel)) return null;
+  if (!Util.isLinux() || updateChannel != UpdateChannel.linuxFlathub) return null;
   final notifications = FlatpakNotifications(XdgDesktopPortalClient.new);
   ref.onDispose(() => unawaited(notifications.close()));
   return notifications;
@@ -26,7 +25,10 @@ class FlatpakNotifications {
   final XdgDesktopPortalClient Function() _createClient;
   XdgDesktopPortalClient? _client;
   final _pending =
-      <String, ({String payload, Set<String> actions, Future<void> Function(NotificationResponse) onResponse})>{};
+      <
+        String,
+        ({String payload, Map<String, String> actionKeys, Future<void> Function(NotificationResponse) onResponse})
+      >{};
   StreamSubscription<XdgNotificationActionInvokedEvent>? _subscription;
   final _session = DateTime.now().microsecondsSinceEpoch;
   int _nextId = 0;
@@ -42,15 +44,17 @@ class FlatpakNotifications {
     _subscription ??= portal.actionInvoked.listen(
       (event) async {
         final pending = _pending[event.id];
-        if (pending == null || !pending.actions.contains(event.action)) return;
+        if (pending == null) return;
+        final actionKey = pending.actionKeys[event.action];
+        if (actionKey == null) return;
         _pending.remove(event.id);
         try {
           await pending.onResponse(
             NotificationResponse(
-              notificationResponseType: event.action == 'default'
+              notificationResponseType: event.action == _defaultAction
                   ? NotificationResponseType.selectedNotification
                   : NotificationResponseType.selectedNotificationAction,
-              actionId: event.action,
+              actionId: actionKey,
               payload: pending.payload,
             ),
           );
@@ -64,16 +68,19 @@ class FlatpakNotifications {
     );
 
     final id = 'gopeed-$_session-${_nextId++}';
-    _pending[id] = (payload: payload, actions: {'default', for (final a in actions) a.key}, onResponse: onResponse);
+    final buttons = <XdgNotificationButton>[];
+    final actionKeys = {_defaultAction: _defaultAction};
+    for (final action in actions) {
+      // GTK's GAction names permit hyphens. Keep the controller's existing keys
+      // local and only accept the action names sent with this notification.
+      final portalAction = action.key.replaceAll('_', '-');
+      actionKeys[portalAction] = action.key;
+      buttons.add(XdgNotificationButton(label: action.label, action: portalAction));
+    }
+    _pending[id] = (payload: payload, actionKeys: actionKeys, onResponse: onResponse);
     if (_pending.length > 256) _pending.remove(_pending.keys.first);
     try {
-      await portal.addNotification(
-        id,
-        title: title,
-        body: body,
-        defaultAction: 'default',
-        buttons: [for (final a in actions) XdgNotificationButton(label: a.label, action: a.key)],
-      );
+      await portal.addNotification(id, title: title, body: body, defaultAction: _defaultAction, buttons: buttons);
     } catch (_) {
       _pending.remove(id);
       rethrow;

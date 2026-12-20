@@ -32,6 +32,7 @@ enum UpdateChannel {
 const _channelEnv = String.fromEnvironment('UPDATE_CHANNEL');
 
 UpdateChannel? get updateChannel {
+  if (Util.isFlatpak()) return UpdateChannel.linuxFlathub;
   for (final channel in UpdateChannel.values) {
     if (channel.name == _channelEnv) return channel;
   }
@@ -94,7 +95,7 @@ String localizedReleaseNotes(String fullChangeLog, String languageCode) {
 
 typedef UpdateProgressCallback = void Function(int received, int total);
 
-/// Downloads and applies [versionInfo] using the build-time release channel.
+/// Downloads and applies [versionInfo] using the release channel.
 /// Store-distributed and unsupported channels safely open the release page.
 Future<void> updateApp(
   VersionInfo versionInfo, {

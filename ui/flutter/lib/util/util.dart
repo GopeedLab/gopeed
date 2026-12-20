@@ -86,6 +86,8 @@ class Util {
     return !kIsWeb && Platform.isWindows;
   }
 
+  static bool isFlatpak() => isLinux() && Platform.environment.containsKey('FLATPAK_ID');
+
   static bool isMacos() {
     return !kIsWeb && Platform.isMacOS;
   }
