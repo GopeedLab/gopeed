@@ -40,6 +40,7 @@ dependencies:
   google_fonts: ^6.3.2
   shadcn_flutter: 0.0.53
   flutter_riverpod: ^3.0.3
+  xdg_desktop_portal: ^0.1.14
   dio: ^5.9.0
   json_annotation: ^4.12.0
   ffi: ^2.1.3

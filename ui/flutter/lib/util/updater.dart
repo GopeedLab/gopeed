@@ -50,7 +50,7 @@ String get _updaterBinaryName => 'updater${Util.isWindows() ? '.exe' : ''}';
 /// treat a missing asset as recoverable; [updateApp] falls back to the release
 /// page when the helper is unavailable.
 Future<void> installUpdater() async {
-  if (!Util.isDesktop()) return;
+  if (!Util.isDesktop() || updateChannel == UpdateChannel.linuxFlathub) return;
   await Util.installAsset(
     'assets/exec/$_updaterBinaryName',
     await Util.homePathJoin(_updaterBinaryName),
@@ -121,7 +121,6 @@ Future<void> updateApp(
     case UpdateChannel.windowsInstaller:
     case UpdateChannel.windowsPortable:
     case UpdateChannel.macosDmg:
-    case UpdateChannel.linuxFlathub:
     case UpdateChannel.linuxSnap:
     case UpdateChannel.linuxDeb:
       final updaterPath = await Util.homePathJoin(_updaterBinaryName);
@@ -143,6 +142,8 @@ Future<void> updateApp(
       ]);
     case UpdateChannel.androidApk:
       await InstallPlugin.installApk(assetPath);
+    // The sandbox cannot start a host terminal to run flatpak update.
+    case UpdateChannel.linuxFlathub:
     case UpdateChannel.linuxAppImage:
     case UpdateChannel.linuxRpm:
     case UpdateChannel.iosIpa:
