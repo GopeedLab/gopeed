@@ -137,7 +137,7 @@
   "extensionInstalled": "설치됨",
   "extensionCanUpdate": "업데이트 가능",
   "extensionInstall": "설치",
-  "extensionLoadLocal": "로컬 폴더 설치",
+  "extensionLoadLocal": "로컬 폴더에서 설치",
   "extensionFilterAll": "전체",
   "extensionFilterMarket": "스토어",
   "extensionFilterInstalled": "설치됨",
