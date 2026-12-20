@@ -128,6 +128,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
             directoryLabels: _labels,
             initialExpandedDepth: 2,
             keyPrefix: 'resolve-tree',
+            middleEllipsis: true,
             iconWidgetBuilder: _sourceIcon,
             iconSize: _hasThumbnails ? 40 : 18,
             rowHeight: _hasOptions || _hasThumbnails

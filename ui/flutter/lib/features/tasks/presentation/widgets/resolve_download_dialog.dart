@@ -188,7 +188,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
     );
     return AlertDialog(
       barrierColor: Colors.transparent,
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.symmetric(horizontal: screen.width < 360 ? 8 : 18, vertical: 18),
       title: Row(
         children: [
           Text(context.l10n.resolvedFiles, maxLines: 1, overflow: TextOverflow.ellipsis),

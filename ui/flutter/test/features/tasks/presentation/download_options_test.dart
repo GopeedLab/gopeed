@@ -11,6 +11,7 @@ import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/gopeed_capability.dart';
 import 'package:gopeed/features/tasks/application/pending_download.dart';
+import 'package:gopeed/shared/widgets/app_tooltip.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' show AlertDialog, Icons, Select, Switch;
 
 import 'resolve_download_dialog_test.dart' show open, pending;
@@ -503,11 +504,14 @@ void main() {
         expect(source.fileName(1), 'P2.360p.mp4');
         await choose(tester, 'file:video:1', '480P');
         expect(source.selected, {0, 1});
-        await tester.tap(find.text('P2.480p.mp4'));
+        final name = find.byKey(const ValueKey('resolve-tree-name-scroll-file:video:1'));
+        final tooltip = tester.widget<AppTooltip>(find.descendant(of: name, matching: find.byType(AppTooltip)));
+        expect(tooltip.message, 'P2.480p.mp4');
+        await tester.tap(name);
         await tester.pumpAndSettle();
         expect(source.selected, {0});
         expect(find.byKey(const ValueKey('resolve-options-file:video:1')), findsNothing);
-        await tester.tap(find.text('P2.480p.mp4'));
+        await tester.tap(name);
         await tester.pumpAndSettle();
         expect(source.fileName(1), 'P2.480p.mp4');
         await choose(tester, 'file:video:1', '360P');

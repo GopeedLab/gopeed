@@ -3896,7 +3896,11 @@ void main() {
     final scrollable = find.descendant(of: horizontalScroll, matching: find.byType(Scrollable));
     final position = tester.state<ScrollableState>(scrollable).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    final nameLeftBefore = tester.getRect(find.text(longName)).left;
+    final shortened = find.byWidgetPredicate((widget) =>
+        widget is Text && (widget.data?.startsWith('this-') ?? false) &&
+        widget.data!.contains('…') && widget.data!.endsWith('.gz'));
+    expect(shortened, findsOneWidget);
+    final nameLeftBefore = tester.getRect(shortened).left;
     final trailingLeftBefore = tester.getRect(trailing).left;
 
     await tester.drag(find.byKey(const ValueKey('resolve-tree-horizontal-scrollbar')), const Offset(-120, 0));
