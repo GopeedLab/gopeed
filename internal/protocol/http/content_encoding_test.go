@@ -5,6 +5,7 @@ import (
 	"compress/flate"
 	"compress/gzip"
 	"compress/zlib"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -144,5 +145,89 @@ func TestFetcherContentEncodingRetry(t *testing.T) {
 	got, err := os.ReadFile(filepath.Join(dir, "output.bin"))
 	if err != nil || !bytes.Equal(got, data) || attempts.Load() < 2 {
 		t.Fatalf("saved %d attempts %d err %v", len(got), attempts.Load(), err)
+	}
+}
+
+func TestContentEncodingOuterGzipTrailer(t *testing.T) {
+	data := bytes.Repeat([]byte("hello"), 500)
+	for _, inner := range []string{"deflate", "zstd"} {
+		wire := encodedFixture(t, "gzip", encodedFixture(t, inner, data))
+		corrupt := bytes.Clone(wire)
+		corrupt[len(corrupt)-8] ^= 1 // Flip one bit of the outer CRC32.
+		for _, tc := range []struct {
+			name    string
+			body    []byte
+			wantErr error
+		}{
+			{"complete", wire, nil},
+			{"truncated", wire[:len(wire)-8], io.ErrUnexpectedEOF},
+			{"corrupt", corrupt, gzip.ErrChecksum},
+		} {
+			t.Run(inner+"/"+tc.name, func(t *testing.T) {
+				resp := &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Encoding": {inner + ", gzip"}},
+					Body:       io.NopCloser(bytes.NewReader(tc.body)),
+				}
+				if err := decodeResponse(resp); err != nil {
+					t.Fatal(err)
+				}
+				defer resp.Body.Close()
+				got, err := io.ReadAll(resp.Body)
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("got %v, want %v", err, tc.wantErr)
+				}
+				if err == nil && !bytes.Equal(got, data) {
+					t.Fatal("decoded content differs from original")
+				}
+			})
+		}
+	}
+}
+
+func TestFetcherContentEncodingPauseResume(t *testing.T) {
+	data := []byte("fresh response")
+	wire := encodedFixture(t, "gzip", data)
+	prefix := encodedFixture(t, "gzip", bytes.Repeat([]byte("old"), 65536))
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Range"); got != "" {
+			t.Errorf("unexpected Range %q for encoded response", got)
+		}
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Accept-Ranges", "bytes")
+		w.Header().Set("ETag", `"test"`)
+		if requests.Add(1) == 1 {
+			w.Write(prefix[:len(prefix)-8])
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		}
+		w.Write(wire)
+	}))
+	defer server.Close()
+	defer server.CloseClientConnections()
+	f := buildFetcher()
+	defer f.Close()
+	dir := t.TempDir()
+	f.Meta().Opts = &base.Options{Path: dir, Name: "output.bin"}
+	if err := f.Resolve(&base.Request{URL: server.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "decoded bytes before pause", func() bool {
+		return f.Progress()[0] > int64(len(data))
+	})
+	if err := f.Pause(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	waitDownload(t, f, filepath.Join(dir, "output.bin"), data)
+	if requests.Load() != 2 || f.meta.Res.Size != int64(len(data)) {
+		t.Fatalf("requests=%d size=%d", requests.Load(), f.meta.Res.Size)
 	}
 }

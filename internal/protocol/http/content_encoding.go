@@ -63,6 +63,23 @@ type decodedBody struct {
 	mu      sync.Mutex
 	reader  io.Reader
 	closers []io.Closer
+	outer   []*codingReader
+}
+
+// An inner decoder may consume the final bytes but ignore a simultaneous
+// checksum or truncation error. Preserve that error until the final EOF check.
+type codingReader struct {
+	io.Reader
+	err error
+}
+
+func (r *codingReader) Read(p []byte) (int, error) {
+	if r.err != nil {
+		return 0, r.err
+	}
+	n, err := r.Reader.Read(p)
+	r.err = err
+	return n, err
 }
 
 func (b *decodedBody) Read(p []byte) (int, error) {
@@ -72,7 +89,7 @@ func (b *decodedBody) Read(p []byte) (int, error) {
 	// cancellation and read timeout as the rest of the body.
 	if b.reader == nil {
 		var r io.Reader = b.source
-		for _, coding := range b.codings {
+		for i, coding := range b.codings {
 			var err error
 			switch coding {
 			case "gzip", "x-gzip":
@@ -94,10 +111,29 @@ func (b *decodedBody) Read(p []byte) (int, error) {
 			if closer, ok := r.(io.Closer); ok {
 				b.closers = append(b.closers, closer)
 			}
+			if i < len(b.codings)-1 {
+				layer := &codingReader{Reader: r}
+				b.outer = append(b.outer, layer)
+				r = layer
+			}
 		}
 		b.reader = r
 	}
-	return b.reader.Read(p)
+	n, err := b.reader.Read(p)
+	if err == io.EOF {
+		// Check each remaining trailer from the inside out. Do not drain
+		// arbitrary trailing data after the inner stream has ended.
+		for i := len(b.outer) - 1; i >= 0; i-- {
+			var extra [1]byte
+			if _, e := io.ReadFull(b.outer[i], extra[:]); e != io.EOF {
+				if e == nil {
+					e = fmt.Errorf("trailing data after HTTP %s stream", b.codings[i+1])
+				}
+				return n, e
+			}
+		}
+	}
+	return n, err
 }
 
 func (b *decodedBody) Close() error {
