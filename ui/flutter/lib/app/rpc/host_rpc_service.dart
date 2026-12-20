@@ -32,6 +32,7 @@ class HostRpcService {
 
   Future<RpcBinding> start({
     required HostCreateHandler onCreate,
+    required Future<void> Function(String? route) onShow,
     required HostForwardHandler onForward,
     RpcBinding? binding,
   }) async {
@@ -41,6 +42,14 @@ class HostRpcService {
     _server = await startRpcServer(
       binding: binding,
       routes: {
+        '/show': (ctx) async {
+          final route = (await ctx.readJSON())['route'];
+          if (route != null && !const {'/', '/tasks', '/extensions', '/settings'}.contains(route)) {
+            await ctx.writeError('Unsupported app route', 400);
+            return;
+          }
+          await onShow(route as String?);
+        },
         '/create': (ctx) async {
           final meta = ctx.request.headers['X-Gopeed-Host-Meta']?.firstOrNull ?? '{}';
           final jsonMeta = jsonDecode(meta);

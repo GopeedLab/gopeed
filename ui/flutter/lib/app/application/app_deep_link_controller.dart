@@ -111,21 +111,15 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
       return;
     }
 
-    // Allow only the task list and a single task ID, never an arbitrary route.
-    await _go(gopeedTaskLocation(uri) ?? '/');
+    await _go('/');
   }
 
   Future<void> _openCreate(CreateTask? createTask) => AppRouter.openCreateTask(createTask: createTask);
 
   Future<void> _go(String route) async {
     if (Util.isDesktop()) {
-      if (await windowManager.isMinimized()) await windowManager.restore();
       await windowManager.show();
       await windowManager.focus();
-    }
-    if (route == '/tasks') {
-      AppRouter.showDownloadingTasks();
-      return;
     }
     final context = AppRouter.rootNavigatorKey.currentContext;
     if (context != null && context.mounted) {
@@ -151,15 +145,6 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
     }
     throw ArgumentError.value(uri, 'uri', 'Unsupported task URI scheme');
   }
-}
-
-String? gopeedTaskLocation(Uri uri) {
-  if (uri.scheme != 'gopeed' || uri.authority.isNotEmpty || !uri.hasAbsolutePath) return null;
-  final parts = uri.pathSegments;
-  if (parts.isEmpty || parts.first != 'tasks') return null;
-  if (parts.length == 1) return '/tasks';
-  if (parts.length != 2 || !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(parts.last)) return null;
-  return '/tasks/${parts.last}';
 }
 
 /// Picks the actionable URI from content received through the platform share UI.

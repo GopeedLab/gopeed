@@ -111,6 +111,19 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 		err = wakeup(message.ctx, silent)
 		return
 	},
+	// Show an existing desktop window via IPC only. Unlike wakeup, this
+	// user-facing action must never launch a URL scheme handler.
+	"show": func(message *Message) (any, error) {
+		resp, err := postToFlutter(message.ctx, "/show", message.Params, nil, 5*time.Second)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("desktop show: %s", resp.Status)
+		}
+		return nil, nil
+	},
 	"create": func(message *Message) (data any, err error) {
 		buf, err := message.Params.MarshalJSON()
 		if err != nil {

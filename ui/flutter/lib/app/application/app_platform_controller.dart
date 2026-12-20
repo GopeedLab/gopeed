@@ -238,6 +238,12 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   Future<void> _initHostRpc() async {
     final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
     await HostRpcService.instance.start(
+      onShow: (route) async {
+        if (route == null) return _showMainWindow();
+        if (route != '/tasks') return _go(route);
+        await _showMainWindow();
+        await ref.read(appCapabilitiesProvider).navigation.showDownloadingTasks();
+      },
       onCreate: (createTask, silent, panel) async {
         final pendingUpdate = ref.read(pendingUpdateTaskProvider);
         if (pendingUpdate != null && createTask.req != null) {

@@ -18,6 +18,7 @@ void main() {
         calls.add(silent);
         return true;
       },
+      onShow: (_) async {},
       onForward: ({required method, required path, data, query}) async => null,
     );
     addTearDown(host.stop);
@@ -45,6 +46,7 @@ void main() {
         }
         return true;
       },
+      onShow: (_) async {},
       onForward: ({required method, required path, data, query}) async => null,
     );
     addTearDown(host.stop);
@@ -78,12 +80,35 @@ void main() {
     expect(await lines.moveNext(), isFalse);
   });
 
+  test('show focuses the main window with an optional allowed route', () async {
+    final host = HostRpcService.instance;
+    final calls = <String?>[];
+    final binding = await host.start(
+      binding: const RpcBinding(network: 'tcp', address: '127.0.0.1:0'),
+      onShow: (route) async => calls.add(route),
+      onCreate: (_, _, _) async => throw StateError('Unexpected create'),
+      onForward: ({required path, required method, data, query}) async => throw StateError('Unexpected REST'),
+    );
+    addTearDown(host.stop);
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    for (final route in [null, '/tasks', '/extensions', '/settings', '/create', '/tasks/id', 'https://example.org']) {
+      final req = await client.postUrl(Uri.parse('http://${binding.address}/show'));
+      req.write(jsonEncode({'route': ?route}));
+      final response = await req.close();
+      await response.drain<void>();
+      expect(response.statusCode, [null, '/tasks', '/extensions', '/settings'].contains(route) ? 200 : 400);
+    }
+    expect(calls, [null, '/tasks', '/extensions', '/settings']);
+  });
+
   test('desktop forwards JSON, query keys and business errors across its IPC HTTP handler', () async {
     final calls = <String>[];
     final host = HostRpcService.instance;
     final binding = await host.start(
       binding: const RpcBinding(network: 'tcp', address: '127.0.0.1:0'),
       onCreate: (_, _, _) async => false,
+      onShow: (_) async {},
       onForward: ({required path, required method, data, query}) async {
         calls.add(method);
         expect(path, '/api/v1/extensions/test%2Fextension/settings?id=a&id=b');
