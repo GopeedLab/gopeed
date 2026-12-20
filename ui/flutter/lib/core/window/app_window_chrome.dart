@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'app_window_platform.dart';
+
 abstract final class AppWindowChrome {
   static bool get isDesktopWindow =>
       !kIsWeb &&
@@ -33,5 +35,20 @@ abstract final class AppWindowChrome {
         platform == TargetPlatform.linux;
   }
 
-  static bool get clipsRoundedCorners => !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  static bool get clipsRoundedCorners => clipsRoundedCornersFor(
+    web: kIsWeb,
+    platform: defaultTargetPlatform,
+    operatingSystemVersion: currentOperatingSystemVersion,
+  );
+
+  /// Windows 10's DWM has no native rounded corners or transparent compositing,
+  /// so clipping there exposes uncomposited corners (#1812). Only Windows 11
+  /// (build 22000+) can render the rounded frame seen on macOS.
+  static bool clipsRoundedCornersFor({
+    required bool web,
+    required TargetPlatform platform,
+    required String? operatingSystemVersion,
+  }) {
+    return !web && platform == TargetPlatform.windows && supportsRoundedWindowCorners(operatingSystemVersion);
+  }
 }

@@ -41,7 +41,7 @@ class CreateTaskActionButtons extends StatelessWidget {
           // 68 px box breaks the label in the middle of a word.
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: _actionContentWidth),
-            child: Center(child: Text(cancelLabel, maxLines: 1, softWrap: false)),
+            child: Center(widthFactor: 1, child: Text(cancelLabel, maxLines: 1, softWrap: false)),
           ),
         ),
         AppLoadingButton(
@@ -51,7 +51,7 @@ class CreateTaskActionButtons extends StatelessWidget {
           variant: AppLoadingButtonVariant.primary,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: _actionContentWidth),
-            child: Center(child: Text(submitLabel, maxLines: 1, softWrap: false)),
+            child: Center(widthFactor: 1, child: Text(submitLabel, maxLines: 1, softWrap: false)),
           ),
         ),
       ],

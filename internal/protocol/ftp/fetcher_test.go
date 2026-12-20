@@ -384,13 +384,26 @@ func TestBadCertRejectedByDefault(t *testing.T) {
 }
 
 func TestSegmentsUseRest(t *testing.T) {
-	srv := StartFTPServer(t, ServerOptions{})
-	srv.ReadDelay.Store(int64(time.Millisecond))
+	// Hold each transfer until all four workers own a segment. A fast
+	// worker could otherwise finish and take a second one before login.
+	const workers = 4
+	var started atomic.Int32
+	ready := make(chan struct{})
+	srv := StartFTPServer(t, ServerOptions{BeforeRetr: func() {
+		if started.Add(1) == workers {
+			close(ready)
+		}
+		select {
+		case <-ready:
+		case <-time.After(10 * time.Second):
+			t.Errorf("only %d transfers started", started.Load())
+		}
+	}})
 	size := 8 * mib
 	want := srv.WriteFile(t, "big.bin", RandomBytes(size, 7))
 
 	f := buildFetcher(testManager(srv))
-	resolveTask(t, f, ftpURL(srv, "ftp", "", "big.bin"), &pftp.OptsExtra{Connections: 4})
+	resolveTask(t, f, ftpURL(srv, "ftp", "", "big.bin"), &pftp.OptsExtra{Connections: workers})
 	startAndWait(t, f)
 	checkFile(t, f.Meta().SingleFilepath(), want)
 
@@ -405,8 +418,14 @@ func TestSegmentsUseRest(t *testing.T) {
 			t.Fatalf("REST offset %d out of range", off)
 		}
 	}
-	if got := len(ftpStats(t, f).Connections); got != 4 {
-		t.Fatalf("stats report %d connections, want 4", got)
+	connections := ftpStats(t, f).Connections
+	if len(connections) != workers {
+		t.Fatalf("stats report %d connections, want %d", len(connections), workers)
+	}
+	for _, conn := range connections {
+		if conn.Downloaded != int64(size/workers) {
+			t.Fatalf("connection downloaded %d bytes, want %d", conn.Downloaded, size/workers)
+		}
 	}
 }
 
