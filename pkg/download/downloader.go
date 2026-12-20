@@ -681,7 +681,11 @@ func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err 
 		if err := p.open(d, res); err != nil {
 			return nil, err
 		}
-		return &ResolveResult{PreviewID: p.id, Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}, nil
+		result := &ResolveResult{PreviewID: p.id, Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}
+		if len(res.Options) > 0 {
+			result.ExtensionIdentity, result.ExtensionTitle = p.providerIdentity, p.providerTitle
+		}
+		return result, nil
 	}
 	if req.ExtensionConfig().Fallback != nil && !*req.Extension.Fallback {
 		return nil, errors.New("no extension returned downloadable files")

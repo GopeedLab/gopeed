@@ -43,6 +43,8 @@ type fileHook struct {
 	session *engineSession
 }
 type filePreview struct {
+	providerIdentity, providerTitle string
+
 	id        string
 	mu        sync.Mutex
 	ctx       context.Context

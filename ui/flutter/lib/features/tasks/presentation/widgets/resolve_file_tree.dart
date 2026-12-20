@@ -84,9 +84,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
       }
       final files = source.files.isEmpty ? [FileInfo(name: source.name)] : source.files;
       // A non-empty resource name is a real directory, even for one file.
-      final hasRoot = source.result!.res.name.trim().isNotEmpty || source.hasBatchOptions;
-      _hasOptions |= source.hasBatchOptions;
-      _optionWidth = math.max(_optionWidth, DownloadOptionPicker.inlineWidth(source.result!.res.options));
+      final hasRoot = source.result!.res.name.trim().isNotEmpty;
       if (hasRoot) _labels[source.id] = source.name;
       for (final entry in files.indexed) {
         final key = (source.id, entry.$1);
@@ -126,7 +124,6 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
         Expanded(
           child: FileTreeView<PendingFileKey>(
             items: _treeItems,
-            fixedRoot: widget.sources.length == 1 && widget.sources.single.hasBatchOptions,
             directoryLabels: _labels,
             initialExpandedDepth: 2,
             keyPrefix: 'resolve-tree',
@@ -187,17 +184,15 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
 
   Widget _optionPicker(BuildContext context, FileTreeNode<PendingFileKey> node) {
     final key = node.item?.data;
-    final source = key == null ? _sourcesByRootKey[node.key] : _sourcesById[key.$1];
-    if (source == null ||
-        source.created ||
-        (key == null ? !source.hasBatchOptions : key.$2 < 0 || !source.hasFileOptions(key.$2))) {
+    if (key == null || !_selected.contains(key)) return const SizedBox.shrink();
+    final source = _sourcesById[key.$1];
+    if (source == null || source.created || key.$2 < 0 || !source.hasFileOptions(key.$2)) {
       return const SizedBox.shrink();
     }
-    if (key != null && !_selected.contains(key)) return const SizedBox.shrink();
     return DownloadOptionPicker(
       key: ValueKey('resolve-options-${node.key}'),
       source: source,
-      index: key?.$2,
+      index: key.$2,
       onChanged: () {
         setState(_rebuildTreeItems);
         widget.onOptionsChanged?.call();

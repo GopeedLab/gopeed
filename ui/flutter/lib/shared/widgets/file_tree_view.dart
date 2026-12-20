@@ -67,7 +67,6 @@ class FileTreeView<T> extends StatefulWidget {
   const FileTreeView({
     super.key,
     required this.items,
-    this.fixedRoot = false,
     this.headerLeading,
     this.leadingBuilder,
     this.iconBuilder,
@@ -87,7 +86,6 @@ class FileTreeView<T> extends StatefulWidget {
     this.directoryLabels = const {},
   });
 
-  final bool fixedRoot;
   final List<FileTreeItem<T>> items;
   final Map<String, String> directoryLabels;
   final Widget? headerLeading;
@@ -199,13 +197,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
       label,
       () => _measureLabelWidth(label, style: labelStyle, textDirection: textDirection, textScaler: textScaler),
     );
-    // A resource options row is a fixed group header, not a path component.
-    var visibleNodes = _nodes;
-    if (widget.fixedRoot && _nodes.length == 1) {
-      final root = _nodes.single as TreeItemNode<FileTreeNode<T>>;
-      visibleNodes = [root.updateChildren([]), ...root.children];
-    }
-    final nameContentWidth = _widestLabelWidth(visibleNodes, measureLabel);
+    final nameContentWidth = _widestLabelWidth(_nodes, measureLabel);
     final fixedNameChrome =
         _treeNodeExpandChrome + widget.iconSize + 4 + (widget.leadingBuilder == null ? 0 : _treeLeadingChrome);
 
@@ -226,7 +218,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
         // Folder expansion must not switch between frozen and scrolling columns.
         final scrollWholeTree = treeWidth < Breakpoints.mobile && !widget.pinTrailingColumn;
         final horizontalOverflow = _horizontalOverflow(
-          visibleNodes,
+          _nodes,
           baseNameViewport:
               treeWidth - _treeHorizontalPadding - trailingColumnWidth - _treeTrailingGap - fixedNameChrome,
           depthIndent: treeItemInset * 3,
@@ -246,7 +238,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
               trailingColumnWidth: trailingColumnWidth,
               onNameSort: () => _toggleSort(_FileTreeSortColumn.name),
               onSizeSort: () => _toggleSort(_FileTreeSortColumn.size),
-              onToggleExpanded: widget.fixedRoot && !visibleNodes.any((n) => n.children.isNotEmpty)
+              onToggleExpanded: !_nodes.any((n) => n.children.isNotEmpty)
                   ? null
                   : _allFoldersExpanded
                   ? _collapseAll
@@ -256,7 +248,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
               child: _nodes.isEmpty
                   ? _FileTreeEmptyState(label: widget.emptyLabel ?? context.l10n.noFiles)
                   : VirtualTreeView<FileTreeNode<T>>(
-                      nodes: visibleNodes,
+                      nodes: _nodes,
                       controller: _scrollController,
                       branchLine: BranchLine.path,
                       rowHeight: widget.rowHeight,
@@ -297,7 +289,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
                       fixedNameChrome +
                       _treeTrailingGap +
                       trailingColumnWidth +
-                      _widestIndentedLabelWidth(visibleNodes, measureLabel, treeItemInset * 3),
+                      _widestIndentedLabelWidth(_nodes, measureLabel, treeItemInset * 3),
                   child: content,
                 )
               : content,
@@ -460,14 +452,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
 
   void _expandAll() => _transitionToTree(_nodes.expandAll());
 
-  void _collapseAll() {
-    final nodes = _nodes.collapseAll();
-    if (widget.fixedRoot && nodes.length == 1) {
-      _transitionToTree([nodes.single.updateState(expanded: true)]);
-      return;
-    }
-    _transitionToTree(nodes);
-  }
+  void _collapseAll() => _transitionToTree(_nodes.collapseAll());
 
   void _transitionToTree(List<TreeNode<FileTreeNode<T>>> nodes) {
     if (_transitioning) return;

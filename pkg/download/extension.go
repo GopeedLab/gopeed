@@ -403,6 +403,7 @@ func (d *Downloader) resolveWithExtensions(req *base.Request, extensions []*Exte
 				}
 				if p != nil {
 					p.captureResource(ctx.Res, req, gopeed.session, ext.Identity)
+					p.providerIdentity, p.providerTitle = ext.Identity, ext.Title
 				}
 				ctx.Res.OnOptionsChange = nil
 				for i, file := range ctx.Res.Files {

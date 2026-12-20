@@ -114,6 +114,9 @@ ctx.res={options:[{name:"dm",title:"Danmaku",type:"boolean",value:false},{name:"
 	}
 	const path = "/api/v1/resolve"
 	res := serviceTestRequest[download.ResolveResult](t, service, "POST", path, map[string]any{"req": map[string]string{"url": "https://example.org/watch"}})
+	if res.ExtensionIdentity == "" || res.ExtensionTitle != "Preview" {
+		t.Fatalf("missing option provider: %+v", res)
+	}
 	if res.PreviewID == "" || res.Res.Files[0].Name != "test720.mp4" {
 		t.Fatalf("%+v", res)
 	}

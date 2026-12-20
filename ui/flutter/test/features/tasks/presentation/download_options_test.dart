@@ -82,6 +82,58 @@ const _inlineThumbnail =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 void main() {
+  for (final width in [320.0, 1024.0]) {
+    testWidgets('group global controls by provider and keep single videos flat at $width', (tester) async {
+      final sources = [pending('a'), pending('b'), pending('c')];
+      final calls = <String>[];
+      final registry = CapabilityRegistry(createAppCapabilityCodecs())
+        ..bind(GopeedMethods.resolve, (input) {
+          final id = input.req!.url.split('/').last;
+          final result = example(count: 1)
+            ..previewId = id
+            ..extensionIdentity = id == 'c' ? 'other' : 'bili'
+            ..extensionTitle = id == 'c' ? 'Other' : 'Bilibili';
+          result.res.files.single.name = '$id.mp4';
+          result.res.options = [Setting(name: 'dm', title: 'Danmaku', type: SettingType.boolean, value: false)];
+          return result;
+        })
+        ..bind(GopeedMethods.updateResolveOptions, (input) {
+          calls.add(input['previewId'] as String);
+          expect(input['batch'], {'dm': true});
+          return <String, dynamic>{
+            'files': [
+              <String, dynamic>{'index': 0, 'name': 'updated.mp4', 'size': 456},
+            ],
+          };
+        });
+      await open(tester, sources, registry, width: width);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('resolve-check-folder:a')), findsNothing);
+      expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsNothing);
+      expect(find.text('Bilibili'), findsOneWidget);
+      expect(find.text('Danmaku'), findsOneWidget);
+      expect(
+        tester.getCenter(find.text('Danmaku')).dy,
+        lessThan(tester.getCenter(find.byKey(const ValueKey('resolve-check-file:a:0'))).dy),
+      );
+      await tester.tap(find.text('Danmaku'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(calls, ['a', 'b']);
+      expect(sources.last.downloadOptions.batch, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('resolve-option-provider')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      await tester.tap(find.text('Other').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Danmaku'));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(calls, ['a', 'b', 'c']);
+    });
+  }
+
   testWidgets(
     'a rejected batch keeps the selected quality and can be retried in place',
     (tester) async {
@@ -509,11 +561,8 @@ void main() {
     expect(source.previewError, isNull);
     expect(source.files.first.size, 456);
     expect(source.creationItems().first.opts!.size, 456);
-    expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsNothing);
-    expect(
-      tester.getTopLeft(find.byKey(const ValueKey('resolve-check-folder:video'))).dx,
-      tester.getTopLeft(find.byKey(const ValueKey('resolve-check-file:video:0'))).dx,
-    );
+    expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsOneWidget);
+    expect(find.byKey(const ValueKey('resolve-check-folder:video')), findsOneWidget);
     expect(find.text('preview.mp4'), findsOneWidget);
     expect(find.text('456 B'), findsOneWidget);
     expect(tester.widget<Text>(find.byKey(const ValueKey('resolve-tree-selected-size'))).data, '579 B');
