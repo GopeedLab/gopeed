@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gopeed/api/model/create_task_batch.dart';
@@ -339,6 +340,42 @@ void main() {
     final files = ResolveResult.fromJson(raw).res.files;
     expect(files.map((file) => file.thumbnail), covers);
     expect(source.creationItems().map((item) => item.toJson()).toString(), isNot(contains('thumbnail')));
+  });
+
+  testWidgets('cover opens on hover or tap without changing selection and closes on scroll', (tester) async {
+    final source = pending('video');
+    final preview = example(count: 24);
+    preview.res.files.first.thumbnail = _inlineThumbnail;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())..bind(GopeedMethods.resolve, (_) => preview);
+    await open(tester, [source], registry, width: 700);
+    await tester.pumpAndSettle();
+    final thumbnail = find.byType(Image).first;
+    final provider = tester.widget<Image>(thumbnail).image;
+    await tester.runAsync(() => precacheImage(provider, tester.element(thumbnail)));
+    await tester.pumpAndSettle();
+    final point = tester.getCenter(thumbnail);
+    final panel = find.byKey(const ValueKey('resolve-cover-preview'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(point);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(panel, findsNothing);
+    await tester.pump(const Duration(milliseconds: 30));
+    expect(panel, findsOneWidget);
+    expect(tester.getSize(panel).width, 320);
+    expect(tester.getTopLeft(panel).dx, greaterThanOrEqualTo(12));
+    await mouse.moveTo(Offset.zero);
+    await tester.pump();
+    expect(panel, findsNothing);
+    await tester.tapAt(point);
+    await tester.pump();
+    expect(panel, findsOneWidget);
+    expect(source.selected, hasLength(24));
+    await tester.dragFrom(point, const Offset(0, -180));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(source.selected, hasLength(24));
   });
 
   testWidgets('a large inline thumbnail renders while a broken one leaves its file selectable', (tester) async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -227,7 +228,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _thumbnail(thumbnail, fallback),
+              _FileThumbnail(key: ValueKey(thumbnail), url: thumbnail, fallback: fallback),
               if (showNumber)
                 Align(
                   alignment: AlignmentDirectional.bottomStart,
@@ -272,29 +273,6 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
               ),
       ),
     );
-  }
-
-  Widget _thumbnail(String url, Widget Function() fallback) {
-    Widget onError(BuildContext context, Object error, StackTrace? stack) => fallback();
-    if (url.startsWith('data:')) {
-      final prefix = RegExp(r'^data:image/(png|jpeg|webp);base64,').firstMatch(url);
-      if (prefix == null) return fallback();
-      try {
-        return Image.memory(
-          base64.decoder.convert(url, prefix.end),
-          fit: BoxFit.cover,
-          cacheWidth: 120,
-          errorBuilder: onError,
-        );
-      } on FormatException {
-        return fallback();
-      }
-    }
-    final uri = Uri.tryParse(url);
-    if (uri != null && uri.isScheme('https') && uri.userInfo.isEmpty && uri.host.isNotEmpty) {
-      return Image.network(url, fit: BoxFit.cover, cacheWidth: 120, errorBuilder: onError);
-    }
-    return fallback();
   }
 
   void _setSelection(Iterable<PendingFileKey> keys, bool selected) {
@@ -514,3 +492,145 @@ const _audioExts = <String>{'mp3', 'flac', 'wav', 'aac', 'm4a', 'ogg', 'ape'};
 const _imageExts = <String>{'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'};
 const _fileTypeFilterButtonWidth = 40.0;
 const _fileTypeFilterDividerWidth = 1.0;
+
+class _FileThumbnail extends StatefulWidget {
+  const _FileThumbnail({super.key, required this.url, required this.fallback});
+
+  final String url;
+  final Widget Function() fallback;
+
+  @override
+  State<_FileThumbnail> createState() => _FileThumbnailState();
+}
+
+class _FileThumbnailState extends State<_FileThumbnail> {
+  final _portal = OverlayPortalController();
+  late final ImageProvider? _image = _provider(widget.url);
+  Timer? _hover;
+  ScrollPosition? _scroll;
+
+  static ImageProvider? _provider(String url) {
+    if (url.startsWith('data:')) {
+      final prefix = RegExp(r'^data:image/(png|jpeg|webp);base64,').firstMatch(url);
+      if (prefix == null) return null;
+      try {
+        return MemoryImage(base64.decoder.convert(url, prefix.end));
+      } on FormatException {
+        return null;
+      }
+    }
+    final uri = Uri.tryParse(url);
+    return uri != null && uri.isScheme('https') && uri.userInfo.isEmpty && uri.host.isNotEmpty
+        ? NetworkImage(url)
+        : null;
+  }
+
+  void _cancel() {
+    _hover?.cancel();
+    _hover = null;
+    _scroll?.removeListener(_hide);
+    _scroll = null;
+  }
+
+  void _hide() {
+    _cancel();
+    if (_portal.isShowing) _portal.hide();
+  }
+
+  void _show({required bool delayed}) {
+    if (_portal.isShowing || (delayed && _hover != null)) return;
+    _cancel();
+    _scroll = Scrollable.maybeOf(context)?.position?..addListener(_hide);
+    if (delayed) {
+      _hover = Timer(const Duration(milliseconds: 220), _portal.show);
+    } else {
+      _portal.show();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _image;
+    if (image == null) return widget.fallback();
+    return Image(
+      image: ResizeImage(image, width: 120),
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => widget.fallback(),
+      frameBuilder: (context, child, frame, _) {
+        if (frame == null) return child;
+        return OverlayPortal.overlayChildLayoutBuilder(
+          controller: _portal,
+          overlayLocation: OverlayChildLocation.rootOverlay,
+          overlayChildBuilder: (context, info) {
+            final anchor = MatrixUtils.transformRect(info.childPaintTransform, Offset.zero & info.childSize);
+            return IgnorePointer(
+              child: CustomSingleChildLayout(
+                delegate: _CoverLayout(anchor),
+                child: Image(
+                  key: const ValueKey('resolve-cover-preview'),
+                  image: ResizeImage(image, width: 640, height: 600, policy: ResizeImagePolicy.fit),
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  frameBuilder: (context, child, frame, _) => frame == null
+                      ? const SizedBox.shrink()
+                      : Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: AppPalette.of(context).cardBg,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x44000000), blurRadius: 30, offset: Offset(0, 8)),
+                            ],
+                          ),
+                          child: child,
+                        ),
+                ),
+              ),
+            );
+          },
+          child: TapRegion(
+            onTapOutside: (_) => _hide(),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.zoomIn,
+              onHover: (_) => _show(delayed: true),
+              onExit: (_) => _hide(),
+              child: GestureDetector(onTap: () => _show(delayed: false), child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CoverLayout extends SingleChildLayoutDelegate {
+  const _CoverLayout(this.anchor);
+  final Rect anchor;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
+    final width = (constraints.maxWidth - 24).clamp(0.0, 320.0);
+    final space = math.max(anchor.top, constraints.maxHeight - anchor.bottom);
+    return BoxConstraints(minWidth: width, maxWidth: width, maxHeight: (space - 20).clamp(0.0, 300.0));
+  }
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final left = (anchor.center.dx - childSize.width / 2).clamp(
+      12.0,
+      math.max(12.0, size.width - childSize.width - 12),
+    );
+    final above = anchor.top >= childSize.height + 20;
+    return Offset(left.toDouble(), above ? anchor.top - childSize.height - 8 : anchor.bottom + 8);
+  }
+
+  @override
+  bool shouldRelayout(_CoverLayout oldDelegate) => anchor != oldDelegate.anchor;
+}

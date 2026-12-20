@@ -138,6 +138,10 @@ App 按批次提交。失败的批次保留选择，可在原弹窗重试。已�
 
 [查看 390 像素宽的文件树](img/extension-native-bilibili-mobile.png)
 
+鼠标在封面上停留 220 毫秒或直接点击封面即可预览大图。预览优先显示在缩略图上方，空间不足时移到下方，可以超出文件树弹窗。移开鼠标、点击其他位置或滚动列表即可收起。预览不会改变文件的勾选状态。
+
+![App 文件树悬停预览](img/extension-native-cover.png)
+
 <details>
 <summary>早期客户端设计原型</summary>
 
