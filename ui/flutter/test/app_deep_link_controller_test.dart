@@ -17,6 +17,20 @@ import 'package:share_handler/share_handler.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('task links allow the list or one safe task identifier', () {
+    expect(gopeedTaskLocation(Uri.parse('gopeed:///tasks')), '/tasks');
+    expect(gopeedTaskLocation(Uri.parse('gopeed:///tasks/aB_1-2?from=web')), '/tasks/aB_1-2');
+    for (final url in [
+      'gopeed://host/tasks/abc',
+      'gopeed:///tasks/a%2Fb',
+      'gopeed:///tasks/a/files',
+      'gopeed:///settings',
+      'https:///tasks',
+    ]) {
+      expect(gopeedTaskLocation(Uri.parse(url)), isNull, reason: url);
+    }
+  });
+
   test('receives initial and subsequent scheme extension URLs with UTF-8 params', () async {
     final originalPlatform = AppLinksPlatform.instance;
     final initialUrl = 'https://github.com/author/扩展';
