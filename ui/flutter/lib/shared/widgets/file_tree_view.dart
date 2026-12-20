@@ -77,6 +77,8 @@ class FileTreeView<T> extends StatefulWidget {
     this.emptyLabel,
     this.showSizeColumn = true,
     this.trailingHeader,
+    this.pinTrailingColumn = false,
+    this.preferredTrailingWidth = 0,
     this.rowHeight = _treeRowHeight,
     this.contentTextStyle,
     this.iconSize = 18,
@@ -96,6 +98,10 @@ class FileTreeView<T> extends StatefulWidget {
   final String? emptyLabel;
   final bool showSizeColumn;
   final Widget? trailingHeader;
+
+  /// Keep interactive controls reachable alongside long names on small screens.
+  final bool pinTrailingColumn;
+  final double preferredTrailingWidth;
   final double rowHeight;
   final TextStyle? contentTextStyle;
   final double iconSize;
@@ -176,9 +182,6 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     final theme = Theme.of(context);
     final treeItemInset = theme.density.baseGap * theme.scaling;
     final hasTrailingColumn = widget.trailingBuilder != null || widget.trailingHeader != null || widget.showSizeColumn;
-    final trailingColumnWidth = hasTrailingColumn
-        ? (widget.trailingBuilder == null ? _treeSizeColumnWidth : _treeCustomTrailingColumnWidth)
-        : 0.0;
     final labelStyle = DefaultTextStyle.of(context).style.merge(widget.contentTextStyle);
     final textDirection = Directionality.of(context);
     final textScaler = MediaQuery.textScalerOf(context);
@@ -201,8 +204,19 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     return LayoutBuilder(
       builder: (context, constraints) {
         final treeWidth = constraints.hasBoundedWidth ? constraints.maxWidth : _treeFallbackWidth;
+        // Keep room for the filename and fixed size cell even in a narrow dialog.
+        final optionBudget = treeWidth >= Breakpoints.mobile
+            ? treeWidth * .44
+            : (treeWidth - _treeSizeColumnWidth - 192).clamp(40.0, _treeCustomTrailingColumnWidth);
+        final trailingColumnWidth = !hasTrailingColumn
+            ? 0.0
+            : widget.trailingBuilder == null
+            ? _treeSizeColumnWidth
+            : !widget.pinTrailingColumn
+            ? _treeCustomTrailingColumnWidth
+            : _treeSizeColumnWidth + math.min(widget.preferredTrailingWidth, optionBudget);
         // Folder expansion must not switch between frozen and scrolling columns.
-        final scrollWholeTree = treeWidth < Breakpoints.mobile;
+        final scrollWholeTree = treeWidth < Breakpoints.mobile && !widget.pinTrailingColumn;
         final horizontalOverflow = _horizontalOverflow(
           _nodes,
           baseNameViewport:
@@ -224,7 +238,11 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
               trailingColumnWidth: trailingColumnWidth,
               onNameSort: () => _toggleSort(_FileTreeSortColumn.name),
               onSizeSort: () => _toggleSort(_FileTreeSortColumn.size),
-              onToggleExpanded: _allFoldersExpanded ? _collapseAll : _expandAll,
+              onToggleExpanded: !_nodes.any((n) => n.children.isNotEmpty)
+                  ? null
+                  : _allFoldersExpanded
+                  ? _collapseAll
+                  : _expandAll,
             ),
             Expanded(
               child: _nodes.isEmpty
@@ -298,11 +316,27 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     final visuallyExpanded = pendingNode?.expanded ?? node.expanded;
     final leading = widget.leadingBuilder?.call(context, data);
     final trailing = widget.trailingBuilder?.call(context, data);
-    final trailingContent =
-        trailing ??
-        (data.size > 0
-            ? Text(Util.fmtByte(data.size), style: contentTextStyle.copyWith(color: palette.textSecondary))
-            : const SizedBox.shrink());
+    final size = data.size > 0
+        ? FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              Util.fmtByte(data.size),
+              maxLines: 1,
+              style: contentTextStyle.copyWith(color: palette.textSecondary),
+            ),
+          )
+        : const SizedBox.shrink();
+    final trailingContent = widget.pinTrailingColumn && widget.showSizeColumn && trailing != null
+        ? Row(
+            children: [
+              Expanded(child: trailing),
+              SizedBox(
+                width: _treeSizeColumnWidth,
+                child: Align(alignment: Alignment.centerRight, child: size),
+              ),
+            ],
+          )
+        : trailing ?? size;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -511,7 +545,7 @@ class _FileTreeToolbar extends StatelessWidget {
   final double trailingColumnWidth;
   final VoidCallback onNameSort;
   final VoidCallback onSizeSort;
-  final VoidCallback onToggleExpanded;
+  final VoidCallback? onToggleExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -522,7 +556,10 @@ class _FileTreeToolbar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _FileTreeExpandToggle(keyPrefix: keyPrefix, expanded: allExpanded, onPressed: onToggleExpanded),
+            if (onToggleExpanded == null)
+              const SizedBox(width: _treeExpandButtonWidth)
+            else
+              _FileTreeExpandToggle(keyPrefix: keyPrefix, expanded: allExpanded, onPressed: onToggleExpanded!),
             const SizedBox(width: _treeExpandLeadingGap),
             if (headerLeading != null) ...[headerLeading!, const SizedBox(width: 8)],
             _FileTreeSortButton(
@@ -532,23 +569,21 @@ class _FileTreeToolbar extends StatelessWidget {
               direction: nameSortDirection,
               onPressed: onNameSort,
             ),
-            const Spacer(),
             if (trailingColumnWidth > 0)
-              SizedBox(
-                width: trailingColumnWidth,
+              Expanded(
                 child: Align(
                   alignment: Alignment.centerRight,
-                  child: trailingHeader != null
-                      ? trailingHeader!
-                      : showSizeColumn
-                      ? _FileTreeSortButton(
-                          keyPrefix: keyPrefix,
-                          sortKey: 'size',
-                          label: context.l10n.size,
-                          direction: sizeSortDirection,
-                          onPressed: onSizeSort,
-                        )
-                      : const SizedBox.shrink(),
+                  child:
+                      trailingHeader ??
+                      (showSizeColumn
+                          ? _FileTreeSortButton(
+                              keyPrefix: keyPrefix,
+                              sortKey: 'size',
+                              label: context.l10n.size,
+                              direction: sizeSortDirection,
+                              onPressed: onSizeSort,
+                            )
+                          : const SizedBox.shrink()),
                 ),
               ),
           ],
@@ -878,8 +913,6 @@ class _BuildNode<T> {
   final FileTreeItem<T>? item;
   final List<_BuildNode<T>> children = [];
 
-  int get size => item?.size ?? children.fold<int>(0, (sum, child) => sum + child.size);
-
   TreeItemNode<FileTreeNode<T>> toTreeItem({int? expandedDepth, int depth = 0}) {
     final childItems = children
         .map((child) => child.toTreeItem(expandedDepth: expandedDepth, depth: depth + 1))
@@ -890,7 +923,7 @@ class _BuildNode<T> {
         key: key,
         label: label,
         leafItems: List.unmodifiable(leaves),
-        size: size,
+        size: leaves.any((leaf) => leaf.size <= 0) ? 0 : leaves.fold<int>(0, (sum, leaf) => sum + leaf.size),
         originalIndex: originalIndex,
         item: item,
       ),

@@ -13,6 +13,7 @@ import '../../l10n/l10n.dart';
 import '../theme/app_palette.dart';
 import 'download_directory_file_stub.dart' if (dart.library.io) 'download_directory_file_io.dart';
 import 'download_directory_host_platform_stub.dart' if (dart.library.io) 'download_directory_host_platform_io.dart';
+import '../widgets/app_dialog.dart';
 
 /// Keeps directory selection compatible with the raw paths consumed by the Go
 /// downloader. Android therefore exposes only paths whose writability can be
@@ -72,9 +73,8 @@ class DownloadDirectoryPicker {
 
     String? errorMessage;
     var checkingDownloads = false;
-    final overlay = const shad.DialogOverlayHandler().show<String?>(
+    final overlay = showAppDialog<String?>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) {
@@ -99,6 +99,7 @@ class DownloadDirectoryPicker {
           }
 
           return shad.AlertDialog(
+            barrierColor: shad.Colors.transparent,
             key: const ValueKey('android-download-directory-dialog'),
             title: Text(dialogContext.l10n.chooseDownloadDirectory),
             content: SizedBox(

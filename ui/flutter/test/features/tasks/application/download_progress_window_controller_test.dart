@@ -93,14 +93,17 @@ void main() {
     expect(windows.opened, ['browser']);
   });
 
-  test('mobile never opens automatic windows', () async {
-    await finishStartup();
-    debugDefaultTargetPlatformOverride = TargetPlatform.android;
-    container.invalidate(downloadProgressWindowControllerProvider);
-    windows = container.read(downloadProgressWindowControllerProvider.notifier) as _Windows;
-    tasks.emit([captured('mobile')]);
-    expect(windows.opened, isEmpty);
-  });
+  for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
+    test('$platform does not open progress windows even with automatic opening enabled', () async {
+      await finishStartup();
+      runtime.enable(true);
+      debugDefaultTargetPlatformOverride = platform;
+      container.invalidate(downloadProgressWindowControllerProvider);
+      windows = container.read(downloadProgressWindowControllerProvider.notifier) as _Windows;
+      tasks.emit([captured('browser')]);
+      expect(windows.opened, isEmpty);
+    });
+  }
 }
 
 class _Windows extends DownloadProgressWindowController {

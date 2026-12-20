@@ -51,6 +51,8 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 	service.routes = []RouteSpec{
 		newRoute(http.MethodGet, "/api/v1/info", service.info),
 		newRoute(http.MethodPost, "/api/v1/resolve", service.resolve),
+		newRoute(http.MethodPost, "/api/v1/resolve/options", service.previewOptions),
+		newRoute(http.MethodDelete, "/api/v1/resolve/preview/{id}", service.releasePreview),
 		newRoute(http.MethodDelete, "/api/v1/resolve/{id}", service.releaseResolve),
 		newRoute(http.MethodPost, "/api/v1/tasks", service.createTask),
 		newRoute(http.MethodPost, "/api/v1/tasks/batch", service.createTaskBatch),
@@ -69,6 +71,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPost, "/api/v1/mirrors/{provider}/candidates", service.mirrorCandidates),
 		newRoute(http.MethodGet, "/api/v1/config", service.getConfig),
 		newRoute(http.MethodPut, "/api/v1/config", service.putConfig),
+		newRoute(http.MethodPost, "/api/v1/extensions/anchors/match", service.matchBrowserAnchors),
 		newRoute(http.MethodPost, "/api/v1/extensions", service.installExtension),
 		newRoute(http.MethodGet, "/api/v1/extensions", service.getExtensions),
 		newRoute(http.MethodGet, "/api/v1/extensions/{identity}", service.getExtension),
@@ -144,13 +147,28 @@ func (s *Service) resolve(ctx *Context) *Response {
 	if response := decodeRequest(ctx.Body, &request); response != nil {
 		return response
 	}
-	result, err := s.Downloader.ResolveWithID(request.ID, request.Req)
+	result, err := s.Downloader.ResolveTask(request)
 	if err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newOKResponse(result)
 }
 
+func (s *Service) previewOptions(ctx *Context) *Response {
+	var input download.PreviewInput
+	if r := decodeRequest(ctx.Body, &input); r != nil {
+		return r
+	}
+	result, err := s.Downloader.PreviewOptions(input)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newOKResponse(result)
+}
+func (s *Service) releasePreview(ctx *Context) *Response {
+	s.Downloader.ReleasePreview(ctx.PathParam("id"))
+	return newOKResponse(nil)
+}
 func (s *Service) releaseResolve(ctx *Context) *Response {
 	if err := s.Downloader.ReleaseResolve(ctx.PathParam("id")); err != nil {
 		return newErrorResponse(err.Error())
@@ -373,6 +391,20 @@ func (s *Service) installExtension(ctx *Context) *Response {
 		return newErrorResponse(err.Error())
 	}
 	return newOKResponse(extension.Identity)
+}
+
+func (s *Service) matchBrowserAnchors(ctx *Context) *Response {
+	var request struct {
+		URL string `json:"url"`
+	}
+	if response := decodeRequest(ctx.Body, &request); response != nil {
+		return response
+	}
+	matches, err := s.Downloader.MatchBrowserAnchors(request.URL)
+	if err != nil {
+		return newErrorResponse(err.Error(), restmodel.CodeInvalidParam)
+	}
+	return newOKResponse(matches)
 }
 
 func (s *Service) getExtensions(_ *Context) *Response {

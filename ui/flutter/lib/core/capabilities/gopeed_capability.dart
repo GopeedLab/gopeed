@@ -16,6 +16,8 @@ abstract final class GopeedMethods {
   static const triggerProtocolJob = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.protocol.job.trigger');
   static const getMirrorCandidates = RpcMethod<Map<String, dynamic>, List<String>>('gopeed.mirrors.candidates');
   static const resolve = RpcMethod<ResolveTask, ResolveResult>('gopeed.resolve');
+  static const updateResolveOptions = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.options');
+  static const releasePreview = RpcMethod<String, RpcUnit>('gopeed.resolve.preview.release');
   static const releaseResolve = RpcMethod<String, RpcUnit>('gopeed.releaseResolve');
   static const createTask = RpcMethod<CreateTask, String>('gopeed.task.create');
   static const createTaskBatch = RpcMethod<CreateTaskBatch, CreateTaskBatchResult>('gopeed.task.createBatch');
@@ -51,6 +53,9 @@ class GopeedService {
   Future<List<String>> getMirrorCandidates(String provider, String url) =>
       _invoker.invoke(GopeedMethods.getMirrorCandidates, {'provider': provider, 'url': url});
   Future<ResolveResult> resolve(ResolveTask request) => _invoker.invoke(GopeedMethods.resolve, request);
+  Future<Map<String, dynamic>> updateResolveOptions(Map<String, dynamic> input) =>
+      _invoker.invoke(GopeedMethods.updateResolveOptions, input);
+  Future<void> releasePreview(String id) async => _invoker.invoke(GopeedMethods.releasePreview, id);
   Future<void> releaseResolve(String id) async => _invoker.invoke(GopeedMethods.releaseResolve, id);
 
   Future<String> createTask(CreateTask request) => _invoker.invoke(GopeedMethods.createTask, request);

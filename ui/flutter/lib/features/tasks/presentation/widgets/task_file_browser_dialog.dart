@@ -10,6 +10,7 @@ import '../../../../util/util.dart';
 import '../../domain/task_record.dart';
 import '../../application/tasks_controller.dart';
 import 'task_file_manager.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 Future<void> browseTaskFiles(BuildContext context, TaskRecord task, {required bool mobile}) async {
   if (mobile && !Util.isWeb()) {
@@ -20,9 +21,8 @@ Future<void> browseTaskFiles(BuildContext context, TaskRecord task, {required bo
 }
 
 Future<void> showTaskFileBrowserDialog(BuildContext context, TaskRecord task) async {
-  final overlay = const shad.DialogOverlayHandler().show<void>(
+  final overlay = showAppDialog<void>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       final viewport = MediaQuery.sizeOf(dialogContext);
@@ -30,6 +30,7 @@ Future<void> showTaskFileBrowserDialog(BuildContext context, TaskRecord task) as
       final dialogHeight = (viewport.height - 160).clamp(180.0, 620.0);
 
       return shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('task-file-browser-dialog'),
         padding: const EdgeInsets.all(20),
         title: SizedBox(

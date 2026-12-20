@@ -18,6 +18,7 @@ import '../../l10n/l10n.dart';
 import '../../util/log_util.dart';
 import '../../util/util.dart';
 import 'app_runtime_controller.dart';
+import 'flatpak_notifications.dart';
 
 final appNotificationControllerProvider = AsyncNotifierProvider<AppNotificationController, AppNotificationState>(
   AppNotificationController.new,
@@ -69,7 +70,7 @@ class AppNotificationState {
 }
 
 class AppNotificationController extends AsyncNotifier<AppNotificationState> {
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  late final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   StreamSubscription<TaskEvent>? _taskEventSubscription;
   var _notificationId = 0;
 
@@ -82,10 +83,14 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
     if (runtime == null || kIsWeb || !Util.isDesktop()) {
       return const AppNotificationState();
     }
-    await _initNotifications(
-      appLocalizationsFor(runtime.downloaderConfig.extra.locale),
-      requestPermissions: runtime.downloaderConfig.extra.desktopNotification,
-    );
+    try {
+      await _initNotifications(
+        appLocalizationsFor(runtime.downloaderConfig.extra.locale),
+        requestPermissions: runtime.downloaderConfig.extra.desktopNotification,
+      );
+    } catch (error, stackTrace) {
+      logger.w('initialize notifications failed', error, stackTrace);
+    }
     _listenTaskEvents();
     ref.onDispose(() {
       unawaited(_taskEventSubscription?.cancel());
@@ -94,6 +99,7 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
   }
 
   Future<void> _initNotifications(AppLocalizations locale, {required bool requestPermissions}) async {
+    if (ref.read(flatpakNotificationsProvider) != null) return;
     // The runtime is watched, so enabling notifications in settings also
     // requests authorization. macOS remembers previously granted/denied access.
     final openFileAction = DarwinNotificationAction.plain(_openFileAction, locale.openFile);
@@ -153,27 +159,31 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
   void _listenTaskEvents() {
     _taskEventSubscription?.cancel();
     _taskEventSubscription = taskEvents.listen((event) async {
-      final runtime = ref.read(appRuntimeControllerProvider).value;
-      if (runtime?.downloaderConfig.extra.desktopNotification == false) return;
-      final locale = appLocalizationsFor(runtime?.downloaderConfig.extra.locale ?? '');
-      switch (event.type) {
-        case TaskEventType.done:
-          await _showNotification(
-            locale: locale,
-            title: locale.notificationTaskDone,
-            body: event.name,
-            taskId: event.taskId,
-            withActions: true,
-          );
-        case TaskEventType.error:
-          // A failed download has no usable output to open, so no buttons.
-          await _showNotification(
-            locale: locale,
-            title: locale.notificationTaskError,
-            body: event.name,
-            taskId: event.taskId,
-            withActions: false,
-          );
+      try {
+        final runtime = ref.read(appRuntimeControllerProvider).value;
+        if (runtime?.downloaderConfig.extra.desktopNotification == false) return;
+        final locale = appLocalizationsFor(runtime?.downloaderConfig.extra.locale ?? '');
+        switch (event.type) {
+          case TaskEventType.done:
+            await _showNotification(
+              locale: locale,
+              title: locale.notificationTaskDone,
+              body: event.name,
+              taskId: event.taskId,
+              withActions: true,
+            );
+          case TaskEventType.error:
+            // A failed download has no usable output to open, so no buttons.
+            await _showNotification(
+              locale: locale,
+              title: locale.notificationTaskError,
+              body: event.name,
+              taskId: event.taskId,
+              withActions: false,
+            );
+        }
+      } catch (error, stackTrace) {
+        logger.w('handle task notification event failed (taskId=${event.taskId})', error, stackTrace);
       }
     });
   }
@@ -185,33 +195,47 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
     required String taskId,
     required bool withActions,
   }) async {
-    final target = withActions ? await resolveTaskTarget(taskId) : null;
-    final payload = target == null ? '' : jsonEncode({'path': target.path});
-    final details = NotificationDetails(
-      macOS: DarwinNotificationDetails(
-        categoryIdentifier: switch (target) {
-          null => null,
-          _ when target.canOpenFile => _categoryDoneSingleFile,
-          _ => _categoryDoneFolder,
-        },
-      ),
-      linux: LinuxNotificationDetails(
-        actions: [
-          if (target != null && target.canOpenFile)
-            LinuxNotificationAction(key: _openFileAction, label: locale.openFile),
-          if (target != null) LinuxNotificationAction(key: _openFolderAction, label: locale.openFolder),
-        ],
-      ),
-      windows: WindowsNotificationDetails(
-        actions: [
-          if (target != null && target.canOpenFile)
-            WindowsAction(content: locale.openFile, arguments: NotificationActionSpec(id: _openFileAction, path: target.path).encode()),
-          if (target != null)
-            WindowsAction(content: locale.openFolder, arguments: NotificationActionSpec(id: _openFolderAction, path: target.path).encode()),
-        ],
-      ),
-    );
-    await _plugin.show(id: _notificationId++, title: title, body: body, notificationDetails: details, payload: payload);
+    try {
+      final target = withActions ? await resolveTaskTarget(taskId) : null;
+      final payload = target == null ? '' : jsonEncode({'path': target.path});
+      final linuxActions = [
+        if (target != null && target.canOpenFile)
+          LinuxNotificationAction(key: _openFileAction, label: locale.openFile),
+        if (target != null) LinuxNotificationAction(key: _openFolderAction, label: locale.openFolder),
+      ];
+      final portal = ref.read(flatpakNotificationsProvider);
+      if (portal != null) {
+        await portal.show(
+          title: title,
+          body: body,
+          payload: payload,
+          actions: linuxActions,
+          onResponse: _onNotificationResponse,
+        );
+        return;
+      }
+      final details = NotificationDetails(
+        macOS: DarwinNotificationDetails(
+          categoryIdentifier: switch (target) {
+            null => null,
+            _ when target.canOpenFile => _categoryDoneSingleFile,
+            _ => _categoryDoneFolder,
+          },
+        ),
+        linux: LinuxNotificationDetails(actions: linuxActions),
+        windows: WindowsNotificationDetails(
+          actions: [
+            if (target != null && target.canOpenFile)
+              WindowsAction(content: locale.openFile, arguments: NotificationActionSpec(id: _openFileAction, path: target.path).encode()),
+            if (target != null)
+              WindowsAction(content: locale.openFolder, arguments: NotificationActionSpec(id: _openFolderAction, path: target.path).encode()),
+          ],
+        ),
+      );
+      await _plugin.show(id: _notificationId++, title: title, body: body, notificationDetails: details, payload: payload);
+    } catch (error, stackTrace) {
+      logger.w('show notification failed (taskId=$taskId)', error, stackTrace);
+    }
   }
 
   /// Resolves the download target a done task event points at, following the

@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[公式サイト](https://gopeed.com) · [拡張機能ストア](https://gopeed.com/store) · [ダウンロード](https://gopeed.com/#downloads)
+[公式サイト](https://gopeed.com)&nbsp;· [拡張機能ストア](https://gopeed.com/store)&nbsp;· [ダウンロード](https://gopeed.com/#downloads)&nbsp;|&ensp;[English](/README.md)&nbsp;· [中文](/README_zh-CN.md)&nbsp;· **日本語**&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## 企業スポンサー
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">ロゴ</th>
+      <th scope="col">紹介</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy は世界 220 以上の地域で 9,000 万以上のクリーンな住宅用 IP を提供しています。ローテーション型と固定型のプロキシは、地域をまたいだダウンロードや地域制限のあるコンテンツへのアクセスに利用できます。柔軟な地域指定、スティッキーセッション、HTTP(S)/SOCKS5 に対応しています。通信量に有効期限はなく、無料で試せます。クーポンコード PROXY90 で 10% 割引になります。<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Swiftproxy の詳細 →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 はじめに
 
@@ -55,13 +77,35 @@ Gopeed を AI Agent と連携すると、自然言語でダウンロードを管
 | `pause_task` | タスクを一時停止します。 |
 | `continue_task` | 一時停止または失敗したタスクを再開します。 |
 | `delete_task` | タスクを削除し、必要に応じてダウンロード済みファイルも削除します。 |
+| `list_extensions`, `get_extension` | インストール済みの拡張機能のバージョン、有効状態、設定項目を確認します。 |
+| `install_extension` | Git リポジトリの URL（`#サブディレクトリ` を指定可能）または Gopeed ホスト上の開発フォルダの絶対パスからインストールします。 |
+| `set_extension_enabled`, `update_extension_settings` | 拡張機能を有効化・無効化したり、個別の設定を変更したりします。 |
+| `check_extension_update`, `update_extension` | マニフェストに記載されたリポジトリで更新を確認し、適用します。 |
+| `uninstall_extension` | 拡張機能と保存データを削除します。開発フォルダのソースは保持されます。 |
+
+開発時は必要に応じて拡張機能をビルドし、Gopeed ホスト上のプロジェクトの絶対パスを `install_extension` に渡します。例は `{"path":"/work/gopeed-extension-album"}` です。Git リポジトリからインストールする場合は `{"url":"https://github.com/owner/repository#extensions/album"}` を渡します。
+
+インストール後、返された識別子で `get_extension` を呼び出します。リンクを解析する拡張機能は、サンプル URL で `resolve_task` を実行し、期待したファイルが返ることを確認できます。
 
 ## ⬇️ インストール
 
 - [公式サイトからダウンロード](https://gopeed.com)
 - [GitHub Releases](https://github.com/GopeedLab/gopeed/releases/latest)
 
-### 🛠️ コマンドツール
+### 🛠️ コマンドラインツール
+
+GitHub Releases から対象環境の `gopeed-cli-v<version>-<platform>-<arch>.zip` をダウンロードし、展開したフォルダーの `gopeed`（Windows では `gopeed.exe`）を実行します。Intel Mac は `macos-amd64`、Apple Silicon は `macos-arm64` を選びます。
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
+```
+
+ダウンロード中は進捗が表示されます。`resolve` で対象ファイルを確認できます。`--extension` には `manifest.json` を含むディレクトリを指定します。`--format json` を付けると、解析結果や保存したファイルのパスとサイズを取得できます。
+
+解析とダウンロードにプロキシを使うには `--proxy http://127.0.0.1:7890` を指定します。拡張機能から WebView を使うには `--webview-provider rpc` で外部サービスに接続します。すべてのオプションは `gopeed --help` で確認できます。
 
 ## 📱 WeChat 公式アカウント
 

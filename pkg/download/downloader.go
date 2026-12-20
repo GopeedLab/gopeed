@@ -22,6 +22,7 @@ import (
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/internal/fetcher"
 	"github.com/GopeedLab/gopeed/internal/logger"
+	internalhttp "github.com/GopeedLab/gopeed/internal/protocol/http"
 	"github.com/GopeedLab/gopeed/internal/tempfiles"
 	webviewproxy "github.com/GopeedLab/gopeed/internal/webview/proxy"
 	"github.com/GopeedLab/gopeed/pkg/base"
@@ -103,6 +104,7 @@ type Progress struct {
 }
 
 type Downloader struct {
+	previews            sync.Map
 	backgroundCtx       context.Context
 	cancelBackground    context.CancelFunc
 	protocolJobs        *protocolScheduler
@@ -136,6 +138,7 @@ type Downloader struct {
 	// Key: fullBaseName (e.g., "/path/archive.7z"), Value: taskID that claimed it
 	claimedExtractions sync.Map
 
+	extensionsMu     sync.RWMutex
 	extensions       []*Extension
 	extensionGitLock sync.Mutex
 	extensionGitWG   sync.WaitGroup
@@ -280,7 +283,9 @@ func (d *Downloader) Setup() error {
 	if extensions == nil {
 		extensions = make([]*Extension, 0)
 	}
+	d.extensionsMu.Lock()
 	d.extensions = extensions
+	d.extensionsMu.Unlock()
 
 	// Auto-cleanup non-existing tasks on startup
 	d.cleanupNonExistingTasks()
@@ -378,6 +383,9 @@ func (d *Downloader) Setup() error {
 							elapsed := sampleSeconds(&task.downloadSampledAt, time.Now())
 							task.Progress.Speed = task.updateSpeed(delta, elapsed)
 							task.Progress.Downloaded = current
+							if f, ok := task.fetcher.(*internalhttp.Fetcher); ok && task.Meta.Opts != nil && task.Meta.Opts.Size > 0 {
+								f.RefreshSizeHint(current)
+							}
 						}
 
 						uploadDataChanged := false
@@ -491,6 +499,7 @@ func (d *Downloader) setupFetcher(fm fetcher.FetcherManager, fetcher fetcher.Fet
 	ctl.TempDir = d.cfg.TempDir
 	ctl.TempFiles = d.tempFiles
 	ctl.ManagedProduction = func(raw string) bool { return d.blob.Production(raw) != nil }
+	ctl.LocalSource = func(raw string) bool { return d.blob.IsURL(raw) }
 	ctl.GetConfig = func(v any) {
 		d.getProtocolConfig(fm.Name(), v)
 	}
@@ -566,9 +575,7 @@ func (d *Downloader) saveTaskLocked(task *Task) error {
 			return err
 		}
 	}
-	task.statusLock.Lock()
 	snapshot := task.clone()
-	task.statusLock.Unlock()
 	if err := d.storage.Put(bucketTask, task.ID, snapshot); err != nil {
 		d.Logger.Error().Stack().Err(err).Msgf("persist task failed: %s", task.ID)
 		return err
@@ -624,7 +631,14 @@ func (d *Downloader) Resolve(req *base.Request) (*ResolveResult, error) {
 
 // ResolveWithID lets a preview cancel before metadata is available. Clients
 // that do not supply an ID retain the server-generated resource ID behavior.
-func (d *Downloader) ResolveWithID(id string, req *base.Request) (rr *ResolveResult, err error) {
+func (d *Downloader) ResolveWithID(id string, req *base.Request) (*ResolveResult, error) {
+	return d.ResolveTask(base.ResolveTask{ID: id, Req: req})
+}
+
+// ResolveTask scopes extension dispatch by identity. Fallback controls only
+// the protocol resolver, never whether other extensions may run.
+func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err error) {
+	id, req := task.ID, task.Req
 	if id == "" {
 		id, err = gonanoid.New()
 		if err != nil {
@@ -657,12 +671,33 @@ func (d *Downloader) ResolveWithID(id string, req *base.Request) (rr *ResolveRes
 		}
 	}()
 	ensureRequestRawURL(req)
-	res, err := d.triggerOnResolve(req)
+	p := newFilePreview(d)
+	defer func() {
+		if p.id == "" {
+			p.close()
+		}
+	}()
+	res, err := d.resolveTaskExtensions(task, p)
 	if err != nil {
 		return nil, err
 	}
 	if res != nil && len(res.Files) > 0 {
-		return &ResolveResult{Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}, nil
+		if err := p.open(d, res); err != nil {
+			return nil, err
+		}
+		result := &ResolveResult{PreviewID: p.id, Res: res, SuggestedDownloadDir: d.suggestedDownloadDir(res)}
+		if len(res.Options) > 0 {
+			result.ExtensionIdentity, result.ExtensionTitle = p.providerIdentity, p.providerTitle
+		}
+		return result, nil
+	}
+	if req.ExtensionConfig().Fallback != nil && !*req.Extension.Fallback {
+		return nil, errors.New("no extension returned downloadable files")
+	}
+	if req.BrowserAnchor() != nil {
+		// Browser credentials are for the selected resolver only. A generic
+		// fetcher must not inherit them when the resolver declines the link.
+		req = &base.Request{URL: req.URL, RawURL: req.URL}
 	}
 	f, err := d.buildFetcher(req.URL)
 	if err != nil {
@@ -772,6 +807,10 @@ func (d *Downloader) CreateDirect(req *base.Request, opts *base.Options) (taskId
 }
 
 func (d *Downloader) createDirect(req *base.Request, opts *base.Options, groupID string) (taskId string, err error) {
+	if err := req.Validate(); err != nil {
+		return "", err
+	}
+
 	ensureRequestRawURL(req)
 	var fetcher fetcher.Fetcher
 	fetcher, err = d.buildFetcher(req.URL)
@@ -811,7 +850,8 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 		if req.Opts != nil {
 			parentPath = req.Opts.Path
 		}
-		group, err = d.createTaskGroup(req.GroupName, parentPath)
+		var createdDir bool
+		group, createdDir, err = d.createTaskGroup(req.GroupName, parentPath)
 		if err != nil {
 			return nil, err
 		}
@@ -819,6 +859,9 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 		defer func() {
 			d.lock.Lock()
 			delete(d.creatingGroups, group.ID)
+			if createdDir && len(result.TaskIDs) == 0 {
+				d.removeFailedGroupDirectoryLocked(group)
+			}
 			d.lock.Unlock()
 			d.cleanupEmptyGroups([]string{group.ID})
 		}()
@@ -887,77 +930,68 @@ func (d *Downloader) CreateDirectBatchWithResult(req *base.CreateTaskBatch) (*Cr
 	return result, nil
 }
 
-const maxTaskGroupDirSuffix = 1000
-
-func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, error) {
+func (d *Downloader) createTaskGroup(name, parentPath string) (*TaskGroup, bool, error) {
 	parentOpts, err := d.initOptions(&base.Options{Path: parentPath}, "")
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	parentPath = util.ReplacePathPlaceholders(strings.TrimSpace(parentOpts.Path))
 	if parentPath == "" {
-		return nil, errors.New("download directory is empty")
+		return nil, false, errors.New("download directory is empty")
 	}
 	parentPath, err = filepath.Abs(parentPath)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	name = strings.TrimSpace(name)
 	if strings.ContainsAny(name, "/\\\x00") || filepath.IsAbs(name) {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
 	if strings.ContainsAny(name, `:*?"<>|`) || strings.HasSuffix(name, ".") {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
-	name = util.SafeFilename(name)
+	name = util.FilenameLimitForDir(parentPath).SafeFilename(name)
 	if name == "" || name == "." || name == ".." {
-		return nil, errors.New("invalid task group name")
+		return nil, false, errors.New("invalid task group name")
 	}
 	d.lock.Lock()
 	defer d.lock.Unlock()
-	requested := filepath.Join(parentPath, name)
-	var dir string
-	for suffix := 0; suffix <= maxTaskGroupDirSuffix; suffix++ {
-		candidate := requested
-		if suffix > 0 {
-			candidate = fmt.Sprintf("%s (%d)", requested, suffix)
-		}
-		if !d.isDownloadPathAllowed(candidate) {
-			return nil, errors.New("task group directory is outside the white list")
-		}
-		reserved := false
-		for _, existing := range d.groups {
-			if existing.Path == candidate {
-				reserved = true
-				break
-			}
-		}
-		if reserved {
-			continue
-		}
-		if err := os.MkdirAll(parentPath, 0755); err != nil {
-			return nil, err
-		}
-		if err := os.Mkdir(candidate, 0755); err != nil {
-			if errors.Is(err, os.ErrExist) {
-				continue
-			}
-			return nil, err
-		}
-		dir = candidate
-		break
+	// Same-name groups intentionally share one directory; duplicate files inside
+	// are still resolved per file at task creation time.
+	dir := filepath.Join(parentPath, name)
+	if !d.isDownloadPathAllowed(dir) {
+		return nil, false, errors.New("task group directory is outside the white list")
 	}
-	if dir == "" {
-		return nil, errors.New("too many duplicate task group directories")
+	if err := os.MkdirAll(parentPath, 0755); err != nil {
+		return nil, false, err
 	}
-	group := &TaskGroup{ID: NewTask().ID, Name: filepath.Base(dir), Path: dir, CreatedAt: time.Now()}
+	err = os.Mkdir(dir, 0755)
+	createdDir := err == nil
+	if errors.Is(err, os.ErrExist) {
+		err = os.MkdirAll(dir, 0755)
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	group := &TaskGroup{ID: NewTask().ID, Name: name, Path: dir, CreatedAt: time.Now()}
 	if err := d.storage.Put(bucketTaskGroup, group.ID, group); err != nil {
-		_ = os.Remove(dir)
-		return nil, err
+		if createdDir {
+			_ = os.Remove(dir)
+		}
+		return nil, false, err
 	}
 	d.groups[group.ID] = group
 	d.creatingGroups[group.ID] = struct{}{}
-	return group, nil
+	return group, createdDir, nil
+}
+
+func (d *Downloader) removeFailedGroupDirectoryLocked(group *TaskGroup) {
+	for _, other := range d.groups {
+		if other.ID != group.ID && other.Path == group.Path {
+			return
+		}
+	}
+	_ = os.Remove(group.Path)
 }
 
 // Group IDs expand through parentId, even when metadata is unavailable.
@@ -1095,6 +1129,9 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 
 		// Update task meta from fetcher and transfer any live Blob lease.
 		task.Meta = task.fetcher.Meta()
+		if f, ok := task.fetcher.(*internalhttp.Fetcher); ok && opts != nil && opts.Size > 0 {
+			f.RefreshSizeHint(task.Progress.Downloaded)
+		}
 		if err := d.syncBlobTaskLease(task); err != nil {
 			return err
 		}
@@ -1221,8 +1258,7 @@ func (d *Downloader) Continue(filter *TaskFilter) (err error) {
 			if len(realContinueTasks) < needRunningCount {
 				realContinueTasks = append(realContinueTasks, task)
 			} else {
-				task.Status = base.DownloadStatusWait
-				d.waitTasks = append(d.waitTasks, task)
+				d.queueTaskForContinue(task)
 			}
 		}
 	}()
@@ -1244,6 +1280,16 @@ func (d *Downloader) Continue(filter *TaskFilter) (err error) {
 	return
 }
 
+// queueTaskForContinue queues an existing task. The caller holds d.lock.
+func (d *Downloader) queueTaskForContinue(task *Task) {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.Status != base.DownloadStatusRunning && task.Status != base.DownloadStatusDone {
+		task.Status = base.DownloadStatusWait
+		d.waitTasks = append(d.waitTasks, task)
+	}
+}
+
 // continueAll continue all tasks but does not affect tasks already running
 func (d *Downloader) continueAll() (err error) {
 	continuedTasks := make([]*Task, 0)
@@ -1258,8 +1304,7 @@ func (d *Downloader) continueAll() (err error) {
 				if len(continuedTasks) < remainCount {
 					continuedTasks = append(continuedTasks, task)
 				} else {
-					task.Status = base.DownloadStatusWait
-					d.waitTasks = append(d.waitTasks, task)
+					d.queueTaskForContinue(task)
 				}
 			}
 		}
@@ -1306,21 +1351,22 @@ func (d *Downloader) ContinueOnStartup() error {
 
 func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	d.lock.Lock()
-	groups := make(map[string]*TaskGroup)
+	var groupIDs []string
 	if filter == nil || filter.IsEmpty() {
-		for id, group := range d.groups {
-			groups[id] = group
+		groupIDs = make([]string, 0, len(d.groups))
+		for id := range d.groups {
+			groupIDs = append(groupIDs, id)
 		}
 	} else if len(filter.IDs) > 0 {
 		copyFilter := *filter
 		copyFilter.IDs = d.expandGroupTaskIDsLocked(filter.IDs)
 		for _, id := range filter.IDs {
-			if group := d.groups[id]; group != nil {
-				groups[id] = group
+			if d.groups[id] != nil {
+				groupIDs = append(groupIDs, id)
 			}
 		}
 		if len(copyFilter.IDs) == 0 {
-			if len(groups) == 0 {
+			if len(groupIDs) == 0 {
 				d.lock.Unlock()
 				return nil
 			}
@@ -1329,7 +1375,7 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 		}
 		filter = &copyFilter
 	}
-	for id := range groups {
+	for _, id := range groupIDs {
 		if _, creating := d.creatingGroups[id]; creating {
 			d.lock.Unlock()
 			return errors.New("task group is being created")
@@ -1337,10 +1383,6 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 	}
 	tasks := append([]*Task(nil), d.getTasksByFilter(filter)...)
 	deleted := make(map[string]bool, len(tasks))
-	groupIDs := make([]string, 0, len(groups))
-	for id := range groups {
-		groupIDs = append(groupIDs, id)
-	}
 	for _, task := range tasks {
 		d.deletingTasks[task.ID] = task
 		deleted[task.ID] = true
@@ -1393,10 +1435,7 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 		delete(d.deletingTasks, task.ID)
 	}
 	d.lock.Unlock()
-	if !force {
-		groups = nil
-	}
-	if err := d.cleanupTaskGroups(groupIDs, groups); err != nil && firstErr == nil {
+	if err := d.cleanupTaskGroups(groupIDs); err != nil && firstErr == nil {
 		firstErr = err
 	}
 	d.notifyRunning()
@@ -1405,12 +1444,12 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 
 // Active batches keep their metadata until the final creation attempt finishes.
 func (d *Downloader) cleanupEmptyGroups(groupIDs []string) {
-	if err := d.cleanupTaskGroups(groupIDs, nil); err != nil {
+	if err := d.cleanupTaskGroups(groupIDs); err != nil {
 		d.Logger.Error().Err(err).Msg("cleanup empty task group failed")
 	}
 }
 
-func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string]*TaskGroup) error {
+func (d *Downloader) cleanupTaskGroups(groupIDs []string) error {
 	d.lock.Lock()
 	defer d.lock.Unlock()
 	candidates := make(map[string]bool, len(groupIDs))
@@ -1425,23 +1464,11 @@ func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string
 	}
 	var firstErr error
 	for id := range candidates {
-		group := d.groups[id]
-		if group == nil {
+		if d.groups[id] == nil {
 			continue
 		}
 		if _, creating := d.creatingGroups[id]; creating {
 			continue
-		}
-		// Reserve the path until its final filesystem operation finishes.
-		if forceGroups[id] != nil {
-			if err := os.RemoveAll(group.Path); err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-		} else {
-			removeEmptyGroupDirectories(group.Path)
 		}
 		if err := d.storage.Delete(bucketTaskGroup, id); err != nil {
 			if firstErr == nil {
@@ -1452,27 +1479,6 @@ func (d *Downloader) cleanupTaskGroups(groupIDs []string, forceGroups map[string
 		delete(d.groups, id)
 	}
 	return firstErr
-}
-
-// Remove empty directory trees without touching retained files or symlinks.
-func removeEmptyGroupDirectories(root string) {
-	if root == "" {
-		return
-	}
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() {
-		return
-	}
-	entries, err := os.ReadDir(root)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if entry.IsDir() {
-			removeEmptyGroupDirectories(filepath.Join(root, entry.Name()))
-		}
-	}
-	_ = os.Remove(root)
 }
 
 func (d *Downloader) Stats(id string) (sr any, err error) {
@@ -1621,8 +1627,10 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 	defer task.statusLock.Unlock()
 
 	result := &TaskRuntimeStatus{
-		Status: task.Status,
-		Files:  make([]FileRuntimeStatus, 0),
+		Uploading: task.Uploading,
+		UpdatedAt: task.UpdatedAt,
+		Status:    task.Status,
+		Files:     make([]FileRuntimeStatus, 0),
 	}
 	if task.Progress != nil {
 		result.Used = task.Progress.Used
@@ -1640,12 +1648,14 @@ func (d *Downloader) RuntimeStatus(id string) (*TaskRuntimeStatus, error) {
 		return result, nil
 	}
 
-	result.Total = task.Meta.Res.Size
 	if task.fetcher == nil {
+		result.Total = task.Meta.Res.Size
 		return result, nil
 	}
 
 	fileProgress := task.fetcher.Progress()
+	defer task.lockResource()()
+	result.Total = task.Meta.Res.Size
 	var selectedFiles []int
 	if task.Meta.Opts != nil {
 		selectedFiles = task.Meta.Opts.SelectFiles
@@ -1692,7 +1702,7 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 			}
 			task.statusLock.Lock()
 			if pauseErr != nil {
-				task.updateStatus(base.DownloadStatusError)
+				task.fail(pauseErr)
 				err = errors.Join(err, pauseErr)
 			}
 			task.statusLock.Unlock()
@@ -1718,7 +1728,7 @@ func (d *Downloader) doDelete(task *Task, force bool) (err error) {
 		if err := d.storage.Delete(bucketSave, task.ID); err != nil {
 			return err
 		}
-		if force && task.Meta.Res != nil {
+		if force && !task.NeedsPreparation && task.Meta.Res != nil {
 			if task.Meta.Res.Name != "" {
 				if err := os.RemoveAll(task.Meta.FolderPath()); err != nil {
 					return err
@@ -1745,6 +1755,7 @@ func (d *Downloader) Close() error {
 		return nil
 	}
 	d.cancelBackground()
+	d.dropPreviews("")
 	d.closeResolvedResources()
 	d.waitForExtensionGit()
 	if d.protocolJobs != nil {
@@ -1784,7 +1795,9 @@ func (d *Downloader) Clear() error {
 		}
 	}
 	d.tasks = make([]*Task, 0)
+	d.extensionsMu.Lock()
 	d.extensions = make([]*Extension, 0)
+	d.extensionsMu.Unlock()
 	if err := d.storage.Clear(); err != nil {
 		return err
 	}
@@ -2080,7 +2093,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 				var snapshot *Task
 				if current {
 					task.Uploading = false
-					snapshot = task.clone()
+					snapshot = task.cloneLocked()
 				}
 				task.statusLock.Unlock()
 				task.lock.Unlock()
@@ -2143,9 +2156,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 		if err := d.captureTaskStats(task, false, true); err != nil {
 			d.Logger.Error().Stack().Err(err).Msgf("persist completed task stats failed, task id: %s", task.ID)
 		}
-		task.statusLock.Lock()
 		snapshot := task.clone()
-		task.statusLock.Unlock()
 		d.putTaskRecord(task, snapshot)
 		d.emit(EventKeyDone, task)
 		d.emit(EventKeyFinally, task, err)
@@ -2199,16 +2210,19 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 
 			// Determine if auto-extract is enabled (use global config if not explicitly set)
 			autoExtractEnabled := false
+			// Work on a copy so the global delete setting doesn't alter the stored task options
+			extractOpts := *e
 			if e.AutoExtract != nil {
 				autoExtractEnabled = *e.AutoExtract
 			} else if cfg != nil && cfg.Archive != nil {
 				autoExtractEnabled = cfg.Archive.AutoExtract
+				extractOpts.DeleteAfterExtract = e.DeleteAfterExtract || cfg.Archive.DeleteAfterExtract
 			}
 
 			// Auto-extract archive files using the extraction queue
 			// This ensures only one extraction runs at a time to prevent resource exhaustion
 			if autoExtractEnabled && isArchiveFile(downloadFilePath) {
-				d.enqueueExtraction(task, downloadFilePath, e)
+				d.enqueueExtraction(task, downloadFilePath, &extractOpts)
 			}
 		}
 		return
@@ -2263,7 +2277,7 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 		task.lock.Unlock()
 		return
 	}
-	if !d.markTaskError(task) {
+	if !d.markTaskError(task, err, resetFetcher) {
 		task.lock.Unlock()
 		return
 	}
@@ -2296,11 +2310,15 @@ func (d *Downloader) handleOnErrorForFetcher(task *Task, err error, resetFetcher
 	if statsErr := d.captureTaskStats(task, false, true); statsErr != nil {
 		d.Logger.Warn().Err(statsErr).Msgf("persist failed task stats failed, task id: %s", task.ID)
 	}
-	if d.taskStatus(task) == base.DownloadStatusError {
-		if persistErr := d.putTaskRecord(task, task.clone()); persistErr != nil {
+	task.lifetime.mu.Lock()
+	task.statusLock.Lock()
+	if !task.lifetime.deleted.Load() && task.Status == base.DownloadStatusError {
+		if persistErr := d.storage.Put(bucketTask, task.ID, task.cloneLocked()); persistErr != nil {
 			d.Logger.Error().Stack().Err(persistErr).Msgf("persist failed task failed, task id: %s", task.ID)
 		}
 	}
+	task.statusLock.Unlock()
+	task.lifetime.mu.Unlock()
 	task.lock.Unlock()
 	if d.taskStatus(task) == base.DownloadStatusError {
 		d.releaseBlobTask(task)
@@ -2401,6 +2419,11 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 	if err != nil {
 		return
 	}
+	if validator, ok := f.(fetcher.PathValidator); ok {
+		if err = validator.ValidatePath(d.resolveValidationDir(f.Meta(), groupID)); err != nil {
+			return "", err
+		}
+	}
 	task := NewTask()
 	task.ParentID = groupID
 	task.fetcherManager = fm
@@ -2449,6 +2472,25 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 	}()
 
 	return
+}
+
+func (d *Downloader) resolveValidationDir(meta *fetcher.FetcherMeta, groupID string) string {
+	if meta == nil || meta.Opts == nil {
+		return ""
+	}
+	var group *TaskGroup
+	if groupID != "" {
+		d.lock.Lock()
+		group = d.groups[groupID]
+		d.lock.Unlock()
+	}
+	if dir, err := d.decideDownloadDirForTask(meta.Opts, meta.Res, group); err == nil && dir != "" {
+		return dir
+	}
+	if meta.Opts.Path != "" {
+		return util.ReplacePathPlaceholders(meta.Opts.Path)
+	}
+	return ""
 }
 
 // httpSizeOptions keeps estimates out of other protocols, including HLS URLs
@@ -2555,24 +2597,23 @@ func (d *Downloader) prepareTask(task *Task) error {
 	preparedMeta.Opts.Path = dir
 
 	if task.fetcherManager.AutoRename() {
-		preparedMeta.Opts.Name = util.SafeFilename(preparedMeta.Opts.Name)
-		// check if the download file is duplicated and rename it automatically.
-		if preparedMeta.Res.Name != "" {
-			preparedMeta.Res.Name = util.SafeFilename(preparedMeta.Res.Name)
-			fullDirPath := preparedMeta.FolderPath()
-			newName, err := util.CheckDuplicateAndRename(fullDirPath)
-			if err != nil {
-				return err
-			}
-			preparedMeta.Opts.Name = newName
-		} else {
-			preparedMeta.Res.Files[0].Name = util.SafeFilename(preparedMeta.Res.Files[0].Name)
-			fullFilePath := preparedMeta.SingleFilepath()
-			newName, err := util.CheckDuplicateAndRename(fullFilePath)
-			if err != nil {
-				return err
-			}
-			preparedMeta.Opts.Name = newName
+		// Single files can have a relative subdirectory on another volume.
+		parent := dir
+		resourceName := &preparedMeta.Res.Name
+		if *resourceName == "" {
+			file := preparedMeta.Res.Files[0]
+			parent = filepath.Join(dir, file.Path)
+			resourceName = &file.Name
+		}
+		limit := util.FilenameLimitForDir(parent)
+		name := preparedOpts.Name
+		if name == "" {
+			name = *resourceName
+		}
+		*resourceName = limit.SafeFilename(*resourceName)
+		preparedOpts.Name, err = limit.UniqueName(parent, name)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -2663,7 +2704,12 @@ func (d *Downloader) doStart(task *Task) (err error) {
 		}
 		resolvedHere := task.Meta.Res == nil
 		if resolvedHere {
-			err := task.fetcher.Resolve(task.Meta.Req)
+			resolving := task.fetcher
+			if !d.setResolving(task, generation, resolving) {
+				return nil
+			}
+			err := resolving.Resolve(task.Meta.Req)
+			d.clearResolving(task, resolving)
 			if err != nil {
 				return err
 			}
@@ -2671,6 +2717,15 @@ func (d *Downloader) doStart(task *Task) (err error) {
 				return nil
 			}
 			task.Meta.Res = task.fetcher.Meta().Res
+		} else if loader, ok := task.fetcher.(fetcher.MetadataLoader); ok {
+			// A restored task is resolved but its fetcher may still need the
+			// metadata. Wait for it here, where a pause can cancel the wait.
+			if err := d.loadMetadata(task, generation, loader); err != nil {
+				return err
+			}
+			if !d.taskIsRunningGeneration(task, generation) {
+				return nil
+			}
 		}
 
 		if task.NeedsPreparation {
@@ -2782,7 +2837,61 @@ func (d *Downloader) doPauseForScheduling(task *Task) (bool, error) {
 	return queued, nil
 }
 
+// setResolving records the fetcher that is about to resolve, so a pause can
+// abort it. It reports false when the task is no longer running that generation.
+func (d *Downloader) setResolving(task *Task, generation uint64, f fetcher.Fetcher) bool {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning || task.runGeneration != generation {
+		return false
+	}
+	task.resolving = f
+	return true
+}
+
+func (d *Downloader) clearResolving(task *Task, f fetcher.Fetcher) {
+	task.statusLock.Lock()
+	defer task.statusLock.Unlock()
+	if task.resolving == f {
+		task.resolving = nil
+	}
+}
+
+// loadMetadata runs the loader with a context that a pause cancels. It does
+// nothing when the task is no longer running that generation.
+func (d *Downloader) loadMetadata(task *Task, generation uint64, loader fetcher.MetadataLoader) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	task.statusLock.Lock()
+	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning || task.runGeneration != generation {
+		task.statusLock.Unlock()
+		return nil
+	}
+	task.cancelLoad = cancel
+	task.statusLock.Unlock()
+
+	// Only the holder of task.lock sets cancelLoad, so it is still ours.
+	defer func() {
+		task.statusLock.Lock()
+		task.cancelLoad = nil
+		task.statusLock.Unlock()
+	}()
+	return loader.LoadMetadata(ctx)
+}
+
 func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool, err error) {
+	var resolving fetcher.Fetcher
+	defer func() {
+		// Resolve may wait without a limit (a magnet without peers), and the
+		// start handler holds task.lock meanwhile. Closing the fetcher ends the
+		// wait, the next start builds a fresh one.
+		if resolving != nil {
+			if closeErr := resolving.Close(); closeErr != nil {
+				d.Logger.Warn().Err(closeErr).Msgf("close resolving fetcher failed, task id: %s", task.ID)
+			}
+		}
+	}()
 	isReturn, err = d.statusMut(task, func() (isReturn bool, err error) {
 		if task.Status == base.DownloadStatusPause || task.Status == base.DownloadStatusDone || task.Status == base.DownloadStatusError {
 			isReturn = true
@@ -2793,6 +2902,14 @@ func (d *Downloader) preparePause(task *Task) (generation uint64, isReturn bool,
 		task.runGeneration++
 		generation = task.runGeneration
 		task.timer.Pause()
+		if task.cancelLoad != nil {
+			task.cancelLoad()
+		}
+		if task.resolving != nil {
+			resolving = task.resolving
+			task.resolving = nil
+			task.lifetime.restoreFetcher.Store(true)
+		}
 		return
 	})
 	if err != nil {
@@ -2896,7 +3013,7 @@ func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher
 	return true
 }
 
-func (d *Downloader) markTaskError(task *Task) bool {
+func (d *Downloader) markTaskError(task *Task, err error, sourceFailed bool) bool {
 	if task == nil || task.statusLock == nil {
 		return false
 	}
@@ -2905,7 +3022,18 @@ func (d *Downloader) markTaskError(task *Task) bool {
 	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning {
 		return false
 	}
-	task.updateStatus(base.DownloadStatusError)
+	// A failed stream can end the local HTTP response cleanly. The bytes
+	// produced before the upstream failure are not the final file size.
+	if sourceFailed && d.blob != nil && task.Meta != nil && task.Meta.Req != nil && task.Meta.Res != nil && task.Meta.Opts != nil {
+		if meta, e := d.blob.Metadata(task.Meta.Req.URL); e == nil && meta.Size <= 0 {
+			size := max(int64(0), task.Meta.Opts.Size)
+			task.Meta.Res.Size = size
+			if files := task.Meta.Res.Files; len(files) == 1 && files[0] != nil {
+				files[0].Size = size
+			}
+		}
+	}
+	task.fail(err)
 	task.runGeneration++
 	return true
 }

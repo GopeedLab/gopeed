@@ -12,6 +12,7 @@ import '../../../../core/network/candidate_download.dart';
 import '../../../../util/util.dart';
 import '../../../../l10n/l10n.dart';
 import 'app_update_notes_viewport.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 typedef StartAppUpdate = Future<void> Function(VersionInfo versionInfo, UpdateProgressCallback onProgress);
 
@@ -20,9 +21,8 @@ Future<void> showAppUpdateDialog(
   required VersionInfo versionInfo,
   required StartAppUpdate onUpdate,
 }) async {
-  final overlay = const shad.DialogOverlayHandler().show<void>(
+  final overlay = showAppDialog<void>(
     context: context,
-    alignment: Alignment.center,
     barrierDismissable: false,
     builder: (dialogContext) {
       var updating = false;
@@ -66,6 +66,7 @@ Future<void> showAppUpdateDialog(
           }
 
           return shad.AlertDialog(
+            barrierColor: shad.Colors.transparent,
             padding: const EdgeInsets.all(20),
             title: SizedBox(
               width: dialogWidth,

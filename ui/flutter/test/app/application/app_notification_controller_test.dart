@@ -15,12 +15,17 @@ import 'package:gopeed/api/model/resource.dart';
 import 'package:gopeed/api/model/task.dart' as api_task;
 import 'package:gopeed/app/application/app_notification_controller.dart';
 import 'package:gopeed/app/application/app_runtime_controller.dart';
+import 'package:gopeed/app/application/flatpak_notifications.dart';
 import 'package:gopeed/core/common/api_server_state.dart';
 import 'package:gopeed/core/common/start_config.dart';
 import 'package:gopeed/core/common/task_event.dart';
+import 'package:gopeed/util/log_util.dart';
+import 'package:gopeed/util/updater.dart';
+import 'package:xdg_desktop_portal/xdg_desktop_portal.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  initLogger();
   const channel = MethodChannel('dexterous.com/flutter/local_notifications');
   final calls = <MethodCall>[];
   var permissionGranted = true;
@@ -44,9 +49,10 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
   });
 
-  Future<ProviderContainer> start({required bool enabled}) async {
+  Future<ProviderContainer> start({required bool enabled, FlatpakNotifications? portal}) async {
     final container = ProviderContainer(
       overrides: [
+        flatpakNotificationsProvider.overrideWithValue(portal),
         appRuntimeControllerProvider.overrideWith(() => _TestRuntimeController(enabled)),
         appNotificationControllerProvider.overrideWith(() => _TestNotificationController(events.stream)),
       ],
@@ -61,6 +67,61 @@ void main() {
 
   List<Map<dynamic, dynamic>> shownNotifications() =>
       calls.where((call) => call.method == 'show').map((call) => call.arguments as Map).toList();
+
+  test('only Linux builds on the Flathub channel use the notification portal', () {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final isFlatpak = Platform.isLinux && Platform.environment.containsKey('FLATPAK_ID');
+    final flathubChannel = isFlatpak || const String.fromEnvironment('UPDATE_CHANNEL') == 'linuxFlathub';
+    expect(updateChannel == UpdateChannel.linuxFlathub, flathubChannel);
+    expect(container.read(flatpakNotificationsProvider) != null, Platform.isLinux && flathubChannel);
+  });
+
+  test('Flatpak routes task notifications and clicks through the portal only', () async {
+    final client = _PortalClient();
+    final portal = FlatpakNotifications(() => client);
+    addTearDown(portal.close);
+    final container = await start(enabled: true, portal: portal);
+    final notifier = container.read(appNotificationControllerProvider.notifier) as _TestNotificationController;
+    final notifications = client.notification;
+
+    for (final id in ['single', 'folder']) {
+      events.add(TaskEvent(type: TaskEventType.done, taskId: id, name: id));
+      await pumpEventQueue();
+    }
+    events.add(const TaskEvent(type: TaskEventType.error, taskId: 'failed', name: 'failed'));
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+    final sent = notifications.sent;
+    expect(sent.map((n) => n.body), ['single', 'folder', 'failed']);
+    expect(sent[0].actions, ['open-file', 'open-folder']);
+    expect(sent[1].actions, ['open-folder']);
+    expect(sent[2].actions, isEmpty);
+    notifications.click(sent[1].id, 'open-file'); // Not offered on a folder.
+    notifications.click(sent[1].id, 'open-folder');
+    notifications.click(sent[0].id, 'open_file'); // Only the portal key is accepted.
+    notifications.click(sent[0].id, 'open-file');
+    notifications.click(sent[2].id, 'default');
+    await pumpEventQueue();
+    expect(notifier.openedFiles, ['/downloads/archive.zip']);
+    expect(notifier.revealedFolders, ['/downloads/torrent-bundle']);
+    expect(notifier.frontedWindow, isTrue);
+  });
+
+  test('Flatpak contains a failed send and can still send the next event', () async {
+    final client = _PortalClient();
+    final portal = FlatpakNotifications(() => client);
+    addTearDown(portal.close);
+    await start(enabled: true, portal: portal);
+    client.notification.fail = true;
+    events.add(const TaskEvent(type: TaskEventType.error, taskId: 'a', name: 'first'));
+    await pumpEventQueue();
+    client.notification.fail = false;
+    events.add(const TaskEvent(type: TaskEventType.error, taskId: 'b', name: 'second'));
+    await pumpEventQueue();
+    expect(client.notification.sent.single.body, 'second');
+    expect(calls, isEmpty);
+  });
 
   test('macOS requests alerts and sound when download notifications are enabled at startup', () async {
     await start(enabled: true);
@@ -95,6 +156,40 @@ void main() {
     final container = await start(enabled: true);
 
     expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+  });
+
+  test('notification initialization failure does not fail controller startup', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'initialize') {
+        throw PlatformException(code: 'dbus-error', message: 'org.freedesktop.Notifications unavailable');
+      }
+      return permissionGranted;
+    });
+
+    final container = await start(enabled: true);
+
+    expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+  });
+
+  test('notification show failure is contained and later events still notify', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method == 'show') {
+        throw PlatformException(code: 'dbus-error', message: 'org.freedesktop.Notifications unavailable');
+      }
+      return permissionGranted;
+    });
+    final container = await start(enabled: true);
+
+    events.add(const TaskEvent(type: TaskEventType.done, taskId: 'single', name: 'archive.zip'));
+    await pumpEventQueue();
+    expect(container.read(appNotificationControllerProvider).requireValue.started, isTrue);
+    expect(calls.where((call) => call.method == 'show'), hasLength(1));
+
+    events.add(const TaskEvent(type: TaskEventType.error, taskId: 'single', name: 'failed.zip'));
+    await pumpEventQueue();
+    expect(calls.where((call) => call.method == 'show'), hasLength(2));
   });
 
   test('terminal task events notify once after enabling and stop after disabling', () async {
@@ -344,4 +439,38 @@ class _TestRuntimeController extends AppRuntimeController {
     apiServerState: ApiServerState.fromJson({}),
     downloaderConfig: DownloaderConfig()..extra.desktopNotification = enabled,
   );
+}
+
+class _PortalClient extends Fake implements XdgDesktopPortalClient {
+  @override
+  final _NotificationPortal notification = _NotificationPortal();
+
+  @override
+  Future<void> close() => notification.events.close();
+}
+
+class _NotificationPortal extends Fake implements XdgNotificationPortal {
+  final events = StreamController<XdgNotificationActionInvokedEvent>();
+  final sent = <({String id, String? body, List<String> actions})>[];
+  bool fail = false;
+
+  @override
+  Stream<XdgNotificationActionInvokedEvent> get actionInvoked => events.stream;
+
+  void click(String id, String action) => events.add(XdgNotificationActionInvokedEvent(id, action));
+
+  @override
+  Future<void> addNotification(
+    String id, {
+    String? title,
+    String? body,
+    XdgNotificationIcon? icon,
+    XdgNotificationPriority? priority,
+    String? defaultAction,
+    List<XdgNotificationButton> buttons = const [],
+  }) async {
+    if (fail) throw StateError('portal unavailable');
+    expect(defaultAction, 'default');
+    sent.add((id: id, body: body, actions: buttons.map((b) => b.action).toList()));
+  }
 }

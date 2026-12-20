@@ -4,6 +4,8 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 import 'app_theme_color.dart';
 
 class AppPalette extends ThemeExtension<AppPalette> {
+  Color get dialogBackdrop => Color.alphaBlend(textPrimary.withValues(alpha: 0.08), bg).withValues(alpha: 0.5);
+
   const AppPalette({
     required this.bg,
     required this.railBg,
