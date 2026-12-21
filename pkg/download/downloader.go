@@ -1733,6 +1733,7 @@ func (d *Downloader) Close() error {
 
 	closeArr := []func() error{
 		d.pauseAll,
+		d.pauseFailedTasks,
 	}
 	for _, fm := range d.cfg.FetchManagers {
 		closeArr = append(closeArr, fm.Close)
@@ -1750,6 +1751,25 @@ func (d *Downloader) Close() error {
 		}
 	}
 	return lastErr
+}
+
+// pauseFailedTasks releases the fetchers of failed tasks, which pauseAll skips.
+// A task that failed before its first start still holds its resolve data open.
+func (d *Downloader) pauseFailedTasks() (err error) {
+	for _, task := range d.tasks {
+		task.statusLock.Lock()
+		failed := task.Status == base.DownloadStatusError
+		task.statusLock.Unlock()
+		if !failed {
+			continue
+		}
+		task.lock.Lock()
+		if task.fetcher != nil {
+			err = errors.Join(err, task.fetcher.Pause())
+		}
+		task.lock.Unlock()
+	}
+	return
 }
 
 func (d *Downloader) Clear() error {
