@@ -200,16 +200,12 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 				if source == nil {
 					inputs[i] = j.streams[i]
 				} else {
-					inputClient := client
 					if cfg.PinObjectURL != nil {
 						if release := cfg.PinObjectURL(source.URL); release != nil {
 							releases = append(releases, release)
-							// The registry serves a private loopback URL. Never send it to a proxy.
-							inputClient = &http.Client{Transport: &http.Transport{}}
-							releases = append(releases, inputClient.CloseIdleConnections)
 						}
 					}
-					inputs[i], runErr = media.OpenSpoolingHTTP(ctx, inputClient, *source, spoolDir, cfg.TempFiles)
+					inputs[i], runErr = media.OpenSpoolingHTTP(ctx, client, *source, spoolDir, cfg.TempFiles)
 					if runErr != nil {
 						return
 					}

@@ -3,6 +3,7 @@ package util
 import (
 	"encoding/base64"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -46,15 +47,31 @@ func BuildProxyUrl(scheme, host, usr, pwd string) *url.URL {
 	}
 }
 
+// BypassLoopback checks each request (including redirects) without resolving
+// hostnames. LAN destinations and proxy selection errors remain unchanged.
+func BypassLoopback(proxy func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
+	if proxy == nil {
+		return nil
+	}
+	return func(req *http.Request) (*url.URL, error) {
+		host := strings.TrimSuffix(req.URL.Hostname(), ".")
+		ip, _ := netip.ParseAddr(host)
+		if strings.EqualFold(host, "localhost") || ip.IsLoopback() {
+			return nil, nil
+		}
+		return proxy(req)
+	}
+}
+
 // ProxyUrlToHandler gets the proxy handler from the proxy url.
 func ProxyUrlToHandler(proxyUrl *url.URL) func(*http.Request) (*url.URL, error) {
 	if proxyUrl == nil {
 		return nil
 	}
 	if proxyUrl.Scheme == "system" {
-		return http.ProxyFromEnvironment
+		return BypassLoopback(http.ProxyFromEnvironment)
 	}
-	return http.ProxyURL(proxyUrl)
+	return BypassLoopback(http.ProxyURL(proxyUrl))
 }
 
 // TryUrlQueryUnescape tries to unescape a URL-encoded string.

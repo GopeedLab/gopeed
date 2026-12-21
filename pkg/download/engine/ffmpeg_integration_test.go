@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/GopeedLab/gopeed/internal/blob"
 	"github.com/GopeedLab/gopeed/internal/production"
+	"github.com/GopeedLab/gopeed/pkg/base"
 	media "github.com/GopeedLab/gopeed/pkg/download/engine/ffmpeg"
 	"github.com/GopeedLab/gopeed/pkg/download/engine/inject/stream"
 	"io"
@@ -627,7 +628,10 @@ func TestFFmpegSeekableBlobInputs(t *testing.T) {
 		active.Add(1)
 		return func() { release(); active.Add(-1) }
 	}}
-	e := NewEngine(&Config{StreamConfig: cfg})
+	e := NewEngine(&Config{
+		StreamConfig: cfg,
+		ProxyConfig:  &base.DownloaderProxyConfig{Enable: true, Scheme: "http", Host: "127.0.0.1:1"},
+	})
 	defer e.Close()
 	for _, name := range []string{"video", "audio"} {
 		data, err := os.ReadFile("testdata/ffmpeg/" + name + ".mp4")
