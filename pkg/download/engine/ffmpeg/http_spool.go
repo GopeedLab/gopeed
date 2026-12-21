@@ -21,6 +21,7 @@ type HTTPSpool struct {
 	source     Input
 	disk       *DiskInput
 	network    sync.Mutex
+	replayed   bool // guarded by network
 	readMu     sync.Mutex
 	pos        int64
 	done       chan struct{}
@@ -59,7 +60,7 @@ func OpenSpoolingHTTP(ctx context.Context, client *http.Client, source HTTPSourc
 				if n, err, _ := h.disk.spool.readAt(probe[:], offset); n > 0 || err != nil {
 					continue
 				}
-				if err := h.fetch(offset / SpoolBlockSize * SpoolBlockSize); err != nil {
+				if _, err := h.fetch(offset/SpoolBlockSize*SpoolBlockSize, false); err != nil {
 					h.disk.End(err)
 					return
 				}
@@ -74,8 +75,9 @@ func OpenSpoolingHTTP(ctx context.Context, client *http.Client, source HTTPSourc
 		if !in.Seekable() {
 			_, err = io.CopyBuffer(disk, in, make([]byte, 64*1024))
 		} else {
-			for offset := int64(0); offset < in.Size(); offset += 3 * SpoolBlockSize {
-				if err = h.fetch(offset); err != nil {
+			for offset := int64(0); offset < in.Size(); {
+				offset, err = h.fetch(offset, true)
+				if err != nil {
 					break
 				}
 			}
@@ -84,14 +86,55 @@ func OpenSpoolingHTTP(ctx context.Context, client *http.Client, source HTTPSourc
 	}()
 	return h, nil
 }
-func (h *HTTPSpool) fetch(offset int64) error {
+
+var errInputETagChanged = errors.New("ffmpeg: HTTP input ETag changed")
+
+func (h *HTTPSpool) fetch(offset int64, prefetch bool) (int64, error) {
 	h.network.Lock()
 	defer h.network.Unlock()
+	size := h.source.Size()
+	if prefetch && h.replayed {
+		return size, nil
+	}
 	if err := h.ctx.Err(); err != nil {
+		return 0, err
+	}
+	end := offset + min(3*SpoolBlockSize, size-offset)
+	err := h.fill(offset, end)
+	if !errors.Is(err, errInputETagChanged) || h.replayed {
+		return end, err
+	}
+	// A CDN may ignore If-Range and return a conflicting 206. Its body was
+	// rejected before writing. Try one full copy of the original version.
+	h.replayed = true
+	return size, h.replay()
+}
+
+func (h *HTTPSpool) replay() error {
+	source := h.source.(*httpInput)
+	resp, err := source.request(0, -1)
+	if err != nil {
 		return err
 	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("ETag") != source.etag ||
+		resp.ContentLength != source.size || resp.Header.Get("Content-Range") != "" {
+		return errInputETagChanged
+	}
+	if err := identityEncoding(resp); err != nil {
+		return err
+	}
+	// A seek can trigger this after prefetch has ended. Use the same
+	// random-access spool as range writes, starting at offset zero.
+	n, err := io.CopyBuffer(io.NewOffsetWriter(h.disk.spool, 0), io.LimitReader(resp.Body, source.size), make([]byte, 64*1024))
+	if err == nil && n != source.size {
+		return io.ErrUnexpectedEOF
+	}
+	return err
+}
+
+func (h *HTTPSpool) fill(offset, end int64) error {
 	source := h.source.(*httpInput)
-	end := offset + min(3*SpoolBlockSize, h.source.Size()-offset)
 	buffer := make([]byte, 64*1024)
 	for offset < end {
 		n, err, _ := h.disk.spool.readAt(buffer[:min(int64(len(buffer)), end-offset)], offset)
@@ -116,7 +159,7 @@ func (h *HTTPSpool) fetch(offset int64) error {
 				return errors.New("ffmpeg: inconsistent Content-Range")
 			}
 			if source.etag != "" && resp.Header.Get("ETag") != source.etag {
-				return errors.New("ffmpeg: HTTP input ETag changed")
+				return errInputETagChanged
 			}
 			if source.etag == "" && source.modified != "" && resp.Header.Get("Last-Modified") != source.modified {
 				return errors.New("ffmpeg: HTTP input Last-Modified changed")

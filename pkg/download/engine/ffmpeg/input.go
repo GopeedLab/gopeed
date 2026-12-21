@@ -79,6 +79,18 @@ func OpenHTTP(ctx context.Context, client *http.Client, source HTTPSource) (Inpu
 	return h, err
 }
 
+func strongETag(tag string) bool {
+	if len(tag) < 2 || tag[0] != '"' || tag[len(tag)-1] != '"' {
+		return false
+	}
+	for i := 1; i < len(tag)-1; i++ {
+		if tag[i] < 0x21 || tag[i] == '"' || tag[i] == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
 func (h *httpInput) request(start, end int64) (*http.Response, error) {
 	ctx, cancel := context.WithCancel(h.ctx)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, h.source.URL, nil)
@@ -91,11 +103,22 @@ func (h *httpInput) request(start, end int64) (*http.Response, error) {
 	}
 	// Offsets must refer to the actual media bytes, not a decompressed response.
 	req.Header.Set("Accept-Encoding", "identity")
-	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
-	if h.etag != "" {
-		req.Header.Set("If-Range", h.etag)
-	} else if h.modified != "" {
-		req.Header.Set("If-Range", h.modified)
+	if end < 0 {
+		// Conditional full GET. Never forward range headers from the descriptor.
+		req.Header.Del("Range")
+		req.Header.Del("If-Range")
+		if match := req.Header.Get("If-Match"); !strongETag(h.etag) || (match != "" && match != h.etag) {
+			cancel()
+			return nil, errInputETagChanged
+		}
+		req.Header.Set("If-Match", h.etag)
+	} else {
+		req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
+		if h.etag != "" {
+			req.Header.Set("If-Range", h.etag)
+		} else if h.modified != "" {
+			req.Header.Set("If-Range", h.modified)
+		}
 	}
 	timer := time.AfterFunc(15*time.Second, cancel)
 	resp, err := h.client.Do(req)

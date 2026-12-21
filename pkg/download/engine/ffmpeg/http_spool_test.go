@@ -196,3 +196,97 @@ func TestHTTPSpoolReadsPartialRangeBeforeResponseFinishes(t *testing.T) {
 	}
 	close(finish)
 }
+
+func TestHTTPSpoolConflictingValidator(t *testing.T) {
+	for _, mode := range []string{"original", "changed", "missing", "precondition", "encoded", "wrong-length", "truncated", "partial", "invalid-tag", "caller-condition", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			var calls atomic.Int32
+			tag := "\"original\""
+			if mode == "invalid-tag" {
+				tag = "*"
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Header.Get("X-Test") != "media" {
+					t.Error("lost source headers")
+				}
+				w.Header().Set("ETag", tag)
+				switch calls.Add(1) {
+				case 1:
+					w.Header().Set("Content-Range", "bytes 0-3/10")
+					w.WriteHeader(206)
+					io.WriteString(w, "abcd")
+				case 2:
+					if r.Header.Get("Range") != "bytes=4-9" || r.Header.Get("If-Range") != tag {
+						t.Error("unexpected range request")
+					}
+					w.Header().Set("ETag", "\"different\"")
+					w.Header().Set("Content-Range", "bytes 4-9/10")
+					w.WriteHeader(206)
+					io.WriteString(w, "POISON")
+				case 3:
+					if r.Header.Get("Range") != "" || r.Header.Get("If-Range") != "" || r.Header.Get("If-Match") != tag {
+						t.Error("expected conditional full GET")
+					}
+					switch mode {
+					case "changed":
+						w.Header().Set("ETag", "\"different\"")
+					case "missing":
+						w.Header().Del("ETag")
+					case "precondition":
+						w.WriteHeader(412)
+						return
+					case "encoded":
+						w.Header().Set("Content-Encoding", "gzip")
+					case "wrong-length":
+						io.WriteString(w, "short")
+						return
+					case "truncated":
+						w.Header().Set("Content-Length", "10")
+						io.WriteString(w, "abcd")
+						return
+					case "partial":
+						w.WriteHeader(206)
+					case "cancel":
+						cancel()
+						<-r.Context().Done()
+						return
+					}
+					io.WriteString(w, "abcdefghij")
+				default:
+					t.Error("retried conflict more than once")
+					w.WriteHeader(500)
+				}
+			}))
+			defer srv.Close()
+			headers := map[string]string{"X-Test": "media"}
+			if mode == "caller-condition" {
+				headers["If-Match"] = "\"caller\""
+			}
+			in, err := OpenSpoolingHTTP(ctx, srv.Client(), HTTPSource{URL: srv.URL, Headers: headers}, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer in.Close()
+			got, err := io.ReadAll(in)
+			if mode == "original" {
+				if err != nil || string(got) != "abcdefghij" {
+					t.Fatal(string(got), err)
+				}
+				if unique, received := in.(*HTTPSpool).Progress(); unique != 10 || received != 14 {
+					t.Fatal(unique, received)
+				}
+			} else if err == nil || len(got) > 4 {
+				t.Fatal("accepted unverified data", string(got), err)
+			}
+			want := int32(3)
+			if mode == "invalid-tag" || mode == "caller-condition" {
+				want = 2
+			}
+			if calls.Load() != want {
+				t.Fatal("requests", calls.Load())
+			}
+		})
+	}
+}
