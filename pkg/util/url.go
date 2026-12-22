@@ -47,13 +47,18 @@ func BuildProxyUrl(scheme, host, usr, pwd string) *url.URL {
 	}
 }
 
-// BypassLoopback checks each request (including redirects) without resolving
+// BypassLoopback checks each HTTP(S) request (including redirects) without resolving
 // hostnames. LAN destinations and proxy selection errors remain unchanged.
 func BypassLoopback(proxy func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	if proxy == nil {
 		return nil
 	}
 	return func(req *http.Request) (*url.URL, error) {
+		// FTP also calls this chooser for its control and data connections.
+		// Keep explicit proxy settings for non-HTTP transports.
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return proxy(req)
+		}
 		host := strings.TrimSuffix(req.URL.Hostname(), ".")
 		ip, _ := netip.ParseAddr(host)
 		if strings.EqualFold(host, "localhost") || ip.IsLoopback() {
