@@ -5433,3 +5433,30 @@ func TestDownloader_ResolvedBatchPreparationFailureConsumesResourceID(t *testing
 		})
 	}
 }
+
+func TestFailedBlobKeepsSizeHint(t *testing.T) {
+	d := NewDownloader(&DownloaderConfig{StorageDir: t.TempDir(), TempDir: t.TempDir()})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, hint := range []int64{0, 3000000} {
+		url, err := d.blob.CreateOpener(func(ctx context.Context, req internalblob.OpenRequest) (io.ReadCloser, error) {
+			r, w := io.Pipe()
+			go func() { w.Write(make([]byte, 65000)); w.CloseWithError(io.ErrUnexpectedEOF) }()
+			return r, nil
+		}, &internalblob.CreateOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := d.CreateDirect(&base.Request{URL: url}, &base.Options{Name: "video.mp4", Path: t.TempDir(), Size: hint})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitForTaskStatus(t, d, id, base.DownloadStatusError, 5*time.Second)
+		task := d.GetTask(id)
+		if task.Meta.Res == nil || task.Meta.Res.Size != hint || task.Meta.Res.Files[0].Size != hint {
+			t.Fatalf("expected hint %d, got %+v", hint, task.Meta.Res)
+		}
+	}
+}

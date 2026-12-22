@@ -2818,6 +2818,10 @@ func (f *Fetcher) Meta() *fetcher.FetcherMeta {
 	return f.meta
 }
 
+// ResourceLocker guards changes to range support and both published sizes
+// while a download is running, including the transition from a hint at EOF.
+func (f *Fetcher) ResourceLocker() sync.Locker { return &f.connMu }
+
 func (f *Fetcher) Stats() *fetcher.Stats {
 	f.connMu.Lock()
 	defer f.connMu.Unlock()

@@ -97,7 +97,7 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 	} else {
 		fs.StringVar(&cmd.extension, "extension", "", "Load a local extension from this directory")
 		fs.Var(&cmd.labels, "label", "Request label (key=value, repeatable)")
-		fs.Var(&cmd.settings, "setting", "Local extension setting (key=value, repeatable)")
+		fs.Var(&cmd.settings, "setting", "Local extension setting (key=value, repeatable, JSON array for multiple selections)")
 	}
 
 	positionals, err := parseInterspersed(fs, args)

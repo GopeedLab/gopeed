@@ -98,6 +98,11 @@ void _bindGopeed(CapabilityRegistry registry, _ConfigStore configStore) {
       (p) => api.getMirrorCandidates(p['provider'] as String, p['url'] as String),
     )
     ..bind(GopeedMethods.resolve, api.resolve)
+    ..bind(GopeedMethods.updateResolveOptions, api.updateResolveOptions)
+    ..bind(GopeedMethods.releasePreview, (id) async {
+      await api.releasePreview(id);
+      return const RpcUnit();
+    })
     ..bind(GopeedMethods.releaseResolve, (id) async {
       await api.releaseResolve(id);
       return const RpcUnit();

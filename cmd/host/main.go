@@ -111,6 +111,36 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 		err = wakeup(message.ctx, silent)
 		return
 	},
+	"getStoreExtensions": func(message *Message) (any, error) {
+		resp, err := postToFlutter(message.ctx, "/store/extensions", []byte("{}"), nil, 5*time.Second)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("desktop store: %s", resp.Status)
+		}
+		var result struct {
+			Items json.RawMessage `json:"items"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil || len(result.Items) == 0 {
+			return nil, fmt.Errorf("invalid store response")
+		}
+		return result.Items, nil
+	},
+	// Show an existing desktop window via IPC only. Unlike wakeup, this
+	// user-facing action must never launch a URL scheme handler.
+	"show": func(message *Message) (any, error) {
+		resp, err := postToFlutter(message.ctx, "/show", message.Params, nil, 5*time.Second)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("desktop show: %s", resp.Status)
+		}
+		return nil, nil
+	},
 	"create": func(message *Message) (data any, err error) {
 		buf, err := message.Params.MarshalJSON()
 		if err != nil {
@@ -137,7 +167,11 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 		if message.ID != "" && !validAPIPath(request.Path) {
 			return nil, fmt.Errorf("invalid Gopeed API path")
 		}
-		resp, err := postToFlutter(message.ctx, "/forward", message.Params, nil, 60*time.Second)
+		timeout := time.Minute
+		if request.Path == "/api/v1/resolve" && request.Method == "POST" {
+			timeout = 5*time.Minute + 5*time.Second
+		}
+		resp, err := postToFlutter(message.ctx, "/forward", message.Params, nil, timeout)
 		if err != nil {
 			return nil, err
 		}
@@ -148,12 +182,9 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 			}
 			return nil, fmt.Errorf("desktop forward: %s", resp.Status)
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
+		body, err := io.ReadAll(resp.Body)
 		if err != nil {
 			return nil, err
-		}
-		if len(body) > maxResponseBytes {
-			return nil, fmt.Errorf("response exceeds %d bytes", maxResponseBytes)
 		}
 		var result struct {
 			Code *int `json:"code"`

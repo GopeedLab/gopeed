@@ -46,6 +46,31 @@ func extensionTool(t *testing.T, session *mcp.ClientSession, name string, args a
 	return res.StructuredContent.(map[string]any)
 }
 
+func TestMCPExtensionMultipleSettings(t *testing.T) {
+	session := extensionSession(t)
+	dir := t.TempDir()
+	manifest := `{"name":"choices","title":"Choices","version":"1.0.0","settings":[{"name":"tracks","title":"Tracks","type":"number","multiple":true,"options":[{"label":"First","value":0},{"label":"Second","value":1}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	extensionTool(t, session, "install_extension", map[string]any{"path": dir})
+	args := func(v any) map[string]any {
+		return map[string]any{"identity": "choices", "settings": map[string]any{"tracks": v}}
+	}
+	extensionTool(t, session, "update_extension_settings", args([]int{0, 1}))
+	for _, v := range []any{1, []int{0, 0}, []int{2}, []string{"0"}} {
+		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "update_extension_settings", Arguments: args(v)})
+		if err != nil || !result.IsError {
+			t.Fatalf("invalid selection %v: %v %v", v, result, err)
+		}
+	}
+	detail := extensionTool(t, session, "get_extension", map[string]any{"identity": "choices", "includeSettingValues": true})
+	field := detail["settings"].([]any)[0].(map[string]any)
+	if field["multiple"] != true || fmt.Sprint(field["value"]) != "[0 1]" {
+		t.Fatal(field)
+	}
+}
+
 func TestMCPExtensionLifecycle(t *testing.T) {
 	session := extensionSession(t)
 	dir := t.TempDir()
