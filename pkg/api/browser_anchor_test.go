@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -68,18 +67,21 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 	if _, err := d.InstallExtensionByFolder(dir, true); err != nil {
 		t.Fatal(err)
 	}
-	const match = "/api/v1/extensions/anchors/match"
 	const resolve = "/api/v1/resolve"
-	const page = "https://example.org/watch"
-	lookup := func(page string) []download.MatchedAnchor {
-		t.Helper()
-		return serviceTestRequest[[]download.MatchedAnchor](t, service, http.MethodPost, match, map[string]string{"url": page})
+	lookup := func() []download.BrowserAnchor {
+		list := serviceTestRequest[[]download.Extension](t, service, http.MethodGet, "/api/v1/extensions", nil)
+		if len(list) != 1 || list[0].Identity != "demo" || list[0].Title != "Demo" {
+			t.Fatal("missing extension")
+		}
+		if list[0].Browser == nil || list[0].Disabled {
+			return nil
+		}
+		return list[0].Browser.Anchors
 	}
-	matches := lookup(page)
-	if len(matches) != 3 || matches[0].Identity != "demo" {
-		t.Fatalf("invalid matches: %+v", matches)
+	anchors := lookup()
+	if len(anchors) != 4 || len(anchors[0].ExcludeURLs) != 1 {
+		t.Fatal("missing page rules")
 	}
-	anchors := []download.AnchorButton{matches[0].Anchor, matches[1].Anchor, matches[2].Anchor}
 	if anchors[0].Tooltip != "Save this clip" || anchors[1].Tooltip != "" {
 		t.Fatal("tooltip must stay local to its anchor")
 	}
@@ -97,39 +99,8 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 	if !anchors[0].Cookies || anchors[1].Cookies || anchors[2].Cookies {
 		t.Fatal("cookie permission must be specific to the selected anchor and off by default")
 	}
-	if matches[0].Title != "Demo" || anchors[0].Title != "Save video" {
+	if anchors[0].Title != "Save video" {
 		t.Fatal("provider and anchor titles should remain independent")
-	}
-	_, raw := service.JSON(http.MethodPost, match, nil, []byte(`{"url":"https://example.org/watch"}`), nil)
-	for _, private := range []string{"secret", "settings", "video.js", dir, "urls", "excludeUrls", "entry", "labels", "private"} {
-		if bytes.Contains(raw, []byte(private)) {
-			t.Fatalf("private data in matches: %s", raw)
-		}
-	}
-	// A previous match must not strip the filters from the installed manifest.
-	if got := lookup("https://sub.example.org/watch/private/1"); len(got) != 2 || got[0].Anchor.ID != "public" {
-		t.Fatalf("anchor exclusion did not apply: %+v", got)
-	}
-	if got := lookup("https://example.org/list/1"); len(got) != 1 || got[0].Anchor.ID != "row" {
-		t.Fatalf("listing with no matching page resolver: %+v", got)
-	}
-	for _, page := range []string{"https://example.org/watchlist", "https://example.org.evil/watch",
-		"https://example.org/list/ads/2", "https://example.org/plain"} {
-		if got := lookup(page); got == nil || len(got) != 0 {
-			t.Fatalf("expected empty array for %q, got %#v", page, got)
-		}
-	}
-	for _, bad := range []string{`{}`, `{"url":"example.org"}`, `{"url":"https://user:pass@example.org/watch"}`,
-		`{"url":"file:///private"}`, `{"url":"javascript:alert(1)"}`} {
-		_, raw := service.JSON(http.MethodPost, match, nil, []byte(bad), nil)
-		var result model.Result[any]
-		if json.Unmarshal(raw, &result) != nil || result.Code != model.CodeInvalidParam {
-			t.Fatalf("expected invalid match request, got %s", raw)
-		}
-	}
-	installed := serviceTestRequest[[]download.Extension](t, service, http.MethodGet, "/api/v1/extensions", nil)
-	if len(installed) != 1 || len(installed[0].Browser.Anchors[0].ExcludeURLs) != 1 {
-		t.Fatal("matching changed the management API")
 	}
 	extra := map[string]any{"header": map[string]string{"Cookie": "test=local", "User-Agent": "Test UA"}}
 	target := map[string]any{"url": "https://example.org/watch?v=1", "extra": extra}
@@ -208,24 +179,24 @@ func TestBrowserAnchorLifecycle(t *testing.T) {
 		}
 	}
 	update(strings.Replace(manifest, `"cookies":true`, `"cookies":false`, 1))
-	if got := lookup(page); len(got) != 3 || got[0].Anchor.Cookies {
+	if got := lookup(); len(got) != 4 || got[0].Cookies {
 		t.Fatalf("stale permission after update: %+v", got)
 	}
 	checkRejected("https://example.org/watch?v=2")
 	update(strings.Replace(manifest, `"browser":`, `"removed":`, 1))
-	if got := lookup(page); len(got) != 0 {
+	if got := lookup(); len(got) != 0 {
 		t.Fatal("removed buttons survived an extension update")
 	}
 	checkRejected("https://example.org/watch?v=2")
 	update(manifest)
-	if got := lookup(page); len(got) != 3 || !got[0].Anchor.Cookies {
+	if got := lookup(); len(got) != 4 || !got[0].Cookies {
 		t.Fatalf("updated buttons not installed: %+v", got)
 	}
 	if err := d.SwitchExtension("demo", false); err != nil {
 		t.Fatal(err)
 	}
 	checkRejected("https://example.org/watch?v=2")
-	if got := lookup(page); len(got) != 0 {
+	if got := lookup(); len(got) != 0 {
 		t.Fatal("disabled extension advertised")
 	}
 	for _, bad := range []string{
@@ -314,7 +285,7 @@ func TestBrowserAnchorIsolatesOwner(t *testing.T) {
 		_, _ = w.Write([]byte("page"))
 	}))
 	defer upstream.Close()
-	page := upstream.URL + "/list/1"
+
 	target := upstream.URL + "/video/1?p=27"
 	const route = "/api/v1/resolve"
 	yes, no := true, false
@@ -327,11 +298,6 @@ func TestBrowserAnchorIsolatesOwner(t *testing.T) {
 		if json.Unmarshal(raw, &result) != nil || result.Code == model.CodeOk {
 			t.Fatalf("expected rejection, got %s", raw)
 		}
-	}
-	buttons := serviceTestRequest[[]download.MatchedAnchor](t, service, http.MethodPost, "/api/v1/extensions/anchors/match", map[string]string{"url": page})
-	if len(buttons) != 2 || buttons[0].Identity != "a" || buttons[1].Identity != "b" ||
-		buttons[0].Anchor.ID != "row" || buttons[1].Anchor.ID != "row" {
-		t.Fatalf("expected separate actions on the same page: %+v", buttons)
 	}
 	check := func(r model.ResolveTask, want string) {
 		t.Helper()

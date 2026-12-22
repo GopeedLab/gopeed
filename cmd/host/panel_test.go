@@ -129,3 +129,22 @@ func TestShowMainWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGetStoreExtensions(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/store/extensions" {
+			t.Errorf("unexpected store request: %s", r.URL)
+		}
+		fmt.Fprint(w, `{"items":[{"identity":"demo","manifest":{"scripts":[{"event":"onResolve"}]}}]}`)
+	}))
+	defer server.Close()
+	original := desktopTransport
+	desktopTransport = &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", server.Listener.Addr().String())
+	}}
+	defer func() { desktopTransport.CloseIdleConnections(); desktopTransport = original }()
+	got, err := apiMap["getStoreExtensions"](&Message{ctx: context.Background()})
+	if err != nil || string(got.(json.RawMessage)) != `[{"identity":"demo","manifest":{"scripts":[{"event":"onResolve"}]}}]` {
+		t.Fatal(got, err)
+	}
+}

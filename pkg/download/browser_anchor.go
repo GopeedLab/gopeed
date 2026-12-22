@@ -125,42 +125,9 @@ func (a BrowserAnchor) validate() error {
 	return nil
 }
 
-func (a BrowserAnchor) matchesPage(page string) bool {
-	match := func(pattern string) bool { return util.Match(pattern, page) }
-	return slices.ContainsFunc(a.URLs, match) && !slices.ContainsFunc(a.ExcludeURLs, match)
-}
-
-// MatchedAnchor contains no URL patterns, script entries or extension settings.
-type MatchedAnchor struct {
-	Identity string       `json:"identity"`
-	Title    string       `json:"title"`
-	Anchor   AnchorButton `json:"anchor"`
-}
-
 func validBrowserURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Hostname() != "" && u.User == nil
-}
-
-// MatchBrowserAnchors matches only the page. The target may be a different URL supplied by the DOM.
-func (d *Downloader) MatchBrowserAnchors(page string) ([]MatchedAnchor, error) {
-	if !validBrowserURL(page) {
-		return nil, errors.New("invalid browser URL")
-	}
-	matches := []MatchedAnchor{}
-	d.extensionsMu.RLock()
-	defer d.extensionsMu.RUnlock()
-	for _, ext := range d.extensions {
-		if ext.Disabled || ext.Browser == nil {
-			continue
-		}
-		for _, a := range ext.Browser.Anchors {
-			if a.matchesPage(page) {
-				matches = append(matches, MatchedAnchor{Identity: ext.Identity, Title: ext.Title, Anchor: a.AnchorButton})
-			}
-		}
-	}
-	return matches, nil
 }
 
 // Only a verified button may supply browser context. Build a fresh request so

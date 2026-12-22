@@ -9,6 +9,7 @@ import (
 // Match url with pattern by chrome extension match pattern style.
 // Magnet URI patterns such as magnet:?* are also supported, with * as a wildcard.
 // https://developer.chrome.com/docs/extensions/mv3/match_patterns/
+// Keep HTTP(S) matching changes in sync with the browser-extension JavaScript matcher and its tests.
 func Match(pattern string, u string) bool {
 	url, err := url.Parse(u)
 	if err != nil {
