@@ -216,7 +216,18 @@ Native Host v2 按帧传输大响应，后台也会分片发送大型预览。Go
 }
 ```
 
-`extract` 从当前挂载元素开始，嵌套字段从匹配行开始。设置 `scope: "document"` 从页面根元素开始。可先用 `closest` 向上查找，再用 `selector` 向下查找。每个取值规则在 `attribute`、`text` 和 `fields` 中三选一。`all` 收集数组。缺少必填值时禁用按钮，点击时重新采集。
+`extract` 从当前挂载元素开始，嵌套字段从匹配行开始。设置 `scope: "document"` 从页面根元素开始。可先用 `closest` 向上查找，再用 `selector` 向下查找。每个取值规则在 `attribute`、`text`、`fields` 和 `index` 中四选一。`all` 收集数组。缺少必填值时禁用按钮，点击时重新采集。
+
+按位置取值时，以下规则从挂载目标向上找到最近的 `.list`，按 DOM 顺序在匹配的行中找到目标本身或包含它的最近一行。第一行返回字符串 `"0"`，标题等未匹配的元素不计数。找不到时返回空字符串，若声明 `required` 则禁用按钮。必须同时提供 `closest` 和 `selector`，不能使用 `all: true` 或 `scope: "document"`。
+
+```json
+{
+  "extract": { "position": { "closest": ".list", "selector": ":scope > .item", "index": true, "required": true } },
+  "labels": { "row": "{{position}}" }
+}
+```
+
+排序、分页或虚拟滚动可能让 DOM 序号偏离原始位置。有稳定 ID 时优先使用 ID。B 站右侧分 P 行用 `data-key` 生成 `req.labels.cid`，由扩展在当前 BV 的分 P 列表里核对。工具栏按钮仍解析全部分 P。
 
 `labels` 支持常量和变量替换。数组与对象自动转成 JSON 字符串。Go 只接受该按钮声明的键，并核对固定值。沿用 URL 或标签名命中的规则，仍限定扩展身份。解析器从 `JSON.parse(ctx.req.labels.items)` 取回列表，在当前目录核对标识，无法获取标识时按唯一文件名查找。仅递归选中的目录。识别到页面选中数与可读行数不符时应停止，避免虚拟滚动导致遗漏。
 

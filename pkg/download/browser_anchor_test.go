@@ -42,3 +42,24 @@ func TestAnchorExtractLabels(t *testing.T) {
 		t.Fatal("accepted undeclared label")
 	}
 }
+
+func TestAnchorIndexRule(t *testing.T) {
+	valid := AnchorExtract{Index: true, Closest: ".list", Selector: ":scope > .row"}
+	check := func(r AnchorExtract) error { return checkExtract(map[string]AnchorExtract{"position": r}) }
+	if err := check(valid); err != nil {
+		t.Fatal(err)
+	}
+	for _, change := range []func(*AnchorExtract){
+		func(r *AnchorExtract) { r.All = true },
+		func(r *AnchorExtract) { r.Closest = " " },
+		func(r *AnchorExtract) { r.Selector = "" },
+		func(r *AnchorExtract) { r.Scope = "document" },
+		func(r *AnchorExtract) { r.Text = true },
+	} {
+		bad := valid
+		change(&bad)
+		if check(bad) == nil {
+			t.Errorf("accepted invalid index rule %+v", bad)
+		}
+	}
+}

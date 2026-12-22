@@ -55,6 +55,7 @@ type AnchorOffset struct {
 }
 
 type AnchorExtract struct {
+	Index     bool                     `json:"index,omitempty"`
 	Scope     string                   `json:"scope,omitempty"`
 	Closest   string                   `json:"closest,omitempty"`
 	Selector  string                   `json:"selector,omitempty"`
@@ -80,6 +81,12 @@ func checkExtract(rules map[string]AnchorExtract) error {
 			}
 			n++
 		}
+		if r.Index {
+			if r.All || r.Scope == "document" || strings.TrimSpace(r.Closest) == "" || strings.TrimSpace(r.Selector) == "" {
+				return fmt.Errorf("extract %q index requires closest and selector on a single target", key)
+			}
+			n++
+		}
 		if r.Text {
 			n++
 		}
@@ -90,7 +97,7 @@ func checkExtract(rules map[string]AnchorExtract) error {
 			}
 		}
 		if n != 1 {
-			return fmt.Errorf("extract %q needs exactly one of attribute, text or fields", key)
+			return fmt.Errorf("extract %q needs exactly one of attribute, text, fields or index", key)
 		}
 	}
 	return nil
