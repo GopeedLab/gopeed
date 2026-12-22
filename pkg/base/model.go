@@ -89,7 +89,7 @@ func (p *RequestProxy) ToHandler() func(r *http.Request) (*url.URL, error) {
 		return nil
 	}
 
-	return http.ProxyURL(util.BuildProxyUrl(p.Scheme, p.Host, p.Usr, p.Pwd))
+	return util.BypassLoopback(http.ProxyURL(util.BuildProxyUrl(p.Scheme, p.Host, p.Usr, p.Pwd)))
 }
 
 // Resource download resource
@@ -457,12 +457,12 @@ func (cfg *DownloaderProxyConfig) ToHandler() func(r *http.Request) (*url.URL, e
 	}
 	if cfg.System {
 		safeProxyReloadConf()
-		return ieproxy.GetProxyFunc()
+		return util.BypassLoopback(ieproxy.GetProxyFunc())
 	}
 	if cfg.Scheme == "" || cfg.Host == "" {
 		return nil
 	}
-	return http.ProxyURL(util.BuildProxyUrl(cfg.Scheme, cfg.Host, cfg.Usr, cfg.Pwd))
+	return util.BypassLoopback(http.ProxyURL(util.BuildProxyUrl(cfg.Scheme, cfg.Host, cfg.Usr, cfg.Pwd)))
 }
 
 // ToUrl returns the proxy url, just for git clone
