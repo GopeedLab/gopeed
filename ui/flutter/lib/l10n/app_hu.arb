@@ -139,7 +139,7 @@
   "extensionInstalled": "Installed",
   "extensionCanUpdate": "Update Available",
   "extensionInstall": "Install",
-  "extensionLoadLocal": "Helyi mappa telepítése",
+  "extensionLoadLocal": "Telepítés helyi mappából",
   "extensionFilterAll": "All",
   "extensionFilterMarket": "piac",
   "extensionFilterInstalled": "telepítve",

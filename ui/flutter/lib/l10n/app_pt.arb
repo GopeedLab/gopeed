@@ -139,7 +139,7 @@
   "extensionInstalled": "Instalado",
   "extensionCanUpdate": "Actualização Disponível",
   "extensionInstall": "Instalar",
-  "extensionLoadLocal": "Instalar pasta local",
+  "extensionLoadLocal": "Instalar a partir de uma pasta local",
   "extensionFilterAll": "Tudo",
   "extensionFilterMarket": "Mercado",
   "extensionFilterInstalled": "Instalado",
