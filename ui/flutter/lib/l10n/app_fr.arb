@@ -136,7 +136,7 @@
   "extensionInstalled": "Installé",
   "extensionCanUpdate": "Mise à jour disponible",
   "extensionInstall": "Installer",
-  "extensionLoadLocal": "Installer le dossier local",
+  "extensionLoadLocal": "Installer depuis un dossier local",
   "extensionFilterAll": "Tous",
   "extensionFilterMarket": "Marché",
   "extensionFilterInstalled": "Installé",
