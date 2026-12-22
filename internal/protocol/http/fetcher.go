@@ -1280,6 +1280,7 @@ func (f *Fetcher) expandConnections() {
 			// Close the file before signaling completion
 			f.fileMu.Lock()
 			if f.file != nil {
+				f.completeFileLocked()
 				f.file.Close()
 				f.file = nil
 			}
@@ -2556,6 +2557,9 @@ func (f *Fetcher) onDownloadComplete() {
 	// This ensures the file handle is released before Wait() returns
 	f.fileMu.Lock()
 	if f.file != nil {
+		if finalErr == nil {
+			f.completeFileLocked()
+		}
 		f.file.Close()
 		f.file = nil
 	}
@@ -2575,6 +2579,14 @@ func (f *Fetcher) onDownloadComplete() {
 	select {
 	case f.doneCh <- finalErr:
 	default:
+	}
+}
+
+// completeFileLocked tells the file controller that the target file has been
+// completely written. The caller holds fileMu.
+func (f *Fetcher) completeFileLocked() {
+	if file, ok := f.file.(*os.File); ok {
+		f.ctl.Complete(file)
 	}
 }
 
