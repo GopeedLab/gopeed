@@ -335,6 +335,8 @@ type DownloaderConfig struct {
 	// ExtensionEventTimeout bounds one script load and its awaited event handler.
 	// Zero uses one minute. Embedders may increase it for long-running handlers.
 	ExtensionEventTimeout time.Duration
+	// BrowserResolveTimeout allows a selected directory to be walked before returning.
+	BrowserResolveTimeout time.Duration
 	RefreshInterval       int // RefreshInterval time duration to refresh task progress(ms)
 	Storage               Storage
 	StorageDir            string
@@ -361,6 +363,12 @@ func (cfg *DownloaderConfig) Init() *DownloaderConfig {
 			new(http.FetcherManager),
 			new(bt.FetcherManager),
 			new(ed2k.FetcherManager),
+		}
+	}
+	if cfg.BrowserResolveTimeout <= 0 {
+		cfg.BrowserResolveTimeout = cfg.ExtensionEventTimeout
+		if cfg.BrowserResolveTimeout <= 0 {
+			cfg.BrowserResolveTimeout = 5 * time.Minute
 		}
 	}
 	if cfg.ExtensionEventTimeout <= 0 {

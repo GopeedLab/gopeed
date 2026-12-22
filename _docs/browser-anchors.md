@@ -181,3 +181,43 @@ Native Host v2 按帧传输大响应，后台也会分片发送大型预览。Go
 点击后，后台按当前页面重新匹配按钮。只有命中按钮的 `cookies` 为布尔值 `true` 时，才从发起标签页所在的存储区读取适用于当前网页和同源目标的 Cookie。省略或设为 `false` 时不查询、不发送，UA 不受影响。内核按已安装的 manifest 校验该锚点，拒绝向未开启的锚点传入 Cookie。跨站目标、无法确认存储区和非本机明文 HTTP 服务只接收 UA。本机、回环地址和用户选中的 HTTPS 服务可收到 Cookie。Gopeed 仅接受 `Cookie` 和 `User-Agent`。扩展从 `ctx.req.extra.header` 获取它们。若需要在启动或重试时使用，扩展可显式保留在文件 `req.extra.header`，这些值将随任务保存。不要将它们写入标签、日志或预览，也不要转发给无关下载域名。
 
 直接在 Gopeed 粘贴链接时，扩展也应返回相同的 `options`、`thumbnail` 和默认 `extension.options`。Flutter 文件树把批量设置放在资源行，各文件的设置放在勾选行。单选和多选都使用下拉框。选项列最多占 400 个逻辑像素，空间不足时点「+N」编辑其余选项，窄屏可从选值摘要进入。确认后只把勾选行的有效选值写入独立请求，保留手动改名。未声明选项的资源和按 `rid` 创建的任务继续走原有流程。
+
+## 网页已选定文件时的交互
+
+每次点击只请求一次解析。由锚点的 `mode` 决定下一步。
+
+| 模式 | 首次解析后的行为 |
+| --- | --- |
+| `direct`（默认） | 按默认值批量创建全部文件，保留相对目录结构。必填项缺少有效值时退回文件树。 |
+| `options` | 单文件在按钮附近显示选项。初始返回多个文件时显示文件树。在面板中开启弹幕等附加项不会切换到文件树。 |
+| `picker` | 始终显示完整文件树。 |
+
+![B 站单视频选项](img/anchor-video-options.png)
+![B 站分 P 选择](img/anchor-video-parts.png)
+
+### 采集勾选项
+
+```json
+{
+  "id": "selected",
+  "mode": "direct",
+  "urls": ["https://example.org/drive/*"],
+  "mounts": [{"selector": ".toolbar", "placement": "beforeend"}],
+  "extract": {
+    "items": {
+      "scope": "document", "selector": ".row.selected", "all": true, "required": true,
+      "fields": {
+        "id": {"attribute": "data-id"},
+        "name": {"selector": ".title", "text": true}
+      }
+    }
+  },
+  "labels": {"items": "{{items}}"}
+}
+```
+
+`extract` 从当前挂载元素开始，嵌套字段从匹配行开始。设置 `scope: "document"` 从页面根元素开始。可先用 `closest` 向上查找，再用 `selector` 向下查找。每个取值规则在 `attribute`、`text` 和 `fields` 中三选一。`all` 收集数组。缺少必填值时禁用按钮，点击时重新采集。
+
+`labels` 支持常量和变量替换。数组与对象自动转成 JSON 字符串。Go 只接受该按钮声明的键，并核对固定值。沿用 URL 或标签名命中的规则，仍限定扩展身份。解析器从 `JSON.parse(ctx.req.labels.items)` 取回列表，在当前目录核对标识，无法获取标识时按唯一文件名查找。仅递归选中的目录。识别到页面选中数与可读行数不符时应停止，避免虚拟滚动导致遗漏。
+
+解析超过一秒显示等待提示，成功或失败提示五秒。直接下载由后台提交，标签页断开后已开始的解析可继续，不保证浏览器进程退出后的执行。网页解析脚本默认超时五分钟，其他脚本仍为一分钟。

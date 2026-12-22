@@ -167,7 +167,11 @@ var apiMap = map[string]func(message *Message) (data any, err error){
 		if message.ID != "" && !validAPIPath(request.Path) {
 			return nil, fmt.Errorf("invalid Gopeed API path")
 		}
-		resp, err := postToFlutter(message.ctx, "/forward", message.Params, nil, 60*time.Second)
+		timeout := time.Minute
+		if request.Path == "/api/v1/resolve" && request.Method == "POST" {
+			timeout = 5*time.Minute + 5*time.Second
+		}
+		resp, err := postToFlutter(message.ctx, "/forward", message.Params, nil, timeout)
 		if err != nil {
 			return nil, err
 		}

@@ -542,7 +542,11 @@ func doTrigger[T any](d *Downloader, extensions []*Extension, event ActivationEv
 					}
 					engine, session := d.newExtensionEngine()
 					defer session.CloseIfIdle()
-					eventCtx, cancelEvent := context.WithTimeout(d.backgroundCtx, d.cfg.ExtensionEventTimeout)
+					timeout := d.cfg.ExtensionEventTimeout
+					if event == EventOnResolve && req.BrowserAnchor() != nil && d.cfg.BrowserResolveTimeout > 0 {
+						timeout = d.cfg.BrowserResolveTimeout
+					}
+					eventCtx, cancelEvent := context.WithTimeout(d.backgroundCtx, timeout)
 					defer cancelEvent()
 					defer func() {
 						if eventCtx.Err() != nil {

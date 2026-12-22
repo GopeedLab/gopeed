@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -25,14 +26,17 @@ type BrowserAnchor struct {
 
 // AnchorButton contains just the fields needed to mount and activate a button.
 type AnchorButton struct {
-	ShowIcon *bool         `json:"showIcon,omitempty"`
-	ID       string        `json:"id"`
-	Mounts   []AnchorMount `json:"mounts"`
-	Title    string        `json:"title,omitempty"`
-	Tooltip  string        `json:"tooltip,omitempty"`
-	Style    string        `json:"style,omitempty"`
-	Source   *AnchorSource `json:"source,omitempty"`
-	Cookies  bool          `json:"cookies,omitempty"`
+	Mode     string                   `json:"mode,omitempty"`
+	Extract  map[string]AnchorExtract `json:"extract,omitempty"`
+	Labels   map[string]string        `json:"labels,omitempty"`
+	ShowIcon *bool                    `json:"showIcon,omitempty"`
+	ID       string                   `json:"id"`
+	Mounts   []AnchorMount            `json:"mounts"`
+	Title    string                   `json:"title,omitempty"`
+	Tooltip  string                   `json:"tooltip,omitempty"`
+	Style    string                   `json:"style,omitempty"`
+	Source   *AnchorSource            `json:"source,omitempty"`
+	Cookies  bool                     `json:"cookies,omitempty"`
 }
 
 // AnchorMount is one candidate position for a button. The first usable
@@ -50,6 +54,48 @@ type AnchorOffset struct {
 	Y int `json:"y"`
 }
 
+type AnchorExtract struct {
+	Scope     string                   `json:"scope,omitempty"`
+	Closest   string                   `json:"closest,omitempty"`
+	Selector  string                   `json:"selector,omitempty"`
+	Attribute string                   `json:"attribute,omitempty"`
+	All       bool                     `json:"all,omitempty"`
+	Required  bool                     `json:"required,omitempty"`
+	Text      bool                     `json:"text,omitempty"`
+	Fields    map[string]AnchorExtract `json:"fields,omitempty"`
+}
+
+var variableName = regexp.MustCompile("^[a-zA-Z_][a-zA-Z0-9_]*$")
+var variableRef = regexp.MustCompile("{{([a-zA-Z_][a-zA-Z0-9_]*)}}")
+
+func checkExtract(rules map[string]AnchorExtract) error {
+	for key, r := range rules {
+		if !variableName.MatchString(key) || !slices.Contains([]string{"", "document", "target"}, r.Scope) {
+			return fmt.Errorf("invalid extract rule %q", key)
+		}
+		n := 0
+		if r.Attribute != "" {
+			if !slices.Contains([]string{"href", "src", "title", "id", "name", "aria-label"}, r.Attribute) && !strings.HasPrefix(r.Attribute, "data-") {
+				return fmt.Errorf("unsupported attribute %q", r.Attribute)
+			}
+			n++
+		}
+		if r.Text {
+			n++
+		}
+		if len(r.Fields) > 0 {
+			n++
+			if err := checkExtract(r.Fields); err != nil {
+				return err
+			}
+		}
+		if n != 1 {
+			return fmt.Errorf("extract %q needs exactly one of attribute, text or fields", key)
+		}
+	}
+	return nil
+}
+
 type AnchorSource struct {
 	Closest   string `json:"closest,omitempty"`
 	Selector  string `json:"selector,omitempty"`
@@ -57,10 +103,23 @@ type AnchorSource struct {
 }
 
 func (b *ExtensionBrowser) validate(scripts []*Script) error {
-	if len(b.Anchors) > 0 && !slices.ContainsFunc(scripts, func(s *Script) bool {
-		return s.Event == string(EventOnResolve) && s.Match != nil && len(s.Match.Urls) > 0
-	}) {
-		return errors.New("browser anchors require an onResolve script with match.urls in this extension")
+	for _, anchor := range b.Anchors {
+		if !slices.ContainsFunc(scripts, func(s *Script) bool {
+			if s.Event != string(EventOnResolve) || s.Match == nil {
+				return false
+			}
+			if len(s.Match.Urls) > 0 {
+				return true
+			}
+			for _, key := range s.Match.Labels {
+				if _, ok := anchor.Labels[key]; ok {
+					return true
+				}
+			}
+			return false
+		}) {
+			return errors.New("browser anchors require an onResolve script with match.urls or matching labels in this extension")
+		}
 	}
 	ids := make(map[string]bool, len(b.Anchors))
 	for _, a := range b.Anchors {
@@ -76,6 +135,22 @@ func (b *ExtensionBrowser) validate(scripts []*Script) error {
 }
 
 func (a BrowserAnchor) validate() error {
+	if !slices.Contains([]string{"", "direct", "options", "picker"}, a.Mode) {
+		return errors.New("unsupported download mode")
+	}
+	if err := checkExtract(a.Extract); err != nil {
+		return err
+	}
+	for key, template := range a.Labels {
+		if strings.TrimSpace(key) == "" {
+			return errors.New("empty label name")
+		}
+		for _, m := range variableRef.FindAllStringSubmatch(template, -1) {
+			if _, ok := a.Extract[m[1]]; !ok {
+				return fmt.Errorf("unknown variable %q", m[1])
+			}
+		}
+	}
 	if len(a.URLs) == 0 || slices.ContainsFunc(a.URLs, func(pattern string) bool { return strings.TrimSpace(pattern) == "" }) {
 		return errors.New("urls must contain non-empty page patterns")
 	}
@@ -131,9 +206,9 @@ func validBrowserURL(raw string) bool {
 }
 
 // Only a verified button may supply browser context. Build a fresh request so
-// labels, rawUrl or protocol extras cannot override the selected target.
+// rawUrl or protocol extras cannot override the selected target.
 func (ext *Extension) browserRequest(req *base.Request) (*base.Request, error) {
-	if ext.Browser == nil || !validBrowserURL(req.URL) || (req.RawURL != "" && req.RawURL != req.URL) || len(req.Labels) > 0 {
+	if ext.Browser == nil || !validBrowserURL(req.URL) || (req.RawURL != "" && req.RawURL != req.URL) {
 		return nil, errors.New("invalid browser anchor request")
 	}
 	var extra struct {
@@ -156,7 +231,13 @@ func (ext *Extension) browserRequest(req *base.Request) (*base.Request, error) {
 		if _, supplied := extra.Header["Cookie"]; supplied && !a.Cookies {
 			return nil, errors.New("browser anchor did not request cookies")
 		}
-		target := &base.Request{URL: req.URL, RawURL: req.URL, Browser: req.Browser, Extension: req.Extension}
+		for key, value := range req.Labels {
+			template, ok := a.Labels[key]
+			if !ok || (!variableRef.MatchString(template) && template != value) {
+				return nil, errors.New("undeclared or invalid browser label")
+			}
+		}
+		target := &base.Request{Labels: req.Labels, URL: req.URL, RawURL: req.URL, Browser: req.Browser, Extension: req.Extension}
 		if len(extra.Header) > 0 {
 			target.Extra = map[string]any{"header": extra.Header}
 		}
