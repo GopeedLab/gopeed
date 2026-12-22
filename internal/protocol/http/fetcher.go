@@ -1776,6 +1776,10 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		f.connMu.Unlock()
 	}
 	if !f.meta.Res.Range && resp.StatusCode == base.HttpCodeOK {
+		// The server may switch encodings between Resolve and a full retry.
+		if resp.Uncompressed {
+			intentionalRestart = true
+		}
 		if intentionalRestart {
 			if resp.ContentLength >= 0 {
 				if err := f.resizeSequentialResource(resp.ContentLength); err != nil {
