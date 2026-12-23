@@ -20,7 +20,7 @@ class DownloadProgressWindowController extends Notifier<void> {
 
   @override
   void build() {
-    if (!AppWindowChrome.isDesktopWindow) return;
+    if (!AppWindowChrome.supportsChildWindows) return;
     final seen = <String>{};
     ref.listen(tasksControllerProvider, (_, next) {
       final tasks = next.value;

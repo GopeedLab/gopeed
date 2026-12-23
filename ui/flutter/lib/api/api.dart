@@ -81,6 +81,14 @@ Future<ResolveResult> resolve(ResolveTask resolveTask) {
   );
 }
 
+Future<Map<String, dynamic>> updateResolveOptions(Map<String, dynamic> input) => _parse<Map<String, dynamic>>(
+  () => _request('api/v1/resolve/options', method: 'POST', data: input),
+  (data) => data as Map<String, dynamic>,
+);
+
+Future<void> releasePreview(String id) =>
+    _parse<void>(() => _request('api/v1/resolve/preview/${Uri.encodeComponent(id)}', method: 'DELETE'), null);
+
 Future<void> releaseResolve(String id) =>
     _parse<void>(() => _request('api/v1/resolve/${Uri.encodeComponent(id)}', method: 'DELETE'), null);
 

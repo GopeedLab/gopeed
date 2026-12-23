@@ -246,6 +246,7 @@ func TestReplaceInvalidFilename(t *testing.T) {
 
 // TestSafeFilename tests the combined filename sanitization functionality
 func TestSafeFilename(t *testing.T) {
+	limit := FilenameLimit{Max: 100}
 	tests := []struct {
 		name     string
 		filename string
@@ -273,8 +274,8 @@ func TestSafeFilename(t *testing.T) {
 		},
 		{
 			name:     "both invalid chars and too long",
-			filename: "path/to/very:long*filename?that<exceeds>filesystem|limits_and_has_invalid_characters_everywhere.pdf",
-			want:     "path_to_very_long*filename?that<exceeds>filesystem|limits_and_has_invalid_characters_everywhere.pdf",
+			filename: "path/to/very:long_filename_that_exceeds_filesystem_limits_and_has_invalid_characters_everywhere.pdf",
+			want:     "path_to_very_long_filename_that_exceeds_filesystem_limits_and_has_invalid_characters_everywhere.pdf",
 		},
 		{
 			name:     "unicode with invalid chars and truncation",
@@ -305,15 +306,15 @@ func TestSafeFilename(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := SafeFilename(tt.filename)
+			got := limit.SafeFilename(tt.filename)
 			if got != tt.want {
 				t.Errorf("SafeFilename() = %q (len=%d), want %q (len=%d)",
 					got, len(got), tt.want, len(tt.want))
 			}
-			// Verify result doesn't exceed MaxFilenameLength
-			if len(got) > MaxFilenameLength {
-				t.Errorf("SafeFilename() result length %d exceeds MaxFilenameLength %d",
-					len(got), MaxFilenameLength)
+			// Verify result doesn't exceed limit.Max
+			if len(got) > limit.Max {
+				t.Errorf("SafeFilename() result length %d exceeds limit.Max %d",
+					len(got), limit.Max)
 			}
 		})
 	}

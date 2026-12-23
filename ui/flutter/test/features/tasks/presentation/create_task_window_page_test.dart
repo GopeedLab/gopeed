@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
-import 'package:flutter/widgets.dart' as flutter show Row;
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +35,35 @@ import 'package:gopeed/l10n/app_localizations.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 void main() {
+  testWidgets('regular download keeps the resolved extension for a rename entered before preview', (tester) async {
+    CreateTaskBatch? submitted;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig(downloadDir: '/downloads'))
+      ..bind(
+        GopeedMethods.resolve,
+        (_) => ResolveResult(
+          id: 'report-rid',
+          res: Resource(files: [FileInfo(name: 'report.pdf')]),
+        ),
+      )
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        submitted = batch;
+        return CreateTaskBatchResult(taskIds: ['report-task']);
+      })
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    await _pumpCreateRoute(tester, registry);
+    await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/download');
+    await tester.enterText(find.byKey(const ValueKey('create-task-rename-input')), 'meeting-notes');
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+
+    expect(submitted?.reqs?.single.rid, 'report-rid');
+    expect(submitted?.reqs?.single.opts?.name, 'meeting-notes.pdf');
+  });
+
   testWidgets('extension file paths and estimates survive batch submission and window serialization', (tester) async {
     tester.view.physicalSize = const Size(900, 1000);
     tester.view.devicePixelRatio = 1;
@@ -361,6 +389,35 @@ void main() {
     }
   });
 
+  testWidgets('French desktop directory shortcuts wrap below the toggle and stay selectable', (tester) async {
+    await _pumpCreateTaskWithCategories(
+      tester,
+      locale: const Locale('fr'),
+      downloadDir: '/app/Downloads',
+      categories: [
+        for (var i = 0; i < 8; i++) DownloadCategory(name: 'Répertoire $i', path: '/app/folder$i'),
+      ],
+    );
+    tester.view.physicalSize = const Size(837, 900);
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('create-task-remember-download-directory'));
+    final field = tester.getRect(find.byKey(const ValueKey('create-task-directory-component')));
+    final first = find.byKey(const ValueKey('create-task-category-0'));
+    final last = find.byKey(const ValueKey('create-task-category-7'));
+    expect(tester.getTopLeft(first).dy, greaterThan(tester.getBottomLeft(toggle).dy));
+    expect(tester.getTopLeft(last).dy, greaterThan(tester.getTopLeft(first).dy));
+    for (var i = 0; i < 8; i++) {
+      final button = tester.getRect(find.byKey(ValueKey('create-task-category-$i')));
+      expect(button.left, greaterThanOrEqualTo(field.left));
+      expect(button.right, lessThanOrEqualTo(field.right));
+    }
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(_fieldText(tester, 'create-task-directory-input'), '/app/folder7');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('browser extension request parameters populate the form and survive submission', (
     WidgetTester tester,
   ) async {
@@ -503,6 +560,8 @@ void main() {
     expect(find.byKey(const ValueKey('create-task-category-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('create-task-category-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('create-task-category-3')), findsOneWidget);
+    tester.view.physicalSize = const Size(1440, 720);
+    await tester.pumpAndSettle();
     final shortcutRow = find.byKey(const ValueKey('create-task-directory-shortcuts'));
     expect(tester.getSize(shortcutRow).height, 28);
     final rememberDirectory = find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'));
@@ -533,7 +592,7 @@ void main() {
     expect(rememberDirectoryText.maxLines, directDownloadText.maxLines);
     expect(rememberDirectoryText.overflow, directDownloadText.overflow);
     expect(tester.widget<shad.IconButton>(directoryPicker).variance, same(shad.ButtonVariance.outline));
-    expect(tester.widget<flutter.Row>(directoryOptionsLayout).mainAxisAlignment, MainAxisAlignment.spaceBetween);
+    expect(find.descendant(of: shortcutRow, matching: find.byType(Scrollable)), findsNothing);
     expect(tester.getCenter(rememberDirectoryRow).dy, closeTo(tester.getCenter(shortcutRow).dy, 0.5));
     expect(tester.getTopRight(directoryOptionsRow).dx, closeTo(tester.getTopRight(directoryComponent).dx, 0.5));
     expect(
@@ -561,10 +620,8 @@ void main() {
 
     tester.view.physicalSize = const Size(720, 720);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<flutter.Row>(find.byKey(const ValueKey('create-task-directory-options-layout'))).mainAxisAlignment,
-      MainAxisAlignment.spaceBetween,
-    );
+    expect(tester.getTopLeft(shortcutRow).dy, greaterThan(tester.getBottomLeft(rememberDirectoryRow).dy));
+    expect(tester.getRect(directoryOptionsLayout).contains(tester.getCenter(shortcutRow)), isTrue);
 
     tester.view.physicalSize = const Size(1024, 720);
     await tester.pumpAndSettle();
@@ -667,6 +724,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final cancel = tester.getRect(find.byKey(const ValueKey('create-task-cancel-button')));
+    final confirm = tester.getRect(find.byKey(const ValueKey('create-task-confirm-button')));
+    expect(cancel.center.dy, confirm.center.dy);
+    expect(confirm.left - cancel.right, 12);
+    expect(confirm.right, tester.getRect(find.byKey(const ValueKey('create-task-actions'))).right - 24);
     await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/video.mp4');
     await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
     await tester.pump();
@@ -674,8 +736,10 @@ void main() {
 
     expect(_fieldText(tester, 'create-task-rename-input'), isEmpty);
     final createButton = tester.widget<AppLoadingButton>(find.byKey(const ValueKey('resolve-create-button')));
-    expect(createButton.child, isA<SizedBox>());
-    expect((createButton.child as SizedBox).width, 68);
+    // A minimum width, so a large system text size widens the button instead
+    // of breaking the label in the middle of a word.
+    expect(createButton.child, isA<ConstrainedBox>());
+    expect((createButton.child as ConstrainedBox).constraints.minWidth, 68);
     expect(
       find.descendant(of: find.byKey(const ValueKey('resolve-create-button')), matching: find.text('Create')),
       findsOneWidget,
@@ -1600,6 +1664,114 @@ void main() {
     await _settleToastTimers(tester);
   });
 
+  testWidgets('cancelling the resolve dialog still saves the default download directory', (tester) async {
+    tester.view.physicalSize = const Size(700, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    CreateTaskBatch? batch;
+    DownloaderConfig? savedConfig;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig(downloadDir: '/downloads'))
+      ..bind(GopeedMethods.putConfig, (next) {
+        savedConfig = next;
+        return const RpcUnit();
+      })
+      ..bind(
+        GopeedMethods.resolve,
+        (_) => ResolveResult(
+          res: Resource(
+            name: 'bundle',
+            files: [
+              FileInfo(name: 'first.zip', path: 'first.zip', size: 1),
+              FileInfo(name: 'second.zip', path: 'second.zip', size: 1),
+            ],
+          ),
+        ),
+      )
+      ..bind(GopeedMethods.createTaskBatch, (request) {
+        batch = request;
+        return CreateTaskBatchResult(taskIds: ['task-1'], parentId: 'generated');
+      })
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    final capabilities = AppCapabilities(LocalCapabilityInvoker(registry));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appCapabilitiesProvider.overrideWithValue(capabilities)],
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: AppComponentThemes(child: const CreateTaskWindowPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), '/chosen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/bundle');
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.byKey(const ValueKey('resolve-cancel-button')));
+    await tester.pumpAndSettle();
+
+    expect(batch, isNull);
+    expect(savedConfig?.downloadDir, '/chosen');
+    expect(tester.takeException(), isNull);
+    await _settleToastTimers(tester);
+  });
+
+  testWidgets('a failed submission still saves the default download directory', (tester) async {
+    tester.view.physicalSize = const Size(700, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    DownloaderConfig? savedConfig;
+    final config = DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => config)
+      ..bind(GopeedMethods.putConfig, (next) {
+        savedConfig = next;
+        return const RpcUnit();
+      })
+      ..bind(GopeedMethods.createTaskBatch, (_) => throw Exception('disk full'))
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    final capabilities = AppCapabilities(LocalCapabilityInvoker(registry));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appCapabilitiesProvider.overrideWithValue(capabilities)],
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: AppComponentThemes(child: const CreateTaskWindowPage()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-directory-input')), '/chosen');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('create-task-url-input')), 'https://example.com/setup.exe');
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pumpAndSettle();
+
+    expect(savedConfig?.downloadDir, '/chosen');
+    expect(
+      tester.widget<shad.Checkbox>(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'))).state,
+      shad.CheckboxState.checked,
+    );
+    expect(tester.takeException(), isNull);
+    await _settleToastTimers(tester);
+  });
+
   testWidgets('a single selected file of a multi file resource is still not classified', (tester) async {
     tester.view.physicalSize = const Size(700, 900);
     tester.view.devicePixelRatio = 1;
@@ -1946,6 +2118,7 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
   WidgetTester tester, {
   required String downloadDir,
   required List<DownloadCategory> categories,
+  Locale? locale,
   String? url,
   String? rename,
   void Function(CreateTask task)? onCreate,
@@ -1978,7 +2151,16 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
       child: shad.ShadcnApp(
         theme: AppTheme.light(),
         materialTheme: AppTheme.materialLight(),
-        home: AppComponentThemes(child: const CreateTaskWindowPage()),
+        home: AppComponentThemes(
+          child: Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: locale,
+              delegates: AppLocalizations.localizationsDelegates,
+              child: const CreateTaskWindowPage(),
+            ),
+          ),
+        ),
       ),
     ),
   );

@@ -10,9 +10,31 @@
 
 <a href="https://trendshift.io/repositories/7953" target="_blank"><img src="https://trendshift.io/api/badge/repositories/7953" alt="GopeedLab%2Fgopeed | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 
-[Official Website](https://gopeed.com) · [Extension Store](https://gopeed.com/store) · [Download](https://gopeed.com/#downloads)
+[Official&nbsp;Website](https://gopeed.com)&nbsp;· [Extension&nbsp;Store](https://gopeed.com/store)&nbsp;· [Download](https://gopeed.com/#downloads)&nbsp;|&ensp;**English**&nbsp;· [中文](/README_zh-CN.md)&nbsp;· [日本語](/README_ja-JP.md)&nbsp;· [正體中文](/README_zh-TW.md)&nbsp;· [Tiếng&nbsp;Việt](/README_vi-VN.md)
 
-[English](/README.md) | [中文](/README_zh-CN.md) | [日本語](/README_ja-JP.md) | [正體中文](/README_zh-TW.md) | [Tiếng Việt](/README_vi-VN.md)
+## Sponsors
+
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Logo</th>
+      <th scope="col">Description</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td align="center" valign="middle" width="200">
+        <a href="https://www.swiftproxy.net/?ref=gopeed"><img src="_docs/img/sponsors/swiftproxy.png" width="180" alt="Swiftproxy"></a>
+      </td>
+      <td valign="middle">
+        Swiftproxy offers 90M+ clean residential IPs across 220+ locations, with rotating and static proxies for cross-region downloads and accessing geo-restricted content. Supports flexible geo-targeting, sticky sessions, and HTTP(S)/SOCKS5 protocols. Enjoy non-expiring traffic, free testing, and 10% off with code PROXY90.<br>
+        <a href="https://www.swiftproxy.net/?ref=gopeed">Explore Swiftproxy →</a>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+[Become a sponsor](SPONSORSHIP.md)
 
 ## 🚀 Introduction
 
@@ -40,14 +62,33 @@
 
 ## 🤖 AI Integration
 
-Connect Gopeed to an AI agent and manage downloads with natural language. For example, you can say:
+Connect Gopeed to an AI agent and manage downloads with natural language. For every supported URL or URI, the agent should call `resolve_task` first; this runs matching enabled extensions. Then create tasks according to the returned shape:
 
-> Download the latest Gopeed client for Windows.
+- **A resource `id` is returned:** pass it as `rid` to `create_task`. For multi-file BitTorrent resources, pass the selected original indexes in `opts.selectFiles`.
+- **Independent `res.files` are returned without an `id`:** let the user select files, then call `create_task` once per selected file with the complete `file.req` and `opts: { name: file.name }`. Preserve `file.req` exactly, including `labels`, headers, and other fields. Different extension files may share the same URL and rely on labels to select their processing path; never reconstruct the request from the URL.
+
+For REST clients, submit selected independent files together through `POST /api/v1/tasks/batch` in `reqs`. Build each member from the complete extension request:
+
+```js
+const reqs = selectedFiles.map((file) => ({
+  req: file.req, // preserve labels and every other field
+  opts: { name: file.name },
+}));
+await fetch(`${baseUrl}/api/v1/tasks/batch`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ reqs }),
+});
+```
+
+Resource-ID tasks use `{ rid: result.id, opts: { selectFiles: [...] } }`. Do not call `create_task` with a newly constructed raw URL before resolving it, because that bypasses URL-matching extensions.
+
+Example: a YouTube extension can return separate video and subtitle resources whose request URLs may be identical. Pass each selected `file.req` unchanged so its labels tell the extension how to process it.
 
 | Tool | Description |
 | --- | --- |
-| `resolve_task` | Resolve a download URL or URI and return its resource metadata and files before creating a task. |
-| `create_task` | Create and start a task from a resolved resource ID or a direct download request. |
+| `resolve_task` | Always resolve a supported URL or URI first; runs matching extensions and returns a resource ID or independent files. |
+| `create_task` | Create from a resolved `rid`, or from an exact extension-provided `file.req` with its labels preserved. |
 | `list_tasks` | List tasks, optionally filtering them by ID or status. |
 | `get_task` | Get the request, resource, options, and current progress for one task. |
 | `get_task_status` | Get lightweight runtime status and per-file progress for one task. |
@@ -55,6 +96,15 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 | `pause_task` | Pause a task. |
 | `continue_task` | Continue a paused or failed task. |
 | `delete_task` | Delete a task, optionally deleting its downloaded files. |
+| `list_extensions`, `get_extension` | Inspect installed extensions, their versions, enabled state, and declared settings. |
+| `install_extension` | Install from a Git repository URL (optionally with `#subdirectory`) or an absolute development folder on the Gopeed host. |
+| `set_extension_enabled`, `update_extension_settings` | Enable or disable an extension, or change individual manifest settings. |
+| `check_extension_update`, `update_extension` | Check the manifest repository for an update and install it. |
+| `uninstall_extension` | Remove the extension and its stored data. Development source folders are kept. |
+
+For a local development install, build the extension if needed, then call `install_extension` with the absolute project directory as seen by Gopeed. For example, pass `{"path":"/work/gopeed-extension-album"}`. Pass `{"url":"https://github.com/owner/repository#extensions/album"}` for an extension in a Git repository.
+
+After installation, use the returned identity with `get_extension`. For a resolver extension, call `resolve_task` on a sample URL and check the expected files.
 
 ## ⬇️ Download
 
@@ -63,11 +113,22 @@ Connect Gopeed to an AI agent and manage downloads with natural language. For ex
 
 ### 🛠️ Command-line tool
 
-Install the CLI with `go install`:
+Download `gopeed-cli-v<version>-<platform>-<arch>.zip` for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
 
-```bash
-go install github.com/GopeedLab/gopeed/cmd/gopeed@latest
+Use `--webview-provider rpc` to connect an extension to an external WebView service.
+
+```sh
+gopeed -D ./downloads https://example.com/demo.zip
+gopeed resolve --extension ./my-extension https://example.com/page
+gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+gopeed ext eval -e 'gopeed.host.env.version'
 ```
+
+By default, downloads refresh the progress bar in place on stdout. The final line shows the saving directory on success or the reason on failure. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
+
+All three commands accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`. Use the absolute `path` to read a saved file and `size` for its byte count. For files inside the output directory, `relativePath` gives the actual saved name and subdirectories with `/` separators on every platform. Resolve returns the resolved resource and eval returns the script value. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. In JSON mode, logs go to stderr. Add `--verbose` to see the progress bar on stderr during the download.
+
+Pass `--proxy http://127.0.0.1:7890` to route resolution, extension fetches and downloads through the same proxy. Run `gopeed --help` for settings, labels and WebView RPC options.
 
 ## 🔌 Browser Extension
 

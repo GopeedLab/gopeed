@@ -16,6 +16,7 @@ abstract final class AppWindowContent {
   }) => switch (payload.type) {
     AppWindowType.createTask => CreateTaskWindowPage(
       windowController: windowController,
+      browserPanel: payload.browserPanel,
       initialTask: payload.createTask == null ? null : CreateTask.fromJson(payload.createTask!),
       onClose: onClose,
       modal: modal,

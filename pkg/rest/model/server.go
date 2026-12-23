@@ -36,6 +36,8 @@ type StartConfig struct {
 	WebEnable bool
 	WebFS     fs.FS
 	WebAuth   *WebAuth
+	// WebFSImmutable permits caching file content hashes for the server lifetime.
+	WebFSImmutable bool
 }
 
 func (cfg *StartConfig) APIEnabled() bool {

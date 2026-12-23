@@ -1,14 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import '../core/entry/app_startup_options.dart';
+import '../core/window/app_window_bootstrap.dart';
 import '../core/window/app_window_frame.dart';
 import '../core/window/app_window_appearance.dart';
 import '../core/window/window_capability_transport.dart';
 import '../l10n/l10n.dart';
 import '../shared/theme/app_component_themes.dart';
 import '../shared/theme/app_theme.dart';
+import '../shared/widgets/app_ui_scale.dart';
 import '../features/auth/application/web_auth_controller.dart';
 import 'application/app_appearance_controller.dart';
 import 'application/app_runtime_controller.dart';
@@ -48,6 +53,12 @@ class _GopeedAppState extends ConsumerState<GopeedApp> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     ref.listen(appRuntimeControllerProvider, (_, next) {
+      if (next.hasError &&
+          !next.hasValue &&
+          AppWindowBootstrap.appliesStartupWindowMode &&
+          !ref.read(appStartupOptionsProvider).hidden) {
+        unawaited(AppWindowBootstrap.showAfterStartupError());
+      }
       final runtime = next.value;
       if (runtime != null) {
         ref.read(appAppearanceControllerProvider.notifier).initialize(runtime.downloaderConfig.extra);
@@ -73,6 +84,7 @@ class _GopeedAppState extends ConsumerState<GopeedApp> with WidgetsBindingObserv
         themeMode: appearance.themeMode.key,
         themeColor: appearance.themeColor.key,
         locale: runtime?.downloaderConfig.extra.locale ?? '',
+        uiScalePercent: appearance.uiScalePercent,
       ),
     );
 
@@ -89,15 +101,17 @@ class _GopeedAppState extends ConsumerState<GopeedApp> with WidgetsBindingObserv
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) {
         final content = AppComponentThemes(child: AppWindowFrame(child: child ?? const SizedBox.shrink()));
-        if (!WebViewRpcService.instance.supported) {
-          return content;
-        }
-        return Overlay(
-          initialEntries: [
-            OverlayEntry(builder: (_) => content),
-            OverlayEntry(builder: (_) => const WebViewRpcOverlay()),
-          ],
-        );
+        final window = WebViewRpcService.instance.supported
+            ? Overlay(
+                initialEntries: [
+                  OverlayEntry(builder: (_) => content),
+                  OverlayEntry(builder: (_) => const WebViewRpcOverlay()),
+                ],
+              )
+            : content;
+        // Scale the whole window root, so routes, dialogs, menus and the custom
+        // title bar share one scale.
+        return AppUiScale(percent: appearance.uiScalePercent, child: window);
       },
       routerConfig: _router,
     );

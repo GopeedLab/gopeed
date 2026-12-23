@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Colors, Icons, SelectionArea;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +13,7 @@ import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../shared/widgets/detail/app_detail_surface.dart';
 import '../../../../core/utils/text_wrap.dart';
+import '../../../../core/window/app_window_chrome.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/task_record.dart';
 import '../../application/task_runtime_status_provider.dart';
@@ -177,7 +178,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
                 editingUrl: _editingUrl,
                 updatingUrl: _updatingUrl,
                 urlController: _urlController,
-                onOpenStorage: widget.onOpenStorage,
+                onOpenStorage: _openStorage,
                 onEditUrl: widget.task.canUpdateUrl
                     ? () => setState(() {
                         _urlController.text = widget.task.url;
@@ -212,16 +213,21 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
     return SelectionArea(key: const ValueKey('task-details-selection-area'), child: content);
   }
 
-  bool get _canOpenStoragePath {
-    if (kIsWeb) return false;
-    return switch (defaultTargetPlatform) {
-      TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
-      _ => false,
-    };
-  }
+  bool get _canOpenStoragePath => !kIsWeb;
 
   void _browseFiles() {
     unawaited(browseTaskFiles(context, widget.task, mobile: widget.mobile));
+  }
+
+  /// Opens the storage path, except for folder and group tasks on mobile: a
+  /// viewer cannot open them as one file, so they get the in-app file browser
+  /// their card already shows there.
+  void _openStorage() {
+    if ((widget.task.isGroup || widget.task.isFolder) && AppWindowChrome.opensFilesWithViewer) {
+      _browseFiles();
+      return;
+    }
+    widget.onOpenStorage();
   }
 
   Future<void> _saveUrl() async {
@@ -338,14 +344,21 @@ class _TaskInfoTab extends StatelessWidget {
           label: context.l10n.storagePath,
           value: task.storagePath,
           valueKey: const ValueKey('task-details-storage-value'),
-          action: canOpenStorage
-              ? _TaskDetailIconButton(
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canOpenStorage) ...[
+                _TaskDetailIconButton(
                   key: const ValueKey('task-details-open-storage'),
                   label: context.l10n.open,
                   icon: const Icon(Icons.folder_open_outlined, size: 16),
                   onPressed: onOpenStorage,
-                )
-              : AppCopyIconButton(key: const ValueKey('task-details-copy-storage'), text: task.storagePath),
+                ),
+                const SizedBox(width: 4),
+              ],
+              AppCopyIconButton(key: const ValueKey('task-details-copy-storage'), text: task.storagePath),
+            ],
+          ),
         ),
       ],
     );

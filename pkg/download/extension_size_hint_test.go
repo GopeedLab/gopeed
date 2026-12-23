@@ -118,7 +118,7 @@ func TestExtensionFileSizeYieldsToBlobContentLength(t *testing.T) {
 
 func TestExtensionFileSizeHintWaitsForEOF(t *testing.T) {
 	for _, fail := range []bool{false, true} {
-		for _, size := range []int64{3, 1 << 20} {
+		for _, size := range []int64{0, 3, 10, 1 << 20} {
 			t.Run(fmt.Sprintf("fail=%v/size=%d", fail, size), func(t *testing.T) {
 				d := NewDownloader(&DownloaderConfig{Storage: NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir(), RefreshInterval: 50})
 				if err := d.Setup(); err != nil {
@@ -142,10 +142,18 @@ func TestExtensionFileSizeHintWaitsForEOF(t *testing.T) {
 				waitForTaskDownloadedBetween(t, d, id, 10, 10, 5*time.Second)
 				task := d.GetTask(id)
 				task.lock.Lock()
-				if task.Meta.Res.Size != size || d.taskStatus(task) != base.DownloadStatusRunning {
-					t.Errorf("hint must remain visible until EOF: size=%d status=%s", task.Meta.Res.Size, d.taskStatus(task))
+				want := size
+				if size > 0 {
+					want = max(size, 10)
+				}
+				if task.Meta.Opts.Size != size || task.Meta.Res.Size != want || d.taskStatus(task) != base.DownloadStatusRunning {
+					t.Errorf("unexpected size before EOF: opts=%d size=%d status=%s", task.Meta.Opts.Size, task.Meta.Res.Size, d.taskStatus(task))
 				}
 				task.lock.Unlock()
+				status, err := d.RuntimeStatus(id)
+				if err != nil || status.Total != want || len(status.Files) != 1 || status.Files[0].Size != want {
+					t.Fatalf("unexpected runtime sizes before EOF: %+v err=%v", status, err)
+				}
 				stat, err := os.Stat(filepath.Join(output, "output.bin"))
 				if err != nil || stat.Size() != 10 {
 					t.Fatalf("hint must not preallocate or truncate output: stat=%v err=%v", stat, err)

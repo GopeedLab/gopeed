@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,6 +16,46 @@ import 'package:gopeed/shared/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 void main() {
+  testWidgets('web README reloads when the installed version changes before the store summary', (tester) async {
+    final installed = _installedExtension();
+    final controller = _InstalledSummaryController(installed);
+    final site = _DetailApi()
+      ..request = Future.value(
+        StoreExtension.fromJson({'id': 'market', 'version': '1.0.0', 'readme': '# Before upgrade'}),
+      );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          extensionsControllerProvider.overrideWith(() => controller),
+          gopeedSiteApiProvider.overrideWithValue(site),
+        ],
+        child: shad.ShadcnApp(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          home: shad.Scaffold(
+            child: ExtensionDetailView(
+              item: ExtensionListItem(installed: installed, store: _summary()),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Before upgrade'), findsOneWidget);
+
+    site.request = Future.value(
+      StoreExtension.fromJson({'id': 'market', 'version': '2.0.0', 'readme': '# After upgrade'}),
+    );
+    controller.publishInstalledVersion('2.0.0');
+    await tester.pumpAndSettle();
+
+    expect(find.text('v2.0.0'), findsOneWidget);
+    expect(site.detailVersions, ['1.0.0', '2.0.0']);
+    expect(find.text('After upgrade'), findsOneWidget);
+    expect(find.text('Before upgrade'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, skip: !kIsWeb);
+
   for (final width in [390.0, 1024.0]) {
     testWidgets('summary details load and can retry at width $width', (tester) async {
       tester.view.physicalSize = Size(width, 844);
@@ -98,20 +139,7 @@ void main() {
       final directory = Directory.systemTemp.createTempSync('gopeed-installed-detail-');
       addTearDown(() => directory.deleteSync(recursive: true));
       File('${directory.path}/README.md').writeAsStringSync('# Installed documentation');
-      final installed = Extension(
-        identity: 'market',
-        name: 'market',
-        author: 'Local author',
-        title: 'Local extension',
-        description: 'Installed manifest',
-        icon: '',
-        version: '1.0.0',
-        homepage: 'https://example.com/local',
-        repository: Repository(url: 'https://github.com/test/local', directory: ''),
-        disabled: false,
-        devMode: true,
-        devPath: directory.path,
-      );
+      final installed = _installedExtension(devPath: directory.path);
       final site = _DetailApi()..request = Completer<StoreExtension>().future;
       await tester.pumpWidget(
         ProviderScope(
@@ -150,6 +178,21 @@ StoreExtension _summary() => StoreExtension.fromJson({
   'repoUrl': 'https://github.com/test/repo',
 });
 
+Extension _installedExtension({String devPath = ''}) => Extension(
+  identity: 'market',
+  name: 'market',
+  author: 'Local author',
+  title: 'Local extension',
+  description: 'Installed manifest',
+  icon: '',
+  version: '1.0.0',
+  homepage: 'https://example.com/local',
+  repository: Repository(url: 'https://github.com/test/local', directory: ''),
+  disabled: false,
+  devMode: devPath.isNotEmpty,
+  devPath: devPath,
+);
+
 class _SummaryController extends ExtensionsController {
   @override
   Future<ExtensionsState> build() async => ExtensionsState(storeExtensions: [_summary()]);
@@ -158,11 +201,12 @@ class _SummaryController extends ExtensionsController {
 class _DetailApi implements GopeedSiteApi {
   late Future<StoreExtension> request;
   Future<StoreExtension> Function()? onRequest;
-  int detailCalls = 0;
+  final detailVersions = <String?>[];
+  int get detailCalls => detailVersions.length;
 
   @override
   Future<StoreExtension> getExtension(String id, {String? version}) {
-    detailCalls++;
+    detailVersions.add(version);
     return onRequest?.call() ?? request;
   }
 
@@ -178,4 +222,9 @@ class _InstalledSummaryController extends ExtensionsController {
   @override
   Future<ExtensionsState> build() async =>
       ExtensionsState(installedExtensions: [installed], storeExtensions: [_summary()]);
+
+  void publishInstalledVersion(String version) {
+    final updated = Extension.fromJson(installed.toJson())..version = version;
+    state = AsyncValue.data(state.requireValue.copyWith(installedExtensions: [updated]));
+  }
 }

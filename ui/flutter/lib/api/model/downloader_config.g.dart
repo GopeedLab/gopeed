@@ -187,6 +187,7 @@ Map<String, dynamic> _$Ed2kConfigToJson(Ed2kConfig instance) => <String, dynamic
 ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   themeMode: json['themeMode'] as String? ?? '',
   themeColor: json['themeColor'] as String? ?? 'green',
+  uiScalePercent: json['uiScalePercent'] as int? ?? 100,
   locale: json['locale'] as String? ?? '',
   lastDeleteTaskKeep: json['lastDeleteTaskKeep'] as bool? ?? true,
   defaultDirectDownload: json['defaultDirectDownload'] as bool? ?? false,
@@ -203,6 +204,11 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   bookmarks: (json['bookmarks'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, e as String)) ?? const {},
   createHistory: (json['createHistory'] as List<dynamic>?)?.map((e) => e as String).toList() ?? const [],
   runAsMenubarApp: json['runAsMenubarApp'] as bool? ?? false,
+  startupWindowMode: $enumDecodeNullable(
+    _$StartupWindowModeEnumMap,
+    json['startupWindowMode'],
+    unknownValue: StartupWindowMode.normal,
+  ),
   analyticsEnabled: json['analyticsEnabled'] as bool? ?? true,
   deviceId: json['deviceId'] as String? ?? '',
 );
@@ -210,6 +216,7 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
 Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynamic>{
   'themeMode': instance.themeMode,
   'themeColor': instance.themeColor,
+  'uiScalePercent': instance.uiScalePercent,
   'locale': instance.locale,
   'lastDeleteTaskKeep': instance.lastDeleteTaskKeep,
   'defaultDirectDownload': instance.defaultDirectDownload,
@@ -224,8 +231,15 @@ Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynam
   'bookmarks': instance.bookmarks,
   'createHistory': instance.createHistory,
   'runAsMenubarApp': instance.runAsMenubarApp,
+  'startupWindowMode': ?_$StartupWindowModeEnumMap[instance.startupWindowMode],
   'analyticsEnabled': instance.analyticsEnabled,
   'deviceId': instance.deviceId,
+};
+
+const _$StartupWindowModeEnumMap = {
+  StartupWindowMode.normal: 'normal',
+  StartupWindowMode.minimized: 'minimized',
+  StartupWindowMode.tray: 'tray',
 };
 
 WindowStateConfig _$WindowStateConfigFromJson(Map<String, dynamic> json) => WindowStateConfig(

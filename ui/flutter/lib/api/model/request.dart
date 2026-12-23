@@ -10,14 +10,53 @@ class Request {
   String url;
   Object? extra;
   Map<String, String>? labels;
+  RequestBrowser? browser;
+  RequestExtension? extension;
   RequestProxy? proxy;
   bool skipVerifyCert;
 
-  Request({this.rawUrl, required this.url, this.extra, this.labels, this.proxy, this.skipVerifyCert = false});
+  Request({
+    this.rawUrl,
+    required this.url,
+    this.extra,
+    this.labels,
+    this.browser,
+    this.extension,
+    this.proxy,
+    this.skipVerifyCert = false,
+  });
 
   factory Request.fromJson(Map<String, dynamic> json) => _$RequestFromJson(json);
 
   Map<String, dynamic> toJson() => _$RequestToJson(this);
+}
+
+@JsonSerializable(explicitToJson: true, includeIfNull: false)
+class RequestBrowser {
+  AnchorRef? anchor;
+  RequestBrowser({this.anchor});
+  factory RequestBrowser.fromJson(Map<String, dynamic> json) => _$RequestBrowserFromJson(json);
+  Map<String, dynamic> toJson() => _$RequestBrowserToJson(this);
+}
+
+@JsonSerializable(includeIfNull: false)
+class RequestExtension {
+  String? identity;
+  bool? fallback;
+  Map<String, dynamic>? options;
+  RequestExtension({this.identity, this.fallback, this.options});
+  factory RequestExtension.fromJson(Map<String, dynamic> json) => _$RequestExtensionFromJson(json);
+  Map<String, dynamic> toJson() => _$RequestExtensionToJson(this);
+}
+
+@JsonSerializable()
+class AnchorRef {
+  final String id;
+
+  AnchorRef({required this.id});
+
+  factory AnchorRef.fromJson(Map<String, dynamic> json) => _$AnchorRefFromJson(json);
+  Map<String, dynamic> toJson() => _$AnchorRefToJson(this);
 }
 
 @JsonSerializable()

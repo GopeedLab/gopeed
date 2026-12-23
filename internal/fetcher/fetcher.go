@@ -1,12 +1,20 @@
 package fetcher
 
 import (
+	"context"
 	"path"
 	"strings"
 
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/pkg/base"
 )
+
+// MetadataLoader is implemented by fetchers that may have to wait without limit
+// for remote metadata before an already resolved task can start. Cancelling ctx
+// ends the wait and leaves the fetcher usable.
+type MetadataLoader interface {
+	LoadMetadata(ctx context.Context) error
+}
 
 // Fetcher defines the interface for a download protocol.
 // Each download task will have a corresponding Fetcher instance for the management of the download task
@@ -46,8 +54,20 @@ type Uploader interface {
 	WaitUpload() error
 }
 
+// Finisher is implemented by protocols that can stop post-download activity
+// such as seeding while keeping the completed task and its files intact.
+type Finisher interface {
+	Finish() error
+}
+
 type DownloadCounter interface {
 	ReceivedBytes() int64
+}
+
+// PathValidator is an optional interface for fetchers that can validate target
+// file and directory paths against the download directory before task creation.
+type PathValidator interface {
+	ValidatePath(downloadDir string) error
 }
 
 // FetcherMeta defines the meta information of a fetcher.

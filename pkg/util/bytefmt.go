@@ -18,13 +18,9 @@ func ByteFmt(size int64) string {
 		return unknownSize
 	}
 	fs := float64(size)
-	p := int(math.Log(fs) / math.Log(1024))
-	// Ensure index is within bounds
-	if p < 0 {
-		p = 0
-	}
-	if p >= len(unitArr) {
-		p = len(unitArr) - 1
+	p := 0
+	for n := size; n >= 1024 && p < len(unitArr)-1; n /= 1024 {
+		p++
 	}
 	val := fs / math.Pow(1024, float64(p))
 	_, frac := math.Modf(val)

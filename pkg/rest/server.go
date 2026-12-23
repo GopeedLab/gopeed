@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -265,7 +264,7 @@ func buildServer(startCfg *model.StartConfig, continueOnStartup bool) (*http.Ser
 	if startCfg.WebEnable {
 		r.PathPrefix("/fs/tasks").Handler(http.FileServer(new(taskFileSystem)))
 		r.PathPrefix("/fs/extensions").Handler(http.FileServer(new(extensionFileSystem)))
-		r.PathPrefix("/").Handler(gzipMiddleware(http.FileServer(newEmbedCacheFileSystem(http.FS(startCfg.WebFS)))))
+		r.PathPrefix("/").Handler(newWebAssetsHandler(startCfg.WebFS, startCfg.WebFSImmutable))
 	}
 	if enableApiToken || enableWebAuth {
 		writeUnauthorized := func(w http.ResponseWriter, r *http.Request) {
@@ -488,68 +487,6 @@ func (e *extensionFileSystem) Open(name string) (http.File, error) {
 	}
 	extensionPath := Downloader.ExtensionPath(extension)
 	return os.Open(filepath.Join(extensionPath, path))
-}
-
-type embedCacheFileSystem struct {
-	fs          http.FileSystem
-	lastModTime time.Time
-}
-
-func newEmbedCacheFileSystem(fs http.FileSystem) *embedCacheFileSystem {
-	efs := &embedCacheFileSystem{
-		fs:          fs,
-		lastModTime: time.Now(),
-	}
-
-	exe, err := os.Executable()
-	if err != nil {
-		return efs
-	}
-
-	fi, err := os.Stat(exe)
-	if err != nil {
-		return efs
-	}
-
-	efs.lastModTime = fi.ModTime()
-	return efs
-}
-
-func (e *embedCacheFileSystem) Open(name string) (http.File, error) {
-	file, err := e.fs.Open(name)
-	if err != nil {
-		return nil, err
-	}
-
-	return &embedFile{
-		File:        file,
-		lastModTime: e.lastModTime,
-	}, nil
-}
-
-type embedFile struct {
-	http.File
-	lastModTime time.Time
-}
-
-type embedFileInfo struct {
-	fs.FileInfo
-	lastModTime time.Time
-}
-
-func (e *embedFileInfo) ModTime() time.Time {
-	return e.lastModTime
-}
-
-func (e *embedFile) Stat() (fs.FileInfo, error) {
-	fi, err := e.File.Stat()
-	if err != nil {
-		return nil, err
-	}
-	return &embedFileInfo{
-		FileInfo:    fi,
-		lastModTime: e.lastModTime,
-	}, nil
 }
 
 func ReadJson(r *http.Request, w http.ResponseWriter, v any) bool {

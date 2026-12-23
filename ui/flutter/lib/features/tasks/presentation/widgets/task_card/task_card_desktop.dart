@@ -75,7 +75,6 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
     final palette = AppPalette.of(context);
     final task = widget.task;
     final isDark = shad.Theme.of(context).brightness == Brightness.dark;
-    final isError = task.status == TaskStatus.failed;
     final borderColor = isDark ? palette.border : palette.border.withValues(alpha: 0.6);
     final baseColor = isDark ? palette.cardBg : palette.cardBg.withValues(alpha: 0.92);
     final hoverColor = palette.taskCardHoverBg;
@@ -87,7 +86,9 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
       child: GestureDetector(
         onTapUp: _handleTap,
         child: Container(
-          height: AppDesignTokens.taskRowHeight,
+          // A minimum, not a fixed height: a large system text size makes the
+          // name, the meta line and the actions taller than the row was drawn.
+          constraints: const BoxConstraints(minHeight: AppDesignTokens.taskRowHeight),
           decoration: BoxDecoration(
             borderRadius: radius,
             boxShadow: widget.selected
@@ -98,23 +99,27 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
             borderRadius: radius,
             clipBehavior: Clip.hardEdge,
             child: Stack(
-              fit: StackFit.expand,
+              alignment: Alignment.center,
               children: [
-                ColoredBox(color: baseColor),
+                Positioned.fill(child: ColoredBox(color: baseColor)),
                 if (_hovered)
-                  IgnorePointer(
-                    child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: ColoredBox(key: const ValueKey('task-card-hover-surface'), color: hoverColor),
+                    ),
                   ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: radius,
-                      border: Border.all(color: _hovered ? palette.border : borderColor),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: radius,
+                        border: Border.all(color: _hovered ? palette.border : borderColor),
+                      ),
                     ),
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 13),
+                  padding: const EdgeInsets.symmetric(horizontal: 17),
                   child: Row(
                     children: [
                       AnimatedContainer(
@@ -138,25 +143,15 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       TaskCardIcon(task: task, expanded: widget.expanded),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: SizedBox(
-                          height: 46,
-                          child: task.status == TaskStatus.completed
-                              ? _CompletedContent(
-                                  task: task,
-                                  isDark: isDark,
-                                  onReveal: widget.onReveal,
-                                  onDelete: widget.onDelete,
-                                  listeningForUpdate: widget.listeningForUpdate,
-                                )
-                              : _ProgressContent(
-                                  task: task,
-                                  isError: isError,
-                                  isDark: isDark,
-                                  onPause: widget.onPause,
-                                  onResume: widget.onResume,
-                                  onDelete: widget.onDelete,
-                                  listeningForUpdate: widget.listeningForUpdate,
-                                ),
+                        child: _TaskContent(
+                          task: task,
+                          isDark: isDark,
+                          onPause: widget.onPause,
+                          onResume: widget.onResume,
+                          onOpen: widget.onOpen,
+                          onReveal: widget.onReveal,
+                          onDelete: widget.onDelete,
+                          listeningForUpdate: widget.listeningForUpdate,
                         ),
                       ),
                     ],
@@ -171,22 +166,24 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
   }
 }
 
-class _ProgressContent extends StatelessWidget {
-  const _ProgressContent({
+class _TaskContent extends StatelessWidget {
+  const _TaskContent({
     required this.task,
-    required this.isError,
     required this.isDark,
     this.onPause,
     this.onResume,
+    this.onOpen,
+    this.onReveal,
     this.onDelete,
     required this.listeningForUpdate,
   });
 
   final TaskRecord task;
-  final bool isError;
   final bool isDark;
   final VoidCallback? onPause;
   final VoidCallback? onResume;
+  final VoidCallback? onOpen;
+  final VoidCallback? onReveal;
   final VoidCallback? onDelete;
   final bool listeningForUpdate;
 
@@ -195,20 +192,26 @@ class _ProgressContent extends StatelessWidget {
     final palette = AppPalette.of(context);
 
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 21,
+        // 6 above, 10 below: with the 28 px action row and the footer's own
+        // gaps this lands on the 72 px row at the default text size.
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Text(
-                  task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                child: MiddleEllipsisText(
+                  text: task.name,
+                  style: TextStyle(
+                    color: palette.textPrimary,
+                    fontSize: AppDensity.of(context).bodyFontSize,
+                    fontWeight: FontWeight.w500,
+                    height: 1.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -217,10 +220,7 @@ class _ProgressContent extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
-        TaskCardProgressBar(task: task),
-        const SizedBox(height: 6),
-        TaskCardFooter(task: task, isError: isError),
+        TaskCardFooter(task: task),
       ],
     );
   }
@@ -237,82 +237,13 @@ class _ProgressContent extends StatelessWidget {
             TaskStatus.paused => [(Icons.play_arrow, onResume), (Icons.close, onDelete)],
             TaskStatus.failed => [(Icons.refresh, onResume), (Icons.delete_outline, onDelete)],
             TaskStatus.completed => [
-              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, null),
+              if (AppWindowChrome.isDesktopWindow)
+                (Icons.folder_open_outlined, onReveal)
+              else if (AppWindowChrome.opensFilesWithViewer)
+                (Icons.folder_open_outlined, onOpen),
               (Icons.delete_outline, onDelete),
             ],
           };
-
-    return actions
-        .map(
-          (action) => TaskCardActionButton(
-            icon: action.$1,
-            color: palette.taskCardAction,
-            onPressed: action.$2 ?? () {},
-            hoverBackground: isDark ? palette.border : Colors.transparent,
-          ),
-        )
-        .toList(growable: false);
-  }
-}
-
-class _CompletedContent extends StatelessWidget {
-  const _CompletedContent({
-    required this.task,
-    required this.isDark,
-    required this.listeningForUpdate,
-    this.onReveal,
-    this.onDelete,
-  });
-
-  final TaskRecord task;
-  final bool isDark;
-  final VoidCallback? onReveal;
-  final VoidCallback? onDelete;
-  final bool listeningForUpdate;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 21,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  task.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: palette.textPrimary, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
-                ),
-              ),
-              const SizedBox(width: 16),
-              if (listeningForUpdate) ...[const TaskUpdateListeningIndicator(), const SizedBox(width: 8)],
-              Row(mainAxisSize: MainAxisSize.min, children: _buildActionButtons(task, palette, isDark)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        TaskCardCompletedMeta(task: task),
-      ],
-    );
-  }
-
-  List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
-    final actions = switch (task.status) {
-      TaskStatus.downloading => [(Icons.pause, null), (Icons.close, onDelete)],
-      TaskStatus.paused => [(Icons.play_arrow, null), (Icons.close, onDelete)],
-      TaskStatus.failed => [(Icons.refresh, null), (Icons.delete_outline, onDelete)],
-      TaskStatus.completed => [
-        if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, onReveal),
-        (Icons.delete_outline, onDelete),
-      ],
-    };
 
     return actions
         .map(
