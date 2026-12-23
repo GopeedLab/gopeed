@@ -13,7 +13,7 @@
 | 勾选、反选、取消勾选 | 只更新选择规则。未展开的目录也能整项选中。 |
 | 点击「下载」 | 内核复用已读页，遍历选中范围。解析和选项校验通过后再批量创建任务。 |
 
-本草案依赖 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[扩展开发 API](#扩展开发-api) · [文件树如何识别懒加载](#文件树如何识别懒加载) · [点击下载时解析选择](#点击下载时解析选择) · [原型截图](#原型截图)
+本草案基于已合入主线的 [#1723](https://github.com/GopeedLab/gopeed/pull/1723)。[扩展开发 API](#扩展开发-api) · [文件树如何识别懒加载](#文件树如何识别懒加载) · [点击下载时解析选择](#点击下载时解析选择) · [原型截图](#原型截图)
 
 ## 扩展开发 API
 
@@ -99,7 +99,7 @@ gopeed.events.onResolve(async (ctx) => {
 
 扩展可以省略 `ctx.res.name`，也可以传 `''`。内核将缺省、空串或全空白的根名称统一为 `''`。根名称为空时，文件树直接展示根下的子项，保存时保留各级子目录。
 
-以上面的多文件分享为例，即使只勾选 `地铁.png`，也按[现有的扩展资源分组规则](../ui/flutter/lib/features/tasks/application/pending_download.dart#L30)创建任务。下表的路径相对于用户选择的下载目录。
+以上面的多文件分享为例，即使只勾选 `地铁.png`，也按[现有的扩展资源分组规则](../ui/flutter/lib/features/tasks/application/pending_download.dart#L155)创建任务。下表的路径相对于用户选择的下载目录。
 
 | 根资源 | 批量创建方式 | 保存路径 |
 | --- | --- | --- |
@@ -126,7 +126,7 @@ gopeed.events.onResolve(async (ctx) => {
 
 ### 文件选项
 
-目录项只负责标识目录。文件项沿用 [#1723 的文件回调](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#文件选项回调)。例如用户切换「嵌入图片」后，只更新报告这一行的文件名。
+目录项只负责标识目录。文件项沿用 [#1723 的文件回调](extension-download-options.md#文件选项回调)。例如用户切换「嵌入图片」后，只更新报告这一行的文件名。
 
 ```js
 function report(name, req) {
@@ -134,8 +134,8 @@ function report(name, req) {
     name,
     req,
     options: [{ name: 'images', title: '嵌入图片', type: 'boolean', value: true }],
-    onOptionsChange({ name, values }) {
-      return values.images ? {} : { name: name.replace(/\.pdf$/, '.text.pdf') }
+    onOptionsChange({ file, options }) {
+      return options.images ? {} : { name: file.name.replace(/\.pdf$/, '.text.pdf') }
     }
   }
 }
@@ -143,21 +143,27 @@ function report(name, req) {
 
 若允许批量修改，扩展在根资源的 `options` 中声明匹配字段。`onStart` 从 `task.meta.req.extension.options.images` 读取最终选择。
 
+### 全局选项改变文件列表时
+
+[#1723 的全局回调](extension-download-options.md#预览更新协议)可以返回完整的新列表，用 `previousIndexes` 迁移原有选择。例如打开「下载弹幕」可以为视频增加 XML 文件。完整列表继续支持这种用法。
+
+懒加载时，用户可能只看过 100 项，其余 9,900 项还没有索引。用当前页替换整棵树会丢失未读目录、游标和排除规则。**本稿建议首版懒加载支持根级批量字段和文件级回调，暂不组合 `loadFiles` 与整表替换型的 `res.onOptionsChange`。** 同时声明时应明确报错。需要增删成员的扩展仍可使用完整列表。后续如需支持，应先定义树刷新后如何迁移选择。
+
 ### 互斥类型
 
 以下是扩展 SDK 的输入类型。完整列表保留 `Resource` 的其他必填字段，懒加载根资源只需提供 `loadFiles`。扩展不处理这个请求时可以省略整个 `ctx.res`。
 
 ```ts
 import type { Request, Resource } from '@gopeed/types'
-import type { ResolveFile } from 'gopeed'
+import type { ResolveFile, ResolveResource as FullResource, ResourceOptionsChangeContext } from 'gopeed'
 
 type ResolveResource = {
   lazyFiles?: never
   name?: string
   initialLevel?: number
 } & (
-  | (Omit<Resource, 'name' | 'files'> & { files: ResolveFile[], loadFiles?: never })
-  | (Pick<Resource, 'options'> & { loadFiles: LoadFiles, files?: never })
+  | (Omit<FullResource, 'name'> & { loadFiles?: never })
+  | (Pick<Resource, 'options'> & { loadFiles: LoadFiles, files?: never, onOptionsChange?: never })
 )
 
 type LoadFiles = (ctx: LoadFilesContext) => Promise<FilePage>
@@ -199,7 +205,14 @@ declare const resource: Resource
 declare const loadFiles: LoadFiles
 
 const eager: ResolveResource = resource
+const withGlobal: ResolveResource = {
+  ...resource,
+  onOptionsChange: ({ res }: ResourceOptionsChangeContext) => ({ files: res.files })
+}
 const lazy: ResolveResource = { loadFiles }
+
+// @ts-expect-error 整表替换与按页加载不能混用
+const replaceTree: ResolveResource = { loadFiles, onOptionsChange: () => ({ files: [] }) }
 const share: ResolveResource = { name: '旅行资料', initialLevel: 2, loadFiles }
 const folder: FolderEntry = { name: '照片', folderId: '1001' }
 
@@ -250,7 +263,7 @@ const neither: ResolveResource = { name: 'src', size: 0, range: false }
 }
 ```
 
-懒加载文件都有独立请求，沿用 [#1723 的解析结果](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#解析请求与结果)中 `id: ""` 的语义。内核补齐相对路径、大小（未知时填 `0`）和预览内稳定的文件索引。客户端接收的类型如下。
+懒加载文件都有独立请求，沿用 [#1723 的解析结果](extension-download-options.md#解析请求与结果)中 `id: ""` 的语义。内核补齐相对路径、大小（未知时填 `0`）和预览内稳定的文件索引。客户端接收的类型如下。
 
 ```ts
 import type { FileInfo } from '@gopeed/types'
@@ -259,7 +272,11 @@ type PreviewFolder = { name: string, folderId: string, index?: never }
 type PreviewFile = FileInfo & { index: number, req: Request, folderId?: never }
 type PreviewPage = { items: (PreviewFolder | PreviewFile)[], nextCursor?: string }
 
-type ResolveResult = { suggestedDownloadDir?: string } & (
+type ResolveResult = {
+  suggestedDownloadDir?: string
+  extensionIdentity?: string
+  extensionTitle?: string
+} & (
   | {
       id: string
       previewId?: string
@@ -323,9 +340,21 @@ function treeProps({ previewId, res }) {
 收起目录后停止触发该目录的滚动加载。上述回调只用于浏览，勾选和取消勾选都不调用它。
 
 - 文件行用来源标识和稳定的 `index` 作键。排序、追加、折叠不改变键。浏览器后台保管 `previewId`、目录及续页引用和完整请求，按来源页面和端口隔离。页面面板只拿展示数据和本地行标识。
-- Flutter 需要先区分加载方式。懒加载首屏可能只有目录，应跳过 [`PendingDownload` 的默认全选和空文件列表回退](../ui/flutter/lib/features/tasks/application/pending_download.dart#L54)。`hasSelection` 也要识别已选的目录或根，用户无需先展开才能下载。
+- Flutter 需要先区分加载方式。懒加载首屏可能只有目录，应跳过 [`PendingDownload` 的默认全选和空文件列表回退](../ui/flutter/lib/features/tasks/application/pending_download.dart#L179-L235)。`hasSelection` 也要识别已选的目录或根，用户无需先展开才能下载。
 
 ## 内核与客户端实现
+
+### 与主线解析流程的衔接
+
+以下调整属于懒加载实现，主线已有的全量解析和任务创建流程保持兼容。
+
+| 环节 | 接入要求 |
+| --- | --- |
+| [解析入口](../pkg/download/downloader.go#L678) | 先识别并校验 `loadFiles`，再判断是否需要协议回退。只有目录或首个空页也可以是有效结果。区分回调失败、客户端不支持和扩展未处理，避免误下载分享页。 |
+| [文件预览](../pkg/download/preview.go#L113) | 即使第一页没有文件回调，也要为加载函数保留会话。每个成功页一次性登记新增文件和回调，静态行也占用索引。浏览和遍历都刷新 15 分钟空闲计时。 |
+| [请求继承](../pkg/download/extension.go#L411) | 首屏、滚动和下载时发现的文件统一调用 `WithResolveDefaults`，保留锚点、扩展标识、回退策略和文件优先的选值。沿用原有请求校验和名称、封面处理，避免把网页请求头复制到文件请求。 |
+| 浏览器和 Flutter | 解码时先区分完整列表与懒加载，再校验各自的必填字段。按来源和稳定索引保存原始请求与手动选值，允许索引不连续。懒加载仅凭 `previewId` 无法判断是否有动态选项，选项变动时可统一向现有预览接口提交受影响的行，内核只对有回调的行执行 JS。 |
+| 任务提交 | 分组依据整个资源，避免用当前页或勾选数量推断。根名称为空也要保留 `file.path`。带全局字段的多个来源按 `extensionIdentity` 和 `extensionTitle` 展示，每个来源独立保存会话。 |
 
 ### 文件树交互
 
@@ -361,7 +390,7 @@ function treeProps({ previewId, res }) {
 1. 内核从选中范围开始读取，复用已经缓存的页，依次沿各目录的 `nextCursor` 继续，并遍历选中的子目录。上例复用前 2 页，只需再读 98 页，得到 9,999 张照片。「攻略」和「行程.pdf」均不参与。
 2. 每次响应返回 `{ files: PreviewFile[], nextCursor?: string }`。内核限制单次处理的页数和文件数。客户端有续页时继续向同一接口发送 `{ "previewId": "p1", "cursor": "s1" }`，其中 `s1` 是上次返回的遍历游标，绑定本次预览和选择快照。它与浏览单个目录的游标分别校验。没有续页才算遍历完成。
 3. 客户端显示「正在解析，已找到 N 个文件」，按 `index` 去重，无需把所有文件插入可见树。取消时中止当前请求，停止拉取并忽略迟到的结果。读取失败时展示失败位置，使用原请求重试，复用已成功的页。选择变化后重新提交选择规则。取消、解析失败或结果为空时均不创建任务。
-4. 按 [#1723 的批量规则](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#批量和文件选择的规则)处理新增文件。手动选值优先，其次是适用的批量值，最后是文件默认值。动态选项沿用 `POST /api/v1/resolve/options`，按预览和文件索引计算。选项校验失败时定位到具体文件，允许修改后继续。
+4. 按 [#1723 的批量规则](extension-download-options.md#批量和文件选择的规则)处理新增文件。手动选值优先，其次是适用的批量值，最后是文件默认值。动态选项沿用 `POST /api/v1/resolve/options`，按预览和文件索引计算。选项校验失败时定位到具体文件，允许修改后继续。
 5. 解析和校验全部完成后，复制各文件的 `req`，保存生效的 `req.extension.options`、最终的 `opts.name` 和相对目录，再通过 [`POST /api/v1/tasks/batch`](task-batch-api.md) 提交。现有接口无法向已有任务组追加成员，同一组一次提交。批量创建可能部分成功，客户端不能自动重发整批。已创建任务可以独立启动和重试。
 
 这里的分批返回限制了单次解析的工作量。沿用现有批量创建协议时，客户端仍要在提交前收齐选中的文件请求。整组选中 1 万个文件时需要验证内存占用和请求体大小。
