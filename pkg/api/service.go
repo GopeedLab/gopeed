@@ -61,6 +61,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPut, "/api/v1/tasks/pause", service.pauseTasks),
 		newRoute(http.MethodPut, "/api/v1/tasks/{id}/continue", service.continueTask),
 		newRoute(http.MethodPut, "/api/v1/tasks/continue", service.continueTasks),
+		newRoute(http.MethodPut, "/api/v1/tasks/{id}/finish", service.finishTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks/{id}", service.deleteTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks", service.deleteTasks),
 		newRoute(http.MethodGet, "/api/v1/tasks/{id}", service.getTask),
@@ -244,6 +245,20 @@ func (s *Service) continueTask(ctx *Context) *Response {
 
 func (s *Service) continueTasks(ctx *Context) *Response {
 	return applyFilterAction(taskFilterFromQuery(ctx.Query), s.Downloader.Continue)
+}
+
+func (s *Service) finishTask(ctx *Context) *Response {
+	taskID := ctx.PathParam("id")
+	if taskID == "" {
+		return invalidIDResponse()
+	}
+	if err := s.Downloader.FinishTask(taskID); err != nil {
+		if errors.Is(err, download.ErrTaskNotFound) {
+			return taskNotFoundResponse()
+		}
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
 }
 
 func (s *Service) applyTaskAction(ctx *Context, action func(*download.TaskFilter) error) *Response {

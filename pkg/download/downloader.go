@@ -56,8 +56,9 @@ const (
 )
 
 var (
-	ErrTaskNotFound        = errors.New("task not found")
-	ErrUnSupportedProtocol = errors.New("unsupported protocol")
+	ErrTaskNotFound         = errors.New("task not found")
+	ErrUnSupportedProtocol  = errors.New("unsupported protocol")
+	ErrUnsupportedOperation = errors.New("unsupported operation")
 )
 
 type Listener func(event *Event)
@@ -1138,6 +1139,59 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 	// Emit outside task.lock so listeners may safely call back into Patch/Pause.
 	d.emit(EventKeyProgress, task)
 
+	return nil
+}
+
+// FinishTask stops post-download work such as BT seeding for a completed task.
+// The task stays done and keeps its files, progress and uploaded counters.
+// Finishing an already stopped task or calling it repeatedly succeeds.
+func (d *Downloader) FinishTask(id string) error {
+	task := d.GetTask(id)
+	if task == nil {
+		return ErrTaskNotFound
+	}
+
+	if err := func() error {
+		task.lock.Lock()
+		defer task.lock.Unlock()
+		if task.lifetime != nil && task.lifetime.deleted.Load() {
+			return ErrTaskNotFound
+		}
+
+		task.statusLock.Lock()
+		status := task.Status
+		f := task.fetcher
+		task.statusLock.Unlock()
+		if status != base.DownloadStatusDone {
+			return fmt.Errorf("%w: task is not done", ErrUnsupportedOperation)
+		}
+		if f == nil && task.fetcherManager != nil && task.Meta != nil && task.Meta.Req != nil {
+			if err := d.restoreTask(task); err != nil {
+				return err
+			}
+			f = task.fetcher
+		}
+		finisher, ok := f.(fetcher.Finisher)
+		if !ok {
+			return fmt.Errorf("%w: task protocol %s does not support finish", ErrUnsupportedOperation, task.Protocol)
+		}
+		if err := finisher.Finish(); err != nil {
+			return err
+		}
+
+		task.statusLock.Lock()
+		task.Uploading = false
+		task.statusLock.Unlock()
+		if task.fetcherManager != nil && task.fetcher != nil {
+			return d.saveTask(task)
+		}
+		return d.putTaskRecord(task, task.clone())
+	}(); err != nil {
+		return err
+	}
+
+	// Emit outside task.lock so listeners may safely call back into the task.
+	d.emit(EventKeyProgress, task)
 	return nil
 }
 
