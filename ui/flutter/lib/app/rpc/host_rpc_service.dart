@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import '../../api/model/create_task.dart';
 import '../../api/model/result.dart';
+import '../../api/store_extension_cache.dart';
 import '../../core/window/app_window_payload.dart';
 import 'server.dart';
 
@@ -32,6 +33,7 @@ class HostRpcService {
 
   Future<RpcBinding> start({
     required HostCreateHandler onCreate,
+    required Future<void> Function(String? route) onShow,
     required HostForwardHandler onForward,
     RpcBinding? binding,
   }) async {
@@ -41,6 +43,17 @@ class HostRpcService {
     _server = await startRpcServer(
       binding: binding,
       routes: {
+        '/store/extensions': (ctx) async {
+          await ctx.writeJSON({'items': await StoreExtensionCache.instance.list()});
+        },
+        '/show': (ctx) async {
+          final route = (await ctx.readJSON())['route'];
+          if (route != null && !const {'/', '/tasks', '/extensions', '/settings'}.contains(route)) {
+            await ctx.writeError('Unsupported app route', 400);
+            return;
+          }
+          await onShow(route as String?);
+        },
         '/create': (ctx) async {
           final meta = ctx.request.headers['X-Gopeed-Host-Meta']?.firstOrNull ?? '{}';
           final jsonMeta = jsonDecode(meta);

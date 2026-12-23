@@ -7,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart'
     show Clipboard, FilteringTextInputFormatter, TextInputAction, TextInputType, TextInputFormatter;
-import 'package:flutter/widgets.dart' as flutter show Flexible, Row;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as path;
@@ -874,22 +873,18 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                 decoration: BoxDecoration(
                   border: stacked ? null : Border(top: BorderSide(color: palette.border)),
                 ),
-                // A Wrap, not a Row: with a large system text size the two
-                // buttons no longer fit side by side.
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  runSpacing: 8,
-                  children: [
-                    CreateTaskActionButtons(
-                      submitting: _creating,
-                      onCancel: _closeWindow,
-                      onSubmit: _confirm,
-                      cancelLabel: context.l10n.cancel,
-                      submitLabel: context.l10n.confirm,
-                      cancelButtonKey: const ValueKey('create-task-cancel-button'),
-                      submitButtonKey: const ValueKey('create-task-confirm-button'),
-                    ),
-                  ],
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  heightFactor: 1,
+                  child: CreateTaskActionButtons(
+                    submitting: _creating,
+                    onCancel: _closeWindow,
+                    onSubmit: _confirm,
+                    cancelLabel: context.l10n.cancel,
+                    submitLabel: context.l10n.confirm,
+                    cancelButtonKey: const ValueKey('create-task-cancel-button'),
+                    submitButtonKey: const ValueKey('create-task-confirm-button'),
+                  ),
                 ),
               ),
             ),
@@ -916,19 +911,28 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     await windowManager.close();
   }
 
-  Future<void> _finishCreation(int session) async {
-    if (!mounted || session != _createSession) return;
-    if (_asDefaultPath && _directoryManuallySet && _directoryController.text.trim().isNotEmpty) {
-      try {
-        final service = ref.read(gopeedServiceProvider);
-        final config = await service.getConfig();
-        if (!mounted || session != _createSession) return;
-        config.downloadDir = _directoryController.text.trim();
-        await service.putConfig(config);
-      } catch (error) {
-        if (mounted && session == _createSession) _showToast(error.toString());
-      }
+  /// The "save as default download directory" checkbox changes a setting, not
+  /// part of the task being submitted, so it is committed when the form is
+  /// submitted. Writing it after the tasks were created dropped it without a
+  /// word when the resolve dialog was cancelled or the creation failed.
+  Future<void> _saveDefaultDirectory(int session) async {
+    if (!_asDefaultPath || !_directoryManuallySet) return;
+    final downloadDir = _directoryController.text.trim();
+    if (downloadDir.isEmpty) return;
+    try {
+      final service = ref.read(gopeedServiceProvider);
+      final config = await service.getConfig();
+      if (!mounted || session != _createSession) return;
+      config.downloadDir = downloadDir;
+      await service.putConfig(config);
+      if (!mounted || session != _createSession) return;
+      setState(() => _configuredDownloadDirectory = downloadDir);
+    } catch (error) {
+      if (mounted && session == _createSession) _showToast(error.toString());
     }
+  }
+
+  Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
     if (widget.onClose != null) {
       widget.onClose!(true);
@@ -1071,6 +1075,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       _draggingTorrent = false;
     });
     try {
+      await _saveDefaultDirectory(session);
+      if (!mounted || session != _createSession) return;
       unawaited(
         _saveCreateHistory(urls).catchError((Object error) {
           if (mounted && session == _createSession) _showToast(error.toString());
@@ -1742,7 +1748,6 @@ class _DirectoryOptions extends StatelessWidget {
     final shortcutList = _DirectoryShortcuts(
       shortcuts: shortcuts,
       activeIndex: activeIndex,
-      alignEnd: !stacked,
       onSelected: onShortcutSelected,
     );
 
@@ -1762,75 +1767,41 @@ class _DirectoryOptions extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 30,
-      child: flutter.Row(
+      width: double.infinity,
+      child: Wrap(
         key: const ValueKey('create-task-directory-options-layout'),
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          toggle,
-          if (shortcuts.isNotEmpty)
-            flutter.Flexible(
-              child: Padding(padding: const EdgeInsetsDirectional.only(start: 16), child: shortcutList),
-            ),
-        ],
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppDesignTokens.space16,
+        runSpacing: AppDesignTokens.space8,
+        children: [toggle, if (shortcuts.isNotEmpty) shortcutList],
       ),
     );
   }
 }
 
 class _DirectoryShortcuts extends StatelessWidget {
-  const _DirectoryShortcuts({
-    required this.shortcuts,
-    required this.activeIndex,
-    required this.alignEnd,
-    required this.onSelected,
-  });
+  const _DirectoryShortcuts({required this.shortcuts, required this.activeIndex, required this.onSelected});
 
   final List<_DirectoryShortcut> shortcuts;
   final int? activeIndex;
-  final bool alignEnd;
   final ValueChanged<_DirectoryShortcut> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    if (!alignEnd) {
-      return Wrap(
-        key: const ValueKey('create-task-directory-shortcuts'),
-        spacing: AppDesignTokens.space8,
-        runSpacing: AppDesignTokens.space8,
-        children: [
-          for (final shortcut in shortcuts)
-            _DirectoryShortcutButton(
-              key: ValueKey('create-task-category-${shortcut.index}'),
-              shortcut: shortcut,
-              active: shortcut.index == activeIndex,
-              onPressed: () => onSelected(shortcut),
-            ),
-        ],
-      );
-    }
-    return SizedBox(
+    return Wrap(
       key: const ValueKey('create-task-directory-shortcuts'),
-      height: 28,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        reverse: alignEnd,
-        child: Row(
-          key: const ValueKey('create-task-directory-shortcuts-content'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final shortcut in shortcuts) ...[
-              if (shortcut.index != shortcuts.first.index) const SizedBox(width: 6),
-              _DirectoryShortcutButton(
-                key: ValueKey('create-task-category-${shortcut.index}'),
-                shortcut: shortcut,
-                active: shortcut.index == activeIndex,
-                onPressed: () => onSelected(shortcut),
-              ),
-            ],
-          ],
-        ),
-      ),
+      spacing: AppDesignTokens.space8,
+      runSpacing: AppDesignTokens.space8,
+      children: [
+        for (final shortcut in shortcuts)
+          _DirectoryShortcutButton(
+            key: ValueKey('create-task-category-${shortcut.index}'),
+            shortcut: shortcut,
+            active: shortcut.index == activeIndex,
+            onPressed: () => onSelected(shortcut),
+          ),
+      ],
     );
   }
 }

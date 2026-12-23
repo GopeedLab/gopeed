@@ -219,8 +219,18 @@ func (f *Fetcher) doRequest(client *http.Client, req *http.Request, cancel conte
 		timeout = responseHeaderTimeout
 	}
 	timer := time.AfterFunc(timeout, cancel)
+	// Prefer a byte-addressable representation. Never request compressed offsets.
+	if req.Header.Get("Accept-Encoding") == "" || req.Header.Get("Range") != "" {
+		req.Header.Set("Accept-Encoding", "identity")
+	}
 	resp, err := client.Do(req)
 	if timer.Stop() {
+		if err == nil {
+			if decodeErr := decodeResponse(resp); decodeErr != nil {
+				resp.Body.Close()
+				return nil, decodeErr
+			}
+		}
 		return resp, err
 	}
 	// The timer fired: the request was cancelled while waiting for headers.
@@ -370,11 +380,11 @@ func decodeFilenameParam(filename string) string {
 	// HTML-encode special characters in filenames
 	filename = unescapeHTMLEntities(filename)
 
-	// Handle RFC 2047 encoded word (=?charset?encoding?text?=)
+	// Handle RFC 2047 encoded words (=?charset?encoding?text?=)
 	if strings.HasPrefix(filename, "=?") {
 		decoder := new(mime.WordDecoder)
-		normalizedFilename := strings.Replace(filename, "UTF8", "UTF-8", 1)
-		if decoded, err := decoder.Decode(normalizedFilename); err == nil {
+		normalizedFilename := strings.ReplaceAll(filename, "=?UTF8?", "=?UTF-8?")
+		if decoded, err := decoder.DecodeHeader(normalizedFilename); err == nil && decoded != normalizedFilename {
 			return decoded
 		}
 	}

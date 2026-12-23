@@ -99,6 +99,7 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
             borderRadius: radius,
             clipBehavior: Clip.hardEdge,
             child: Stack(
+              alignment: Alignment.center,
               children: [
                 Positioned.fill(child: ColoredBox(color: baseColor)),
                 if (_hovered)
@@ -142,25 +143,15 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
                       TaskCardIcon(task: task, expanded: widget.expanded),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: task.status == TaskStatus.completed ? 46 : 0),
-                          child: task.status == TaskStatus.completed
-                              ? _CompletedContent(
-                                  task: task,
-                                  isDark: isDark,
-                                  onOpen: widget.onOpen,
-                                  onReveal: widget.onReveal,
-                                  onDelete: widget.onDelete,
-                                  listeningForUpdate: widget.listeningForUpdate,
-                                )
-                              : _ProgressContent(
-                                  task: task,
-                                  isDark: isDark,
-                                  onPause: widget.onPause,
-                                  onResume: widget.onResume,
-                                  onDelete: widget.onDelete,
-                                  listeningForUpdate: widget.listeningForUpdate,
-                                ),
+                        child: _TaskContent(
+                          task: task,
+                          isDark: isDark,
+                          onPause: widget.onPause,
+                          onResume: widget.onResume,
+                          onOpen: widget.onOpen,
+                          onReveal: widget.onReveal,
+                          onDelete: widget.onDelete,
+                          listeningForUpdate: widget.listeningForUpdate,
                         ),
                       ),
                     ],
@@ -175,12 +166,14 @@ class _TaskCardDesktopState extends State<TaskCardDesktop> {
   }
 }
 
-class _ProgressContent extends StatelessWidget {
-  const _ProgressContent({
+class _TaskContent extends StatelessWidget {
+  const _TaskContent({
     required this.task,
     required this.isDark,
     this.onPause,
     this.onResume,
+    this.onOpen,
+    this.onReveal,
     this.onDelete,
     required this.listeningForUpdate,
   });
@@ -189,6 +182,8 @@ class _ProgressContent extends StatelessWidget {
   final bool isDark;
   final VoidCallback? onPause;
   final VoidCallback? onResume;
+  final VoidCallback? onOpen;
+  final VoidCallback? onReveal;
   final VoidCallback? onDelete;
   final bool listeningForUpdate;
 
@@ -242,93 +237,13 @@ class _ProgressContent extends StatelessWidget {
             TaskStatus.paused => [(Icons.play_arrow, onResume), (Icons.close, onDelete)],
             TaskStatus.failed => [(Icons.refresh, onResume), (Icons.delete_outline, onDelete)],
             TaskStatus.completed => [
-              if (AppWindowChrome.isDesktopWindow) (Icons.folder_open_outlined, null),
+              if (AppWindowChrome.isDesktopWindow)
+                (Icons.folder_open_outlined, onReveal)
+              else if (AppWindowChrome.opensFilesWithViewer)
+                (Icons.folder_open_outlined, onOpen),
               (Icons.delete_outline, onDelete),
             ],
           };
-
-    return actions
-        .map(
-          (action) => TaskCardActionButton(
-            icon: action.$1,
-            color: palette.taskCardAction,
-            onPressed: action.$2 ?? () {},
-            hoverBackground: isDark ? palette.border : Colors.transparent,
-          ),
-        )
-        .toList(growable: false);
-  }
-}
-
-class _CompletedContent extends StatelessWidget {
-  const _CompletedContent({
-    required this.task,
-    required this.isDark,
-    required this.listeningForUpdate,
-    this.onOpen,
-    this.onReveal,
-    this.onDelete,
-  });
-
-  final TaskRecord task;
-  final bool isDark;
-  final VoidCallback? onOpen;
-  final VoidCallback? onReveal;
-  final VoidCallback? onDelete;
-  final bool listeningForUpdate;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(minHeight: AppDensity.of(context).actionTapTarget),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: MiddleEllipsisText(
-                  text: task.name,
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: AppDensity.of(context).bodyFontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-              if (listeningForUpdate) ...[const TaskUpdateListeningIndicator(), const SizedBox(width: 8)],
-              Row(mainAxisSize: MainAxisSize.min, children: _buildActionButtons(task, palette, isDark)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        TaskCardCompletedMeta(task: task),
-      ],
-    );
-  }
-
-  List<Widget> _buildActionButtons(TaskRecord task, AppPalette palette, bool isDark) {
-    final actions = switch (task.status) {
-      TaskStatus.downloading => [(Icons.pause, null), (Icons.close, onDelete)],
-      TaskStatus.paused => [(Icons.play_arrow, null), (Icons.close, onDelete)],
-      TaskStatus.failed => [(Icons.refresh, null), (Icons.delete_outline, onDelete)],
-      TaskStatus.completed => [
-        // A tablet shows this wide card on a touch platform, where there is no
-        // file manager to reveal into. Web has neither a file manager nor a
-        // working file explorer, so it gets no action at all.
-        if (AppWindowChrome.isDesktopWindow)
-          (Icons.folder_open_outlined, onReveal)
-        else if (AppWindowChrome.opensFilesWithViewer)
-          (Icons.folder_open_outlined, onOpen),
-        (Icons.delete_outline, onDelete),
-      ],
-    };
 
     return actions
         .map(

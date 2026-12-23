@@ -116,6 +116,7 @@ func (s *engineSession) runClosers() {
 func (d *Downloader) newExtensionEngine() (*engine.Engine, *engineSession) {
 	session := newEngineSession(nil)
 	engineCfg := &stream.Config{
+		PinObjectURL: d.blob.Pin,
 		CreateObjectURL: func(opts *stream.ObjectURLOptions, open stream.ObjectURLOpener) (string, error) {
 			createOpts := &internalblob.CreateOptions{
 				Session: session,

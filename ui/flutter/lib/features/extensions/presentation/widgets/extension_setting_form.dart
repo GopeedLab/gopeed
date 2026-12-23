@@ -9,6 +9,7 @@ import '../../../../api/model/extension.dart';
 Map<String, dynamic> buildExtensionSettingValues(Extension extension, Map<String, TextEditingController> controllers) {
   final values = <String, dynamic>{};
   for (final setting in extension.settings ?? const <Setting>[]) {
+    if (setting.multiple) continue;
     final raw = controllers[setting.name]?.text ?? '';
     final text = raw.trim();
     values[setting.name] = switch (setting.type) {

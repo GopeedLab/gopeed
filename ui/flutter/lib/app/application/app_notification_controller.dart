@@ -18,6 +18,7 @@ import '../../l10n/l10n.dart';
 import '../../util/log_util.dart';
 import '../../util/util.dart';
 import 'app_runtime_controller.dart';
+import 'flatpak_notifications.dart';
 
 final appNotificationControllerProvider = AsyncNotifierProvider<AppNotificationController, AppNotificationState>(
   AppNotificationController.new,
@@ -69,7 +70,7 @@ class AppNotificationState {
 }
 
 class AppNotificationController extends AsyncNotifier<AppNotificationState> {
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  late final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   StreamSubscription<TaskEvent>? _taskEventSubscription;
   var _notificationId = 0;
 
@@ -98,6 +99,7 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
   }
 
   Future<void> _initNotifications(AppLocalizations locale, {required bool requestPermissions}) async {
+    if (ref.read(flatpakNotificationsProvider) != null) return;
     // The runtime is watched, so enabling notifications in settings also
     // requests authorization. macOS remembers previously granted/denied access.
     final openFileAction = DarwinNotificationAction.plain(_openFileAction, locale.openFile);
@@ -196,6 +198,22 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
     try {
       final target = withActions ? await resolveTaskTarget(taskId) : null;
       final payload = target == null ? '' : jsonEncode({'path': target.path});
+      final linuxActions = [
+        if (target != null && target.canOpenFile)
+          LinuxNotificationAction(key: _openFileAction, label: locale.openFile),
+        if (target != null) LinuxNotificationAction(key: _openFolderAction, label: locale.openFolder),
+      ];
+      final portal = ref.read(flatpakNotificationsProvider);
+      if (portal != null) {
+        await portal.show(
+          title: title,
+          body: body,
+          payload: payload,
+          actions: linuxActions,
+          onResponse: _onNotificationResponse,
+        );
+        return;
+      }
       final details = NotificationDetails(
         macOS: DarwinNotificationDetails(
           categoryIdentifier: switch (target) {
@@ -204,13 +222,7 @@ class AppNotificationController extends AsyncNotifier<AppNotificationState> {
             _ => _categoryDoneFolder,
           },
         ),
-        linux: LinuxNotificationDetails(
-          actions: [
-            if (target != null && target.canOpenFile)
-              LinuxNotificationAction(key: _openFileAction, label: locale.openFile),
-            if (target != null) LinuxNotificationAction(key: _openFolderAction, label: locale.openFolder),
-          ],
-        ),
+        linux: LinuxNotificationDetails(actions: linuxActions),
         windows: WindowsNotificationDetails(
           actions: [
             if (target != null && target.canOpenFile)

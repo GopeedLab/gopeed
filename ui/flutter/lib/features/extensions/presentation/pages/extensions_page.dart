@@ -16,7 +16,6 @@ import '../../../../core/window/app_window_chrome.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_swipe_tabs.dart';
-import '../../../../shared/widgets/app_primary_button.dart';
 import '../../../../shared/widgets/app_empty_state.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_search_field.dart';
@@ -28,8 +27,7 @@ import '../../application/extensions_controller.dart';
 import '../../application/pending_extension_install.dart';
 import '../widgets/extension_detail_view.dart';
 import '../widgets/extension_icon.dart';
-import '../widgets/extension_setting_field.dart';
-import '../widgets/extension_setting_form.dart';
+import '../widgets/extension_settings_panel.dart';
 import '../widgets/extension_update_dialog.dart';
 import '../widgets/extension_update_status.dart';
 import '../../../../shared/widgets/app_dialog.dart';
@@ -59,7 +57,6 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   final _installPopoverKey = GlobalKey<_InstallPopoverState>();
   bool _installDevMode = false;
   final _listScrollController = ScrollController();
-  final Map<String, TextEditingController> _settingControllers = {};
   ExtensionListItem? _detailItem;
   api_extension.Extension? _settingsExtension;
   shad.OverlayCompleter<dynamic>? _installPopover;
@@ -79,9 +76,6 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     _listScrollController
       ..removeListener(_loadNextPageIfNeeded)
       ..dispose();
-    for (final controller in _settingControllers.values) {
-      controller.dispose();
-    }
     super.dispose();
   }
 
@@ -146,9 +140,9 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
           ),
         ),
         if (_settingsExtension != null)
-          _ExtensionSettingsPanel(
+          ExtensionSettingsPanel(
+            key: ValueKey(_settingsExtension!.identity),
             extension: _settingsExtension!,
-            controllers: _settingControllers,
             onClose: () => setState(() => _settingsExtension = null),
             onSave: _saveExtensionSettings,
           ),
@@ -267,23 +261,6 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
   }
 
   void _openExtensionSettings(api_extension.Extension extension) {
-    for (final controller in _settingControllers.values) {
-      controller.dispose();
-    }
-    _settingControllers
-      ..clear()
-      ..addEntries(
-        (extension.settings ?? const <api_extension.Setting>[]).map((setting) {
-          final value = setting.value?.toString() ?? '';
-          // Never prefill a password with the server mask: editing it would
-          // keep the mask characters and save them as part of the new secret.
-          final initial =
-              setting.type == api_extension.SettingType.password && value == api_extension.extensionPasswordMask
-              ? ''
-              : value;
-          return MapEntry(setting.name, TextEditingController(text: initial));
-        }),
-      );
     setState(() {
       _detailItem = null;
       _settingsExtension = extension;
@@ -297,14 +274,13 @@ class _ExtensionsPageState extends ConsumerState<ExtensionsPage> {
     });
   }
 
-  Future<void> _saveExtensionSettings() async {
+  Future<void> _saveExtensionSettings(Map<String, dynamic> values) async {
     final extension = _settingsExtension;
     if (extension == null) return;
-    final values = buildExtensionSettingValues(extension, _settingControllers);
-    await _runAction(() => ref.read(extensionsControllerProvider.notifier).saveExtensionSettings(extension, values));
-    if (mounted) {
-      setState(() => _settingsExtension = null);
-    }
+    await _runAction(() async {
+      await ref.read(extensionsControllerProvider.notifier).saveExtensionSettings(extension, values);
+      if (mounted && _settingsExtension == extension) setState(() => _settingsExtension = null);
+    });
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -1166,99 +1142,6 @@ Future<bool> _showRemoveExtensionDialog(BuildContext context, String extensionNa
     ),
   );
   return await overlay.future ?? false;
-}
-
-class _ExtensionSettingsPanel extends StatelessWidget {
-  const _ExtensionSettingsPanel({
-    required this.extension,
-    required this.controllers,
-    required this.onClose,
-    required this.onSave,
-  });
-
-  final api_extension.Extension extension;
-  final Map<String, TextEditingController> controllers;
-  final VoidCallback onClose;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = AppPalette.of(context);
-    final settings = extension.settings ?? const <api_extension.Setting>[];
-    return Positioned.fill(
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: onClose,
-              child: ColoredBox(color: const Color(0x66000000), child: const SizedBox.expand()),
-            ),
-          ),
-          Container(
-            width: MediaQuery.sizeOf(context).width < Breakpoints.mobile ? MediaQuery.sizeOf(context).width : 420,
-            decoration: BoxDecoration(
-              color: palette.bg,
-              border: Border(left: BorderSide(color: palette.border)),
-            ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  SizedBox(
-                    height: 56,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              extension.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: palette.textPrimary, fontSize: 16, fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          shad.GhostButton(
-                            density: shad.ButtonDensity.icon,
-                            onPressed: onClose,
-                            child: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(18),
-                      itemCount: settings.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final setting = settings[index];
-                        return ExtensionSettingField(setting: setting, controller: controllers[setting.name]!);
-                      },
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      border: Border(top: BorderSide(color: palette.border)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        shad.SecondaryButton(onPressed: onClose, child: Text(context.l10n.cancel)),
-                        const SizedBox(width: 10),
-                        AppPrimaryButton(onPressed: onSave, child: Text(context.l10n.save)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _ErrorState extends StatelessWidget {

@@ -51,6 +51,8 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 	service.routes = []RouteSpec{
 		newRoute(http.MethodGet, "/api/v1/info", service.info),
 		newRoute(http.MethodPost, "/api/v1/resolve", service.resolve),
+		newRoute(http.MethodPost, "/api/v1/resolve/options", service.previewOptions),
+		newRoute(http.MethodDelete, "/api/v1/resolve/preview/{id}", service.releasePreview),
 		newRoute(http.MethodDelete, "/api/v1/resolve/{id}", service.releaseResolve),
 		newRoute(http.MethodPost, "/api/v1/tasks", service.createTask),
 		newRoute(http.MethodPost, "/api/v1/tasks/batch", service.createTaskBatch),
@@ -59,6 +61,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPut, "/api/v1/tasks/pause", service.pauseTasks),
 		newRoute(http.MethodPut, "/api/v1/tasks/{id}/continue", service.continueTask),
 		newRoute(http.MethodPut, "/api/v1/tasks/continue", service.continueTasks),
+		newRoute(http.MethodPut, "/api/v1/tasks/{id}/finish", service.finishTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks/{id}", service.deleteTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks", service.deleteTasks),
 		newRoute(http.MethodGet, "/api/v1/tasks/{id}", service.getTask),
@@ -144,13 +147,28 @@ func (s *Service) resolve(ctx *Context) *Response {
 	if response := decodeRequest(ctx.Body, &request); response != nil {
 		return response
 	}
-	result, err := s.Downloader.ResolveWithID(request.ID, request.Req)
+	result, err := s.Downloader.ResolveTask(request)
 	if err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newOKResponse(result)
 }
 
+func (s *Service) previewOptions(ctx *Context) *Response {
+	var input download.PreviewInput
+	if r := decodeRequest(ctx.Body, &input); r != nil {
+		return r
+	}
+	result, err := s.Downloader.PreviewOptions(input)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newOKResponse(result)
+}
+func (s *Service) releasePreview(ctx *Context) *Response {
+	s.Downloader.ReleasePreview(ctx.PathParam("id"))
+	return newOKResponse(nil)
+}
 func (s *Service) releaseResolve(ctx *Context) *Response {
 	if err := s.Downloader.ReleaseResolve(ctx.PathParam("id")); err != nil {
 		return newErrorResponse(err.Error())
@@ -227,6 +245,20 @@ func (s *Service) continueTask(ctx *Context) *Response {
 
 func (s *Service) continueTasks(ctx *Context) *Response {
 	return applyFilterAction(taskFilterFromQuery(ctx.Query), s.Downloader.Continue)
+}
+
+func (s *Service) finishTask(ctx *Context) *Response {
+	taskID := ctx.PathParam("id")
+	if taskID == "" {
+		return invalidIDResponse()
+	}
+	if err := s.Downloader.FinishTask(taskID); err != nil {
+		if errors.Is(err, download.ErrTaskNotFound) {
+			return taskNotFoundResponse()
+		}
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
 }
 
 func (s *Service) applyTaskAction(ctx *Context, action func(*download.TaskFilter) error) *Response {

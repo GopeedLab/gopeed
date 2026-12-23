@@ -48,7 +48,7 @@ class Repository {
   Map<String, dynamic> toJson() => _$RepositoryToJson(this);
 }
 
-@JsonSerializable()
+@JsonSerializable(explicitToJson: true)
 class Setting {
   String name;
   String title;
@@ -57,13 +57,19 @@ class Setting {
   SettingType type;
   Object? value;
   List<Option>? options;
+  bool multiple;
+  Map<String, List<Object>>? enabledWhen;
 
   Setting({
     required this.name,
     required this.title,
-    required this.description,
-    required this.required,
+    this.description = '',
+    this.required = false,
     required this.type,
+    this.value,
+    this.options,
+    this.multiple = false,
+    this.enabledWhen,
   });
 
   factory Setting.fromJson(Map<String, dynamic> json) => _$SettingFromJson(json);
@@ -75,7 +81,10 @@ class Option {
   String label;
   Object value;
 
-  Option({required this.label, required this.value});
+  String? fileName;
+  Map<String, List<Object>>? enabledWhen;
+
+  Option({required this.label, required this.value, this.fileName, this.enabledWhen});
 
   factory Option.fromJson(Map<String, dynamic> json) => _$OptionFromJson(json);
   Map<String, dynamic> toJson() => _$OptionToJson(this);

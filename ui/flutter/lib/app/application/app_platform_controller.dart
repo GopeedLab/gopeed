@@ -171,6 +171,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         await windowManager.minimize();
       case StartupWindowAction.hide:
         await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: true);
+        AppWindowBootstrap.maximizeOnFirstShow(extra.windowState);
     }
   }
 
@@ -193,7 +194,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       await trayManager.setIcon('assets/tray_icon/icon.ico');
     } else if (Util.isMacos()) {
       await trayManager.setIcon('assets/tray_icon/icon_mac.png', isTemplate: true);
-    } else if (Platform.environment.containsKey('FLATPAK_ID') || Platform.environment.containsKey('SNAP')) {
+    } else if (Util.isFlatpak() || Platform.environment.containsKey('SNAP')) {
       await trayManager.setIcon('com.gopeed.Gopeed');
     } else {
       await trayManager.setIcon('assets/tray_icon/icon.png');
@@ -238,6 +239,12 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   Future<void> _initHostRpc() async {
     final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
     await HostRpcService.instance.start(
+      onShow: (route) async {
+        if (route == null) return _showMainWindow();
+        if (route != '/tasks') return _go(route);
+        await _showMainWindow();
+        await ref.read(appCapabilitiesProvider).navigation.showDownloadingTasks();
+      },
       onCreate: (createTask, silent, panel) async {
         final pendingUpdate = ref.read(pendingUpdateTaskProvider);
         if (pendingUpdate != null && createTask.req != null) {
@@ -265,6 +272,9 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   Future<void> _initDesktopIntegrations() async {
+    // Flatpak exports its desktop entry. Browser hosts and the native updater
+    // need to run outside the application sandbox.
+    if (Util.isFlatpak()) return;
     try {
       registerUrlScheme('gopeed');
       final runtime = ref.read(appRuntimeControllerProvider).value;
@@ -294,14 +304,13 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   Future<void> _initLaunchAtStartup() async {
-    if (!Util.isWindows() && !Util.isLinux()) {
-      return;
-    }
+    if (!(Util.isWindows() || Util.isLinux()) || Util.isFlatpak()) return;
     launchAtStartup.setup(appName: packageInfo.appName, appPath: Platform.resolvedExecutable, args: const ['--hidden']);
     _launchAtStartup = await launchAtStartup.isEnabled();
   }
 
   Future<void> setLaunchAtStartup(bool enabled) async {
+    if (Util.isFlatpak()) return;
     if (!Util.isWindows() && !Util.isLinux()) {
       return;
     }
