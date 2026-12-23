@@ -64,9 +64,6 @@ func (d *Downloader) webviewProxyURL() (string, error) {
 	}
 	if d.webviewProxy == nil {
 		server, err := webviewproxy.New(func(r *http.Request) (*url.URL, error) {
-			if d.blob != nil && d.blob.IsURL(r.URL.String()) {
-				return nil, nil
-			}
 			d.configLock.RLock()
 			var cfg base.DownloaderProxyConfig
 			if d.cfg.Proxy != nil {

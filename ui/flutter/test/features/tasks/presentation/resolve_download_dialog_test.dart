@@ -217,14 +217,14 @@ void main() {
     expect(find.byWidgetPredicate((widget) => widget is AppTooltip && widget.message == url), findsOneWidget);
     final label = find.byKey(const ValueKey('resolve-tree-name-scroll-folder:long'));
     final before = tester.getTopLeft(find.text(url));
-    final checkbox = find.byKey(const ValueKey('resolve-check-folder:long'));
-    final checkboxBefore = tester.getTopLeft(checkbox);
+    final expand = find.byKey(const ValueKey('resolve-tree-node-expand-folder:long'));
+    final expandBefore = tester.getTopLeft(expand);
     await tester.dragFrom(tester.getTopLeft(label) + const Offset(20, 8), const Offset(-100, 0));
     // The pending indicator animates continuously, so do not wait for settling.
     await tester.pump(const Duration(seconds: 1));
     final delta = tester.getTopLeft(find.text(url)).dx - before.dx;
     expect(delta, lessThan(0));
-    expect(tester.getTopLeft(checkbox).dx - checkboxBefore.dx, closeTo(delta, 0.01));
+    expect(tester.getTopLeft(expand).dx - expandBefore.dx, closeTo(delta, 0.01));
     final horizontal = tester.widget<SingleChildScrollView>(
       find.byKey(const ValueKey('resolve-tree-horizontal-scroll')),
     );

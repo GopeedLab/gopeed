@@ -508,12 +508,6 @@ func (d *Downloader) setupFetcher(fm fetcher.FetcherManager, fetcher fetcher.Fet
 	}
 	// Get proxy config, task request proxy config has higher priority, then use global proxy config
 	ctl.GetProxy = func(requestProxy *base.RequestProxy) func(*gohttp.Request) (*url.URL, error) {
-		// Registry-backed blob URLs are loopback capability URLs and must never be
-		// sent through a configured proxy. Only exact, currently registered URLs
-		// take this path; everything else keeps normal HTTP proxy behavior.
-		if d.blob != nil && fetcher != nil && fetcher.Meta() != nil && fetcher.Meta().Req != nil && d.blob.IsURL(fetcher.Meta().Req.URL) {
-			return nil
-		}
 		if requestProxy == nil {
 			return d.cfg.Proxy.ToHandler()
 		}

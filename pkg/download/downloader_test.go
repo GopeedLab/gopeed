@@ -1033,8 +1033,8 @@ func TestDownloader_CreateWithProxy(t *testing.T) {
 	}, nil)
 	// Enable proxy but error proxy environment variable
 	doTestDownloaderCreateWithProxy(t, false, nil, func(proxyCfg *base.DownloaderProxyConfig) *base.DownloaderProxyConfig {
-		os.Setenv("HTTP_PROXY", "http://127.0.0.1:1234")
-		os.Setenv("HTTPS_PROXY", "http://127.0.0.1:1234")
+		t.Setenv("HTTP_PROXY", "http://127.0.0.1:1234")
+		t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1234")
 		proxyCfg.System = true
 		return proxyCfg
 	}, func(err error) {
@@ -1044,8 +1044,8 @@ func TestDownloader_CreateWithProxy(t *testing.T) {
 	})
 	// Enable system proxy and set proxy environment variable
 	doTestDownloaderCreateWithProxy(t, false, nil, func(proxyCfg *base.DownloaderProxyConfig) *base.DownloaderProxyConfig {
-		os.Setenv("HTTP_PROXY", proxyCfg.ToUrl().String())
-		os.Setenv("HTTPS_PROXY", proxyCfg.ToUrl().String())
+		t.Setenv("HTTP_PROXY", proxyCfg.ToUrl().String())
+		t.Setenv("HTTPS_PROXY", proxyCfg.ToUrl().String())
 		proxyCfg.System = true
 		return proxyCfg
 	}, nil)

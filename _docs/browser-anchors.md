@@ -166,8 +166,8 @@ function makeFile(req) {
 
 以下接口在本开发分支提供，详见[预览更新协议](https://github.com/GopeedLab/gopeed/blob/codex/extension-download-options-rfc/_docs/extension-download-options.md#预览更新协议)。
 
-1. 使用支持 [Native Host v2 的浏览器扩展](https://github.com/GopeedLab/browser-extension/pull/121) 连接本机 Gopeed，或使用已选中的远程服务器。保持浏览器下载功能开启，排除的站点不挂载。浏览器通过 `POST /api/v1/extensions/anchors/match` 发送 `{"url":"https://www.bilibili.com/video/BV1BJ4m1e7g8/"}`。只发送页面来源和完整路径，省略查询参数、片段和网页请求头。远程模式下，所选服务在点击前也会收到这些路径。Go 检查启用状态与锚点的页面规则，返回 `MatchedAnchor[]`，每个按钮一条 `{ identity, title, anchor }`。不下发 URL 规则、脚本入口或设置。后台对同一连接和页面路径缓存 30 秒，匹配不唤醒未运行的客户端。
-2. 点击后再次用页面路径调用 `matchBrowserAnchors({ url })`，复核提供方和按钮。所有入口共用 `POST /api/v1/resolve`。`req.extension.identity` 限定参与解析的扩展，`req.extension.fallback` 决定扩展无结果时是否继续普通协议解析，默认 `true`。网页按钮调用 `client.resolve({ req: { url, extension: { identity, fallback: false }, browser: { anchor: { id } }, extra: { header } } })`。`req.url` 使用当前页或 `source` 提供的完整目标链接。浏览器检查实际页面和同源条件，Go 校验按钮与 Cookie 声明。未命中或没有可下载结果时接口返回业务错误，浏览器展示提示。`req.browser.anchor` 随文件请求保存。内核补齐文件请求缺少的锚点、扩展标识、回退策略和各个选项值，保留显式的 false、0 和空数组。请求头及标签由扩展按需填写。
+1. 使用支持 [Native Host v2 的浏览器扩展](https://github.com/GopeedLab/browser-extension/pull/121) 连接本机 Gopeed，或使用已选中的远程服务器。Popup 的「站点增强」默认开启，独立于下载接管。关闭时移除按钮，排除的站点也不挂载。浏览器通过 `GET /api/v1/extensions` 按服务缓存已安装扩展的锚点，在本地匹配页面。访问页面时按需刷新，不会唤醒客户端。
+2. 点击时直接唤醒未运行的本机客户端，重新获取列表并复核提供方和按钮。所有入口共用 `POST /api/v1/resolve`。`req.extension.identity` 限定参与解析的扩展，`req.extension.fallback` 决定扩展无结果时是否继续普通协议解析，默认 `true`。网页按钮调用 `client.resolve({ req: { url, extension: { identity, fallback: false }, browser: { anchor: { id } }, extra: { header } } })`。`req.url` 使用当前页或 `source` 提供的完整目标链接。浏览器检查实际页面和同源条件，Go 校验按钮与 Cookie 声明。未命中或没有可下载结果时接口返回业务错误，浏览器展示提示。`req.browser.anchor` 随文件请求保存。内核补齐文件请求缺少的锚点、扩展标识、回退策略和各个选项值，保留显式的 false、0 和空数组。请求头及标签由扩展按需填写。
 3. 浏览器后台保留完整请求和临时 `previewId`，只把展示信息交给页面面板。修改选项时向 `POST /api/v1/resolve/options` 提交 `previewId`、`batch` 和受影响行的 `index`、`overrides`。内核保留原 JS 运行时并按行调用函数，面板只应用与当前编辑匹配的结果。静态列表可以在本地处理。
 4. 用户确认后，后台校验目标、扩展状态、文件索引与当前结果。复制已勾选行的原始请求，写入 `req.extension.options` 和 `opts.name`，再调用[批量创建 API](task-batch-api.md)。只保存生效的选项，保留原始请求头、标签和 `rawUrl`。每个请求的 `extension.options` 最多 64 KiB。
 5. 关闭面板或创建完成后，若持有预览标识，调用 `DELETE /api/v1/resolve/preview/{previewId}` 释放。服务端对意外断开提供过期清理。提交期间断线应先检查任务状态，避免重复创建。
@@ -181,3 +181,54 @@ Native Host v2 按帧传输大响应，后台也会分片发送大型预览。Go
 点击后，后台按当前页面重新匹配按钮。只有命中按钮的 `cookies` 为布尔值 `true` 时，才从发起标签页所在的存储区读取适用于当前网页和同源目标的 Cookie。省略或设为 `false` 时不查询、不发送，UA 不受影响。内核按已安装的 manifest 校验该锚点，拒绝向未开启的锚点传入 Cookie。跨站目标、无法确认存储区和非本机明文 HTTP 服务只接收 UA。本机、回环地址和用户选中的 HTTPS 服务可收到 Cookie。Gopeed 仅接受 `Cookie` 和 `User-Agent`。扩展从 `ctx.req.extra.header` 获取它们。若需要在启动或重试时使用，扩展可显式保留在文件 `req.extra.header`，这些值将随任务保存。不要将它们写入标签、日志或预览，也不要转发给无关下载域名。
 
 直接在 Gopeed 粘贴链接时，扩展也应返回相同的 `options`、`thumbnail` 和默认 `extension.options`。Flutter 文件树把批量设置放在资源行，各文件的设置放在勾选行。单选和多选都使用下拉框。选项列最多占 400 个逻辑像素，空间不足时点「+N」编辑其余选项，窄屏可从选值摘要进入。确认后只把勾选行的有效选值写入独立请求，保留手动改名。未声明选项的资源和按 `rid` 创建的任务继续走原有流程。
+
+## 网页已选定文件时的交互
+
+每次点击只请求一次解析。由锚点的 `mode` 决定下一步。
+
+| 模式 | 首次解析后的行为 |
+| --- | --- |
+| `direct`（默认） | 按默认值批量创建全部文件，保留相对目录结构。必填项缺少有效值时退回文件树。 |
+| `options` | 单文件在按钮附近显示选项。初始返回多个文件时显示文件树。在面板中开启弹幕等附加项不会切换到文件树。 |
+| `picker` | 始终显示完整文件树。 |
+
+![B 站单视频选项](img/anchor-video-options.png)
+![B 站分 P 选择](img/anchor-video-parts.png)
+
+### 采集勾选项
+
+```json
+{
+  "id": "selected",
+  "mode": "direct",
+  "urls": ["https://example.org/drive/*"],
+  "mounts": [{"selector": ".toolbar", "placement": "beforeend"}],
+  "extract": {
+    "items": {
+      "scope": "document", "selector": ".row.selected", "all": true, "required": true,
+      "fields": {
+        "id": {"attribute": "data-id"},
+        "name": {"selector": ".title", "text": true}
+      }
+    }
+  },
+  "labels": {"items": "{{items}}"}
+}
+```
+
+`extract` 从当前挂载元素开始，嵌套字段从匹配行开始。设置 `scope: "document"` 从页面根元素开始。可先用 `closest` 向上查找，再用 `selector` 向下查找。每个取值规则在 `attribute`、`text`、`fields` 和 `index` 中四选一。`all` 收集数组。缺少必填值时禁用按钮，点击时重新采集。
+
+按位置取值时，以下规则从挂载目标向上找到最近的 `.list`，按 DOM 顺序在匹配的行中找到目标本身或包含它的最近一行。第一行返回字符串 `"0"`，标题等未匹配的元素不计数。找不到时返回空字符串，若声明 `required` 则禁用按钮。必须同时提供 `closest` 和 `selector`，不能使用 `all: true` 或 `scope: "document"`。
+
+```json
+{
+  "extract": { "position": { "closest": ".list", "selector": ":scope > .item", "index": true, "required": true } },
+  "labels": { "row": "{{position}}" }
+}
+```
+
+排序、分页或虚拟滚动可能让 DOM 序号偏离原始位置。有稳定 ID 时优先使用 ID。B 站右侧分 P 行用 `data-key` 生成 `req.labels.cid`，由扩展在当前 BV 的分 P 列表里核对。工具栏按钮仍解析全部分 P。
+
+`labels` 支持常量和变量替换。数组与对象自动转成 JSON 字符串。Go 只接受该按钮声明的键，并核对固定值。沿用 URL 或标签名命中的规则，仍限定扩展身份。解析器从 `JSON.parse(ctx.req.labels.items)` 取回列表，在当前目录核对标识，无法获取标识时按唯一文件名查找。仅递归选中的目录。识别到页面选中数与可读行数不符时应停止，避免虚拟滚动导致遗漏。
+
+解析超过一秒显示等待提示，成功或失败提示五秒。直接下载由后台提交，标签页断开后已开始的解析可继续，不保证浏览器进程退出后的执行。网页解析脚本默认超时五分钟，其他脚本仍为一分钟。

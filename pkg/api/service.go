@@ -71,7 +71,6 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPost, "/api/v1/mirrors/{provider}/candidates", service.mirrorCandidates),
 		newRoute(http.MethodGet, "/api/v1/config", service.getConfig),
 		newRoute(http.MethodPut, "/api/v1/config", service.putConfig),
-		newRoute(http.MethodPost, "/api/v1/extensions/anchors/match", service.matchBrowserAnchors),
 		newRoute(http.MethodPost, "/api/v1/extensions", service.installExtension),
 		newRoute(http.MethodGet, "/api/v1/extensions", service.getExtensions),
 		newRoute(http.MethodGet, "/api/v1/extensions/{identity}", service.getExtension),
@@ -391,20 +390,6 @@ func (s *Service) installExtension(ctx *Context) *Response {
 		return newErrorResponse(err.Error())
 	}
 	return newOKResponse(extension.Identity)
-}
-
-func (s *Service) matchBrowserAnchors(ctx *Context) *Response {
-	var request struct {
-		URL string `json:"url"`
-	}
-	if response := decodeRequest(ctx.Body, &request); response != nil {
-		return response
-	}
-	matches, err := s.Downloader.MatchBrowserAnchors(request.URL)
-	if err != nil {
-		return newErrorResponse(err.Error(), restmodel.CodeInvalidParam)
-	}
-	return newOKResponse(matches)
 }
 
 func (s *Service) getExtensions(_ *Context) *Response {

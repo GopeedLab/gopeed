@@ -260,6 +260,7 @@ func NewEngine(cfg *Config) *Engine {
 			return
 		}
 		if err := ffmpegapi.Enable(runtime, loop, &ffmpegapi.Config{
+			PinObjectURL:     streamCfg.PinObjectURL,
 			Producers:        producers,
 			TempDir:          cfg.TempDir,
 			TempFiles:        cfg.TempFiles,

@@ -6,7 +6,7 @@
 
 Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B 站视频页时，用户拿到的是播放页链接，还需要站点扩展解析出可下载的文件。即使已经在 Gopeed 里安装了 B 站扩展，用户通常仍要复制链接，切回 Gopeed 粘贴后才能调用它。
 
-站点扩展在清单里声明支持的页面和按钮位置。用户启用扩展后，Gopeed 根据当前网页的完整路径找出适用的按钮。视频工具栏出现后，浏览器扩展在指定位置挂载「下载视频」按钮。用户点击后，Gopeed 调用提供该按钮的扩展解析链接，将文件列表返回浏览器。用户可以留在当前页面确认下载。
+站点扩展在清单里声明支持的页面和按钮位置。用户启用扩展后，浏览器扩展根据当前网页的完整路径找出适用的按钮。视频工具栏出现后，浏览器扩展在指定位置挂载「下载视频」按钮。用户点击后，Gopeed 调用提供该按钮的扩展解析链接，将文件列表返回浏览器。用户可以留在当前页面确认下载。
 
 ### 2. 解析后批量设置下载选项，并按文件调整
 
@@ -30,7 +30,7 @@ Gopeed 的浏览器扩展可以接管浏览器发起的文件下载。打开 B �
 
 ![视频工具栏](img/extension-danmaku-btn.png)
 
-文件列表顶部固定展开，第一层与全选框对齐，子目录可折叠。「下载弹幕」默认关闭。480P 约 29.76 MB，切换到 360P 约 25.53 MB，仅音频约 13.73 MB。估算只用已解析的轨道码率和时长，切换时无需查询媒体长度。
+表头与弹窗使用同一底色，细线分隔表头和文件行。文件列表顶部固定展开，第一层与全选框对齐，子目录可折叠。「下载弹幕」默认关闭。480P 约 29.76 MB，切换到 360P 约 25.53 MB，仅音频约 13.73 MB。估算只用已解析的轨道码率和时长，切换时无需查询媒体长度。
 
 ![单个分 P 的默认预览](img/extension-danmaku-picker.png)
 
@@ -128,7 +128,7 @@ App 按批次提交。失败的批次保留选择，可在原弹窗重试。已�
 
 ### 原生文件树
 
-单视频直接显示文件，保留扩展返回的真实目录。桌面端把「下载弹幕」放在「文件列表」标题右侧，画质和「仅下载音频」留在文件行。窄屏把全局选项放在标题下方，文件行空间不足时点击调节图标打开设置。
+单视频直接显示文件，保留扩展返回的真实目录。长文件名在中间省略，保留开头和扩展名。悬停可查看全名，也可以横向拖动阅读原文。桌面端把「下载弹幕」放在「文件列表」标题右侧，画质和「仅下载音频」留在文件行。窄屏把全局选项放在标题下方，文件行空间不足时点击调节图标打开设置。
 
 同时粘贴多个哔哩哔哩链接时，相同的全局选项只显示一次。切换开关后，App 分别更新每个链接的预览，保留各自的文件选择和单独设置。不同扩展通过标题区的下拉框切换。同一扩展的同名选项定义不兼容时，分组显示并加序号。
 
@@ -167,7 +167,7 @@ App 按批次提交。失败的批次保留选择，可在原弹窗重试。已�
 
 | 阶段 | 调用与类型 | 处理规则 |
 | --- | --- | --- |
-| 1. 匹配页面 | `matchBrowserAnchors({ url }) → MatchedAnchor[]` | Go 按 `browser.anchors[].urls` 和 `excludeUrls` 返回按钮声明与提供方。浏览器监听 DOM，按 `mounts` 挂载。此时不执行解析脚本。 |
+| 1. 匹配页面 | `getExtensions()` | 浏览器在本地按已启用扩展的 `browser.anchors[].urls` 和 `excludeUrls` 匹配页面。 |
 | 2. 解析链接 | `resolve(CreateResolve) → ResolveResult` | Go 从 `req.extension` 读取调度参数，用目标 URL 匹配 `onResolve`。扩展从 `ctx.req` 读取同一份请求和可选的 `browser.anchor`。 |
 | 3. 生成文件树 | 扩展的 `ResolveResource` → 客户端的 `Resource` | 扩展写入 `ctx.res`。若文件声明回调，Go 保留函数并计算首屏。客户端只收到可序列化的数据。浏览器后台只把展示字段交给面板。 |
 | 4. 调整选项 | `{ previewId, batch, files: [{ index, overrides }] }` → 新资源、更新行或逐行错误 | 静态选项本地计算。全局选值变化时优先调用一次 `res.onOptionsChange`。其他情况按行处理。 |
@@ -269,7 +269,7 @@ interface ResolveResult {
 
 | HTTP 接口 | 变更 | 输入与结果 |
 | --- | --- | --- |
-| [`POST /api/v1/extensions/anchors/match`](#匹配当前页面) | 新增 | 只传页面 `url`。每个按钮一条 `{ identity, title, anchor }`，无匹配返回 `[]`。 |
+| [`GET /api/v1/extensions`](#匹配当前页面) | 复用 | 读取已安装扩展，浏览器只持久化发现按钮所需的字段。 |
 | [`POST /api/v1/resolve`](#定向解析) | 调整 | 顶层结构不变。`req.extension.identity` 限定参与的扩展。`req.extension.fallback` 决定扩展无结果时是否继续用 HTTP 等协议解析，默认 `true`。网页按钮禁用回退并传入 `req.browser.anchor`。返回 `res`，有动态回调时另带 `previewId`。 |
 | [`POST /api/v1/resolve/options`](#预览更新协议) | 新增 | 提交 `previewId`、`batch` 和受影响的 `files[{ index, overrides }]`。返回更新的文件行或逐行错误。 |
 | [`DELETE /api/v1/resolve/preview/{previewId}`](#预览更新协议) | 新增 | 释放本次交互的回调和运行时引用，可以重复调用。 |
@@ -284,7 +284,7 @@ interface ResolveResult {
 | [文件回调](#文件选项回调) | `file.onOptionsChange({ req, file, options })` 可同步或异步更新当前行的 `name`、`options`、`size`、`thumbnail`。函数留在内核。 |
 | [字段类型](#长期设置与下载选项) | `settings`、`res.options`、`file.options` 共用 `multiple`，支持字符串和数字下拉多选。 |
 | [任务创建与读取](#请求继承与持久化) | `POST /api/v1/tasks` 和 `POST /api/v1/tasks/batch` 保存最终文件请求中的 `req.browser` 和 `req.extension`，含该文件的有效选值。保存名沿用 `opts.name`。 |
-| [客户端与 SDK](#gopeed-js-与开发-skill) | JS 客户端增加 `matchBrowserAnchors()`，扩展 `resolve()` 的入参。浏览器和 Flutter 共用解析结果。CLI、MCP、JS 测试工具接受多选设置。 |
+| [客户端与 SDK](#gopeed-js-与开发-skill) | JS 客户端复用 `getExtensions()`，扩展 `resolve()` 的入参。浏览器和 Flutter 共用解析结果。CLI、MCP、JS 测试工具接受多选设置。 |
 | [本机传输](#大响应传输) | Native Messaging v2 支持大响应分片，不设响应总量或封面大小上限。保留旧版普通下载接管。 |
 
 普通解析的 `id`、用于创建任务的 `rid` 与动态预览的 `previewId` 各有用途。原有 `DELETE /api/v1/resolve/{id}` 继续取消或释放普通解析。无需新增扩展匹配、浏览器专用解析或任务确认接口。
@@ -703,7 +703,7 @@ gopeed.events.onStart(async ({ task }) => {
 | --- | --- |
 | 扩展作者 | 在 `browser.anchors` 声明入口，用 `ctx.req.browser?.anchor?.id` 区分按钮。在 `onResolve` 返回的文件上按需声明 `onOptionsChange`，无需新增事件或匹配规则。 |
 | 扩展 SDK | `gopeed` 的 `ResolveFile` 可持有函数。`@gopeed/types`、REST 和 OpenAPI 只描述可序列化的预览与请求。 |
-| 浏览器后台 | `client.matchBrowserAnchors({ url })` 查找按钮。复核后[调用 `client.resolve({ req })`](#定向解析)，保留完整文件请求、预览标识和最后一次有效结果。 |
+| 浏览器后台 | 从已安装扩展列表匹配按钮。复核后[调用 `client.resolve({ req })`](#定向解析)，保留完整文件请求、预览标识和最后一次有效结果。 |
 | 两端文件树 | 静态选项在本地处理。动态选择使用[同一个更新和释放接口](#预览更新协议)。按返回的字段渲染，确认时提交当前有效值。 |
 | 开发 Skill | `skills/gopeed-dev/references/anchors.md` 区分静态和动态示例，`references/rest.md` 说明如何更新预览、提交和释放。 |
 
@@ -711,43 +711,17 @@ gopeed.events.onStart(async ({ task }) => {
 
 ### 浏览器与内核通信
 
-从网页发起下载时，Gopeed 只匹配该页面上的锚点，浏览器扩展负责查找元素和挂载按钮。浏览器与 Flutter 都调用 `POST /api/v1/resolve`，共用文件预览、提交和释放规则。
+浏览器扩展负责匹配页面、查找元素和挂载按钮。浏览器与 Flutter 都调用 `POST /api/v1/resolve`，共用文件预览、提交和释放规则。
 
 #### 匹配当前页面
 
-`POST /api/v1/extensions/anchors/match` 只查找按钮，不执行扩展脚本。请求类型 `MatchBrowserAnchors` 只有一个必填字段 `url`。以 B 站视频页 `https://www.bilibili.com/video/BV1BJ4m1e7g8/?p=27` 为例，浏览器扩展发送以下请求体。
+浏览器后台通过 `GET /api/v1/extensions` 获取当前服务已安装的扩展。浏览器在本地匹配启用的锚点，发现阶段无需发送网页地址。匹配时忽略查询参数与片段，点击后解析完整目标 URL。修改 Go 的 URL 匹配规则时须同步更新浏览器扩展。
 
-```json
-{ "url": "https://www.bilibili.com/video/BV1BJ4m1e7g8/" }
-```
+**刷新与离线使用。** 按服务隔离持久化扩展标识、名称、版本、禁用状态和锚点声明。打开页面或单页应用切换地址时先使用已有缓存，后台按需刷新。同一服务在 30 秒内复用检查结果，无定时轮询。连接失败保留缓存，成功返回空列表则清空。浏览页面不会唤醒客户端。
 
-Go 对已启用扩展的 `browser.anchors` 按页面 `urls` 和 `excludeUrls` 做匹配。每个命中的按钮返回一条记录，保留扩展顺序和清单顺序。没有命中时返回空数组。下面是视频页响应的 `data`。
+**点击与提交。** Popup 的「站点增强」默认开启，关闭后移除按钮。主动点击按钮会直接唤醒本机客户端，不受下载接管及其自动唤醒设置影响。浏览器强制读取最新列表，核对扩展和按钮后才按声明处理 Cookie。提交前再次复核。远程连接不会启动本机。首次使用且本机离线时没有缓存可展示。
 
-```json
-[
-  {
-    "identity": "monkeyWie@bilibili",
-    "title": "哔哩哔哩",
-    "anchor": {
-      "id": "video",
-      "title": "下载视频",
-      "cookies": true,
-      "mounts": [
-        { "selector": ":is(#arc_toolbar_report, .video-toolbar-container) .video-toolbar-right", "placement": "left" },
-        { "selector": ".video-toolbar-container .video-toolbar-left", "placement": "right" }
-      ]
-    }
-  }
-]
-```
-
-`client.matchBrowserAnchors({ url })` 返回 `Promise<MatchedAnchor[]>`。`identity` 和 `title` 表示提供按钮的扩展，`anchor` 含 `id`、`mounts` 和可选的 `title`、`source`、`cookies`。URL 规则、脚本入口、设置和安装路径留在服务端。扩展管理仍使用 `GET /api/v1/extensions` 和 `client.getExtensions(): Promise<Extension[]>`。
-
-**哪些信息会在点击前发送？** 浏览器先检查顶层文档、接管开关和站点排除列表。通过检查后，后台只发送 HTTP(S) 地址的协议、主机、端口和完整路径，去掉查询参数和片段，不附带网页 Cookie 或页面 UA。远程模式下，即使没有命中按钮，所选服务也会收到这些路径。路径本身可能含有私人信息。
-
-浏览器后台只对同一连接、同一来源和路径复用匹配结果，缓存 30 秒。切换站点或路径会重新匹配。桌面端未运行时不唤醒。不支持该接口时不挂载按钮，也不读取扩展管理列表。
-
-**点击时重新匹配。** 后台仍然只用原页面的来源和路径查找按钮，确认当前扩展及锚点依然有效。声明 `source` 时，浏览器从点击的那一行重新读取目标链接。只有在解析时才发送该链接。
+**商店数据。** 桌面端将已访问的商店分页按扩展标识合并到本地文件，独立于两分钟的 API 缓存。浏览器通过 `client.app.getStoreExtensions()` 读取该快照。官网[扩展列表](https://github.com/GopeedLab/website/pull/18)提供公开的 `manifest`，旧记录允许缺失。商店条目不参与挂载，本期不展示安装推荐。
 
 #### 定向解析
 
@@ -901,15 +875,15 @@ sequenceDiagram
     participant H as Gopeed
     participant E as 用户选中的下载扩展
     C->>B: 顶层页面地址
-    B->>H: POST /api/v1/extensions/anchors/match 仅发送来源和路径
-    H->>H: 按已启用扩展的锚点规则匹配页面
-    H-->>B: 每个按钮及其所属扩展
+    B->>B: 从本地缓存匹配按钮
+    B->>H: GET /api/v1/extensions 按需刷新，不唤醒
+    H-->>B: 在线时更新已安装列表并重新匹配
     B-->>C: 当前页面适用的规则
     C->>C: 找到 DOM 并显示 Gopeed 按钮
     U->>C: 点击某个提供方的按钮
     C->>B: 扩展标识、锚点 ID、解析目标、页面 UA
-    B->>H: POST /api/v1/extensions/anchors/match 复核当前页按钮
-    H-->>B: 仍匹配的按钮及其 Cookie 声明
+    B->>H: 按需唤醒本机并 GET /api/v1/extensions
+    B->>B: 复核按钮及 Cookie 声明
     B->>B: 校验消息与目标，仅为声明 cookies 的按钮读取 Cookie
     B->>H: POST /api/v1/resolve 传入 req.browser.anchor 与 req.extension，禁用回退
     H->>H: 校验所属扩展和锚点，匹配目标 URL
@@ -939,7 +913,7 @@ sequenceDiagram
     end
     alt 用户确认
         C->>B: 已选文件索引、批量值和单行选择
-        B->>H: POST /api/v1/extensions/anchors/match 复核提供方
+        B->>H: GET /api/v1/extensions 复核提供方
         B->>B: 复制已选 file.req，写入 req.extension.options 和 opts.name
         B->>H: POST /api/v1/tasks/batch
         H->>H: 保存完整的最终请求
@@ -1023,7 +997,7 @@ sequenceDiagram
 
 | 场景 | 观察结果 |
 | --- | --- |
-| 页面与列表链接匹配 | B 站第 27 P 实页通过本机 v2 匹配到一个「下载视频」按钮。匹配只传视频路径，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中附带按钮 ID，无需再传列表页地址。 |
+| 页面与列表链接匹配 | B 站第 27 P 实页在浏览器本地匹配到一个「下载视频」按钮。匹配时忽略查询参数，解析保留 `?p=27`。远程 HTTP 模式返回同一视频的 42 个分 P。本地测试页延迟插入 DOM 链接后挂载，点击后才通过 `req.url` 发送目标，解析请求中附带按钮 ID，无需再传列表页地址。 |
 | 命中工具栏 | 显示 Gopeed 图标和「下载视频」文字，悬停提示「使用 Gopeed 下载视频」。测试页切换中英文后，两个扩展的名称分别保持 Alpha 和 Bravo。 |
 | 同一锚点切换位置 | 在 B 站实页临时隐藏右侧操作组，按钮移到左侧组的右边，恢复后回到原位。两处距目标均为 6 像素，全程仅有一个按钮。测试页还验证了切换为行内插入后点击仍调用同一个锚点。 |
 | 解析整套视频 | 不带 `p` 参数的页面返回 42 个分 P。浏览器和普通解析均拿到每个分 P 的 480P、360P 候选。 |
@@ -1057,8 +1031,8 @@ sequenceDiagram
 
 | 组件 | 验收重点 |
 | --- | --- |
-| Gopeed 内核 | 用锚点规则匹配页面，定向解析时只检查指定扩展的脚本。验证排除、禁用、多提供方和无结果时的行为。同一脚本创建的文件回调共享该脚本的运行时，覆盖首次计算、部分行失败、异步超时、越权使用其他预览的索引、重复释放、扩展停用与服务重启。释放预览后任务仍可恢复和重试。 |
-| JS SDK 与开发 Skill | 区分 `getExtensions()` 和 `matchBrowserAnchors()` 的返回类型。扩展侧允许文件携带回调。REST 类型和 JSON 均不含函数。验证仅静态选项、布尔开关、回调更新候选和无选项的既有扩展。 |
+| Gopeed 内核 | 检查锚点归属，定向解析时只检查指定扩展的脚本。验证排除、禁用、多提供方和无结果时的行为。同一脚本创建的文件回调共享该脚本的运行时，覆盖首次计算、部分行失败、异步超时、越权使用其他预览的索引、重复释放、扩展停用与服务重启。释放预览后任务仍可恢复和重试。 |
+| JS SDK 与开发 Skill | 验证 `getExtensions()` 返回的锚点声明。扩展侧允许文件携带回调。REST 类型和 JSON 均不含函数。验证仅静态选项、布尔开关、回调更新候选和无选项的既有扩展。 |
 | 浏览器扩展 | 验证动态挂载、锚点授权、同页多个入口和页面切换。快速改变选值，旧结果不能覆盖新选择。确认时逐项核对文件名与选值。补齐实际桌面 IPC 和 Firefox 联调。 |
 | Flutter | 检查批量适用数、单行覆盖、取消草稿、手动改名、隐藏后恢复、失败重试与窄屏体验。同一组操作应产生与浏览器一致的任务请求。 |
 | 下载扩展 | B 站先验证单集、分 P、画质、HDR 和仅音频，检查不再可用的轨道。后续用播放列表、音轨、字幕和附件验证通用性。 |

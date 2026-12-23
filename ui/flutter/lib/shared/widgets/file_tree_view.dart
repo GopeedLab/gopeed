@@ -78,6 +78,7 @@ class FileTreeView<T> extends StatefulWidget {
     this.showSizeColumn = true,
     this.trailingHeader,
     this.pinTrailingColumn = false,
+    this.middleEllipsis = false,
     this.preferredTrailingWidth = 0,
     this.rowHeight = _treeRowHeight,
     this.contentTextStyle,
@@ -101,6 +102,7 @@ class FileTreeView<T> extends StatefulWidget {
 
   /// Keep interactive controls reachable alongside long names on small screens.
   final bool pinTrailingColumn;
+  final bool middleEllipsis;
   final double preferredTrailingWidth;
   final double rowHeight;
   final TextStyle? contentTextStyle;
@@ -198,10 +200,10 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
       () => _measureLabelWidth(label, style: labelStyle, textDirection: textDirection, textScaler: textScaler),
     );
     final nameContentWidth = _widestLabelWidth(_nodes, measureLabel);
-    // Keep sibling rows aligned, but give flat lists the entire arrow column back.
-    final hasExpandColumn = _nodes.any((node) => node.children.isNotEmpty);
+    final hasFolders = _nodes.any((n) => n.children.isNotEmpty);
+    final reserveExpandColumn = hasFolders || widget.items.any((item) => item.directoryOnly);
     final fixedNameChrome =
-        (hasExpandColumn ? _treeNodeExpandChrome : 0) +
+        (reserveExpandColumn ? _treeNodeExpandChrome : 0) +
         widget.iconSize +
         4 +
         (widget.leadingBuilder == null ? 0 : _treeLeadingChrome);
@@ -243,7 +245,8 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
               trailingColumnWidth: trailingColumnWidth,
               onNameSort: () => _toggleSort(_FileTreeSortColumn.name),
               onSizeSort: () => _toggleSort(_FileTreeSortColumn.size),
-              onToggleExpanded: !hasExpandColumn
+              reserveExpandColumn: reserveExpandColumn,
+              onToggleExpanded: !hasFolders
                   ? null
                   : _allFoldersExpanded
                   ? _collapseAll
@@ -262,9 +265,9 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
                       itemBuilder: (context, entry) => _buildTreeItem(
                         context,
                         entry,
+                        reserveExpandColumn: reserveExpandColumn,
                         nameContentWidth: nameContentWidth,
                         trailingColumnWidth: trailingColumnWidth,
-                        hasExpandColumn: hasExpandColumn,
                         hasTrailingColumn: hasTrailingColumn,
                         horizontalScrollEnabled: horizontalOverflow > 0.5,
                         scrollWholeTree: scrollWholeTree,
@@ -307,9 +310,9 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
   Widget _buildTreeItem(
     BuildContext context,
     VirtualTreeEntry<FileTreeNode<T>> entry, {
+    required bool reserveExpandColumn,
     required double nameContentWidth,
     required double trailingColumnWidth,
-    required bool hasExpandColumn,
     required bool hasTrailingColumn,
     required bool horizontalScrollEnabled,
     required bool scrollWholeTree,
@@ -348,7 +351,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (hasExpandColumn) ...[
+        if (reserveExpandColumn) ...[
           _FileTreeNodeExpandButton(
             key: ValueKey('${widget.keyPrefix}-node-expand-${data.key}'),
             expandable: node.children.isNotEmpty,
@@ -392,6 +395,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
                         : null,
                     child: FileTreeName(
                       name: data.label,
+                      middleEllipsis: widget.middleEllipsis && !data.isFolder,
                       style: contentTextStyle.copyWith(color: palette.textPrimary),
                       controller: scrollWholeTree ? _wholeTreeScrollController : _horizontalScrollController,
                       contentWidth: nameContentWidth,
@@ -541,6 +545,7 @@ class _FileTreeToolbar extends StatelessWidget {
     required this.trailingColumnWidth,
     required this.onNameSort,
     required this.onSizeSort,
+    required this.reserveExpandColumn,
     required this.onToggleExpanded,
   });
 
@@ -554,6 +559,7 @@ class _FileTreeToolbar extends StatelessWidget {
   final double trailingColumnWidth;
   final VoidCallback onNameSort;
   final VoidCallback onSizeSort;
+  final bool reserveExpandColumn;
   final VoidCallback? onToggleExpanded;
 
   @override
@@ -565,8 +571,11 @@ class _FileTreeToolbar extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (onToggleExpanded != null) ...[
-              _FileTreeExpandToggle(keyPrefix: keyPrefix, expanded: allExpanded, onPressed: onToggleExpanded!),
+            if (reserveExpandColumn) ...[
+              if (onToggleExpanded == null)
+                const SizedBox(width: _treeExpandButtonWidth)
+              else
+                _FileTreeExpandToggle(keyPrefix: keyPrefix, expanded: allExpanded, onPressed: onToggleExpanded!),
               const SizedBox(width: _treeExpandLeadingGap),
             ],
             if (headerLeading != null) ...[headerLeading!, const SizedBox(width: 8)],

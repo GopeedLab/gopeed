@@ -2,6 +2,9 @@ package util
 
 import (
 	"encoding/base64"
+	"errors"
+	"net/http"
+	"net/url"
 	"reflect"
 	"testing"
 )
@@ -175,5 +178,26 @@ func TestTryUrlPathUnescape(t *testing.T) {
 				t.Errorf("TryUrlPathUnescape(%q) = %q, want %q", tt.input, got, tt.expected)
 			}
 		})
+	}
+}
+
+func TestBypassLoopback(t *testing.T) {
+	if BypassLoopback(nil) != nil {
+		t.Fatal("disabled proxy changed")
+	}
+	failure := errors.New("proxy selection failed")
+	handler := BypassLoopback(func(*http.Request) (*url.URL, error) { return nil, failure })
+	for _, host := range []string{"127.0.0.1", "localhost", "[::1]", "example.org"} {
+		req, err := http.NewRequest("GET", "http://"+host, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var want error
+		if host == "example.org" {
+			want = failure
+		}
+		if _, err := handler(req); err != want {
+			t.Errorf("%s: got %v, want %v", host, err, want)
+		}
 	}
 }

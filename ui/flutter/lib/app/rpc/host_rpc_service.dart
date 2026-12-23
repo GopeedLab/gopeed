@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import '../../api/model/create_task.dart';
 import '../../api/model/result.dart';
+import '../../api/store_extension_cache.dart';
 import '../../core/window/app_window_payload.dart';
 import 'server.dart';
 
@@ -42,6 +43,9 @@ class HostRpcService {
     _server = await startRpcServer(
       binding: binding,
       routes: {
+        '/store/extensions': (ctx) async {
+          await ctx.writeJSON({'items': await StoreExtensionCache.instance.list()});
+        },
         '/show': (ctx) async {
           final route = (await ctx.readJSON())['route'];
           if (route != null && !const {'/', '/tasks', '/extensions', '/settings'}.contains(route)) {
