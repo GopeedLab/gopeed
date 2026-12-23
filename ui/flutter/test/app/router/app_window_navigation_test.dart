@@ -19,11 +19,13 @@ import 'package:gopeed/app/application/app_platform_controller.dart';
 import 'package:gopeed/app/application/app_runtime_controller.dart';
 import 'package:gopeed/app/router/app_router.dart';
 import 'package:gopeed/core/capabilities/app_capabilities.dart';
+import 'package:gopeed/core/capabilities/app_navigation_capability.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/gopeed_capability.dart';
 import 'package:gopeed/core/capabilities/storage_capability.dart';
 import 'package:gopeed/core/common/api_server_state.dart';
 import 'package:gopeed/core/common/start_config.dart';
+import 'package:gopeed/core/window/app_window_payload.dart';
 import 'package:gopeed/core/window/window_capability_transport.dart';
 import 'package:gopeed/features/home/presentation/pages/home_page.dart';
 import 'package:gopeed/features/tasks/application/task_list_navigation.dart';
@@ -44,7 +46,10 @@ void main() {
     messenger.setMockMethodCallHandler(channels, (_) async => null);
     messenger.setMockMethodCallHandler(
       windowManagerChannel,
-      (call) async => call.method == 'isMinimized' ? false : null,
+      (call) async => switch (call.method) {
+        'isMinimized' || 'isMaximized' => false,
+        _ => null,
+      },
     );
   });
   tearDown(() async {
@@ -122,6 +127,57 @@ void main() {
       await unmount(tester);
     },
     variant: TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
+  testWidgets(
+    'Linux opens captured downloads in the main window and closes replaced panels',
+    (tester) async {
+      final nativeCalls = <String>[];
+      final windowCalls = <String>[];
+      final closedPanels = <String>[];
+      messenger.setMockMethodCallHandler(windowChannel, (call) async {
+        nativeCalls.add(call.method);
+        throw PlatformException(code: 'unavailable');
+      });
+      messenger.setMockMethodCallHandler(windowManagerChannel, (call) async {
+        windowCalls.add(call.method);
+        return switch (call.method) {
+          'isMinimized' || 'isMaximized' => false,
+          _ => null,
+        };
+      });
+      final registry = CapabilityRegistry(createAppCapabilityCodecs())
+        ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig(downloadDir: '/downloads'))
+        ..bind(NavigationMethods.panelEvent, (event) {
+          expect(event['event'], 'closed');
+          closedPanels.add(event['requestId'] as String);
+          return true;
+        });
+      await mount(tester, registry: registry);
+      final home = tester.state(find.byType(HomePage));
+      windowCalls.clear();
+      final input = find.byKey(const ValueKey('create-task-url-input'));
+      for (final name in ['first', 'second']) {
+        final url = 'https://example.com/$name.zip';
+        await AppRouter.openCreateTask(
+          createTask: CreateTask(req: Request(url: url)),
+          panel: BrowserPanel(name, events: true),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('app-window-modal')), findsOneWidget);
+        expect(tester.widget<AppTextField>(input).controller!.text, url);
+      }
+      expect(closedPanels, ['first']);
+      await tester.tap(find.byKey(const ValueKey('create-task-cancel-button')));
+      await tester.pumpAndSettle();
+      expect(closedPanels, ['first', 'second']);
+      expect(nativeCalls, isEmpty);
+      expect(windowCalls, containsAllInOrder(['show', 'focus']));
+      expect(windowCalls, isNot(contains('close')));
+      expect(tester.state(find.byType(HomePage)), same(home));
+      await unmount(tester);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.linux}),
   );
 
   testWidgets(
@@ -218,7 +274,7 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
       await unmount(tester);
     },
-    variant: TargetPlatformVariant({TargetPlatform.macOS}),
+    variant: TargetPlatformVariant({TargetPlatform.linux, TargetPlatform.macOS}),
   );
 
   testWidgets(

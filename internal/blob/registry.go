@@ -72,6 +72,8 @@ type Source struct {
 	rangeEnabled  bool
 	revoked       bool
 	taskRefs      int
+	pins          int
+	expiryPending bool
 	readErr       error
 	rangeFailures int
 	session       SessionRef
@@ -200,6 +202,32 @@ func (r *Registry) Metadata(raw string) (Metadata, error) {
 		Size:        src.size,
 		Range:       src.rangeEnabled,
 	}, nil
+}
+
+// Pin delays unclaimed-source expiration across multiple HTTP requests.
+// Unlike Acquire/Release it does not take ownership of the object URL.
+// A nil return means the URL is not a live source in this registry.
+func (r *Registry) Pin(raw string) func() {
+	src, err := r.get(raw)
+	if err != nil {
+		return nil
+	}
+	src.mu.Lock()
+	if src.revoked {
+		src.mu.Unlock()
+		return nil
+	}
+	src.pins++
+	src.mu.Unlock()
+	return sync.OnceFunc(func() {
+		src.mu.Lock()
+		src.pins--
+		expired := src.pins == 0 && src.expiryPending
+		src.mu.Unlock()
+		if expired {
+			r.expireUnclaimed(src)
+		}
+	})
 }
 
 // Acquire retains a source for a task. A source remains available until every
@@ -517,7 +545,8 @@ func (s *Source) expireUnclaimed() (SessionRef, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.unclaimed = nil
-	if s.revoked || s.taskRefs > 0 {
+	s.expiryPending = s.pins > 0
+	if s.revoked || s.taskRefs > 0 || s.expiryPending {
 		return nil, false
 	}
 	s.revoked = true

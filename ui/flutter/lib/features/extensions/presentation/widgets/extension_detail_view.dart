@@ -70,9 +70,11 @@ class ExtensionDetailView extends ConsumerWidget {
     // Native installed extensions provide their manifest and local README.
     // Web cannot read the local files and still needs the store README.
     final useLocalDetails = summary.isInstalled && !Util.isWeb();
-    final detailKey = useLocalDetails || summaryStore == null || summaryStore.hasDetails
+    final version = summary.version;
+    final detailKey =
+        useLocalDetails || summaryStore == null || (summaryStore.hasDetails && summaryStore.version == version)
         ? null
-        : (id: summaryStore.id, version: summaryStore.version);
+        : (id: summaryStore.id, version: version);
     final details = detailKey == null ? null : ref.watch(storeExtensionDetailsProvider(detailKey));
     final current = ExtensionListItem(installed: summary.installed, store: details?.value ?? summaryStore);
     final installed = current.installed;

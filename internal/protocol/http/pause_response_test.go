@@ -20,6 +20,8 @@ func TestPauseInterruptsResolveResponse(t *testing.T) {
 				w.Header().Set("Content-Length", "1048576")
 				if prefetch {
 					w.Header().Set("Accept-Ranges", "bytes")
+				} else {
+					w.Header().Set("Accept-Ranges", "none")
 				}
 				_, _ = w.Write([]byte("prefix"))
 				w.(gohttp.Flusher).Flush()

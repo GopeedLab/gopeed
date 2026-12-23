@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:gopeed/features/home/presentation/pages/home_page.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/task_file_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,35 +57,38 @@ class UpdatingTasks extends TasksController {
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-    testWidgets('tablet group expands its member tasks on $platform', (tester) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      tester.view.physicalSize = const Size(1024, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [tasksControllerProvider.overrideWith(UpdatingTasks.new)],
-          child: shad.ShadcnApp(
-            theme: AppTheme.light(),
-            materialTheme: AppTheme.materialLight(),
-            home: const HomePage(),
+    testWidgets(
+      'tablet group expands its member tasks on $platform',
+      (tester) async {
+        tester.view.physicalSize = const Size(1024, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [tasksControllerProvider.overrideWith(UpdatingTasks.new)],
+            child: shad.ShadcnApp(
+              theme: AppTheme.light(),
+              materialTheme: AppTheme.materialLight(),
+              home: const HomePage(),
+            ),
           ),
-        ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('folder').first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(TaskFileManagerView), findsNothing);
-      expect(find.byType(TaskCard), findsNWidgets(2));
-      expect(find.text('first.txt'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox());
-      debugDefaultTargetPlatformOverride = null;
-    });
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('folder').first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.byType(TaskFileManagerView), findsNothing);
+        expect(find.byType(TaskCard), findsNWidgets(2));
+        expect(find.text('first.txt'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+      // Restored inside the test body, before the binding checks its debug
+      // variables; addTearDown runs after that check.
+      variant: TargetPlatformVariant.only(platform),
+    );
   }
   test('Windows backend root and child path are rebased on a POSIX client', () {
     final record = taskRecordsFromApi([raw('child', parent: 'group', directory: r'C:\Downloads\folder\nested')]).single;

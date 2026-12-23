@@ -19,6 +19,7 @@ import 'gopeed_capability.dart';
 import 'storage_capability.dart';
 import 'app_navigation_capability.dart';
 import '../../app/router/app_router.dart';
+import '../../app/rpc/host_rpc_service.dart';
 
 class AppCapabilities {
   AppCapabilities(CapabilityInvoker invoker)
@@ -37,6 +38,10 @@ class LocalAppCapabilities {
     final config = _ConfigStore();
     _bindGopeed(registry, config);
     _bindStorage(registry, config);
+    registry.bind(
+      NavigationMethods.panelEvent,
+      (p) => HostRpcService.instance.sendPanelEvent(p['requestId'] as String, p['event'] as String, data: p['data']),
+    );
     registry.bind(NavigationMethods.showDownloadingTasks, (_) {
       AppRouter.showDownloadingTasks();
       return const RpcUnit();
@@ -93,6 +98,11 @@ void _bindGopeed(CapabilityRegistry registry, _ConfigStore configStore) {
       (p) => api.getMirrorCandidates(p['provider'] as String, p['url'] as String),
     )
     ..bind(GopeedMethods.resolve, api.resolve)
+    ..bind(GopeedMethods.updateResolveOptions, api.updateResolveOptions)
+    ..bind(GopeedMethods.releasePreview, (id) async {
+      await api.releasePreview(id);
+      return const RpcUnit();
+    })
     ..bind(GopeedMethods.releaseResolve, (id) async {
       await api.releaseResolve(id);
       return const RpcUnit();

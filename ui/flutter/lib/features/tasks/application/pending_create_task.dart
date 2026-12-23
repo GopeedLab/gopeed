@@ -2,14 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../api/model/create_task.dart';
 
-final pendingCreateTaskProvider = NotifierProvider<PendingCreateTask, CreateTask?>(PendingCreateTask.new);
+import '../../../core/window/app_window_payload.dart';
 
-class PendingCreateTask extends Notifier<CreateTask?> {
+typedef PendingCreateInput = ({CreateTask task, BrowserPanel? panel});
+
+final pendingCreateTaskProvider = NotifierProvider<PendingCreateTask, PendingCreateInput?>(PendingCreateTask.new);
+
+class PendingCreateTask extends Notifier<PendingCreateInput?> {
   @override
-  CreateTask? build() => null;
+  PendingCreateInput? build() => null;
 
-  void set(CreateTask? task) {
-    state = task;
+  void set(CreateTask task, {BrowserPanel? panel}) {
+    state = (task: task, panel: panel);
   }
 
   void clear() {

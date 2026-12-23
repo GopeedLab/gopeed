@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
+import 'package:gopeed/core/capabilities/app_navigation_capability.dart';
 import 'package:gopeed/core/window/app_window_appearance.dart';
 import 'package:gopeed/core/window/window_capability_transport.dart';
 
@@ -20,10 +21,17 @@ void main() {
 
   testWidgets('closed engines lose appearance subscriptions without a Dart unsubscribe', (tester) async {
     final deliveries = <String>[];
+    final appearancePayloads = <Map<String, dynamic>>[];
     messenger.setMockMethodCallHandler(channels, (call) async {
       if (call.method == 'invokeMethod') {
         final args = Map<String, dynamic>.from(call.arguments as Map);
-        if (args['method'] == AppWindowRpcProtocol.event) deliveries.add(args['channel'] as String);
+        if (args['method'] == AppWindowRpcProtocol.event) {
+          deliveries.add(args['channel'] as String);
+          final payload = Map<String, dynamic>.from(args['arguments'] as Map);
+          if (payload['name'] == AppWindowRpcProtocol.appearanceChanged && payload['data'] is Map) {
+            appearancePayloads.add(Map<String, dynamic>.from(payload['data'] as Map));
+          }
+        }
       }
       return null;
     });
@@ -36,7 +44,15 @@ void main() {
       return null;
     });
     final host = AppWindowCapabilityHost.instance;
-    await host.start(CapabilityRegistry(createAppCapabilityCodecs()));
+    final events = <Map<String, dynamic>>[];
+    await host.start(
+      CapabilityRegistry(createAppCapabilityCodecs())..bind(NavigationMethods.panelEvent, (p) {
+        events.add(p);
+        return true;
+      }),
+    );
+    host.trackBrowserPanel('closed-child', 'r1');
+    host.trackBrowserPanel('live-child', 'r2');
     for (final id in ['closed-child', 'live-child']) {
       await messenger.handlePlatformMessage(
         channels.name,
@@ -58,8 +74,16 @@ void main() {
       (_) {},
     );
     await tester.pump();
-    host.updateAppearance(const AppWindowAppearance(themeMode: 'dark', themeColor: 'green', locale: 'zh'));
+    host.updateAppearance(
+      const AppWindowAppearance(themeMode: 'dark', themeColor: 'green', locale: 'zh', uiScalePercent: 125),
+    );
     await tester.pump();
     expect(deliveries, ['mixin.one/window_controller/live-child']);
+    // The child window gets the same interface scale as the main window.
+    expect(appearancePayloads, isNotEmpty);
+    expect(appearancePayloads.last['uiScalePercent'], 125);
+    expect(events, [
+      {'requestId': 'r1', 'event': 'closed'},
+    ]);
   });
 }

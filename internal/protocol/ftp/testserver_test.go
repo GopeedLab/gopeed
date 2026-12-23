@@ -38,6 +38,8 @@ type ServerOptions struct {
 	// MaxLogins caps concurrent control connections. Beyond it the server
 	// greets with "421 Too many connections" and hangs up. Zero means no cap.
 	MaxLogins int
+	// BeforeRetr runs before the server sends any data for a RETR.
+	BeforeRetr func()
 	// NoRest answers "502" to REST. It filters the plain control stream, so it
 	// works with TLSNone and TLSImplicit only.
 	NoRest bool
@@ -490,6 +492,9 @@ func (d *clientDriver) GetHandle(name string, flags int, offset int64) (ftpserve
 		d.srv.mu.Lock()
 		d.srv.retrs = append(d.srv.retrs, offset)
 		d.srv.mu.Unlock()
+		if d.srv.opts.BeforeRetr != nil {
+			d.srv.opts.BeforeRetr()
+		}
 	}
 	return &slowFile{File: f, srv: d.srv, dropAfter: d.srv.DropAfter.Swap(0)}, nil
 }

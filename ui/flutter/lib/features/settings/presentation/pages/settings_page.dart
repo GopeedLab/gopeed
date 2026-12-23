@@ -19,6 +19,7 @@ import '../../../../core/common/start_config.dart';
 import '../../../../core/network/gopeed/gopeed_transport.dart';
 import '../../../../core/utils/breakpoints.dart';
 import '../../../../core/window/app_window_chrome.dart';
+import '../../../../shared/services/download_directory_picker.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_choice_segmented_control.dart';
@@ -27,6 +28,7 @@ import '../../../../shared/widgets/app_number_input.dart';
 import '../../../../shared/widgets/app_path_picker_field.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
+import '../../../../shared/widgets/app_ui_scale.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/responsive_menu_layout.dart';
 import '../../../../l10n/l10n.dart';
@@ -40,11 +42,14 @@ import '../widgets/app_update_dialog.dart';
 import '../widgets/download_categories_setting.dart';
 import '../widgets/mcp_agent_setup.dart';
 import '../widgets/settings_language_select.dart';
+import '../widgets/settings_startup_window_select.dart';
+import '../widgets/settings_ui_scale_select.dart';
 import '../widgets/settings_content_frame.dart';
 import '../widgets/settings_item.dart';
 import '../widgets/settings_list_editor.dart';
 import '../widgets/theme_settings_control.dart';
 import '../widgets/tracker_subscriptions_control.dart';
+import '../../../../shared/widgets/app_dialog.dart';
 
 enum _SettingsSection { basic, downloads, advanced }
 
@@ -92,11 +97,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   StartConfig? _startConfig;
   String? _loadedSignature;
   String? _appliedDownloadDir;
+  String? _androidPickedDownloadDir;
   String? _loadedStartSignature;
   Timer? _textSaveTimer;
   bool _syncingControllers = false;
   bool _syncingStartControllers = false;
-  bool _savingStartConfig = false;
+  _ApiServerAction? _apiServerAction;
 
   List<TextEditingController> get _textControllers => [
     _downloadDirController,
@@ -297,6 +303,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     AppRuntimeState? runtimeState,
   ) {
     final apiConfigDirty = _startConfig != null && _startDraftSignature() != _loadedStartSignature;
+    final canEditApiConfig = !kIsWeb && _apiServerAction == null;
     final apiServerVisualState = _apiServerVisualState(runtimeState);
     final palette = AppPalette.of(context);
     switch (section) {
@@ -338,6 +345,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       },
                     ),
                   ),
+                  // The scale is a native desktop concern: mobile follows the
+                  // system font and display size, and the web browser has its
+                  // own page zoom.
+                  if (AppUiScaleLevels.appliesToCurrentPlatform)
+                    SettingsItem(
+                      title: context.l10n.uiScale,
+                      subtitle: context.l10n.uiScaleDescription,
+                      child: SettingsUiScaleSelect(
+                        value: ref.watch(appAppearanceControllerProvider).uiScalePercent,
+                        onChanged: (percent) {
+                          ref.read(appAppearanceControllerProvider.notifier).setUiScalePercent(percent);
+                          _mutateConfig((next) => next.extra.uiScalePercent = percent);
+                        },
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -345,12 +367,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               title: context.l10n.general,
               child: _SettingsGroup(
                 children: [
-                  SettingsItem(
-                    title: context.l10n.browserExtension,
-                    subtitle: context.l10n.browserExtensionDescription,
-                    child: _BrowserExtensionLinks(onOpen: _openBrowserExtension),
-                  ),
-                  if (Util.isWindows() || Util.isLinux())
+                  if (!Util.isFlatpak())
+                    SettingsItem(
+                      title: context.l10n.browserExtension,
+                      subtitle: context.l10n.browserExtensionDescription,
+                      child: _BrowserExtensionLinks(onOpen: _openBrowserExtension),
+                    ),
+                  if (Util.isWindows() || (Util.isLinux() && !Util.isFlatpak()))
                     SettingsItem(
                       title: context.l10n.launchAtStartup,
                       child: shad.Switch(
@@ -360,18 +383,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                       ),
                     ),
-                  if (Util.isMacos())
+                  if (Util.isWindows() || Util.isMacos())
                     SettingsItem(
-                      title: context.l10n.runAsMenubarApp,
-                      subtitle: context.l10n.runAsMenubarAppDesc,
-                      child: shad.Switch(
-                        value: platform?.runAsMenubarApp ?? false,
-                        onChanged: (value) => _runAction(
-                          () => ref.read(appPlatformControllerProvider.notifier).setRunAsMenubarApp(value),
-                        ),
+                      title: context.l10n.startupWindow,
+                      child: SettingsStartupWindowSelect(
+                        value: config.extra.resolveStartupWindowMode(),
+                        onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),
-                  if (Util.isDesktop())
+                  if (AppWindowChrome.supportsChildWindows)
                     SettingsItem(
                       title: context.l10n.downloadProgressWindow,
                       subtitle: context.l10n.downloadProgressWindowDescription,
@@ -482,6 +502,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       controller: _downloadDirController,
                       pickerKey: const ValueKey('download-directory-picker'),
                       desktopWidth: AppDesignTokens.settingsFormControlWidth,
+                      onDirectoryPicked: (picked) {
+                        // The Android picker only offers App storage and
+                        // Download/Gopeed, so a pick there is that switch. The
+                        // flag lets the save that follows use the seeded
+                        // folders rule instead of the general one.
+                        _androidPickedDownloadDir = DownloadDirectoryPicker.isAndroid ? picked : null;
+                      },
                     ),
                   ),
                   SettingsItem(
@@ -834,17 +861,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       portController: _apiPortController,
                       hostKey: const ValueKey('api-host-input'),
                       portKey: const ValueKey('api-port-input'),
-                      enabled: !kIsWeb,
+                      enabled: canEditApiConfig,
                     ),
                   ),
                   if (!kIsWeb)
                     SettingsItem(
                       title: context.l10n.apiToken,
-                      child: _TextSettingControl(controller: _apiTokenController, obscureText: true),
+                      child: _TextSettingControl(
+                        controller: _apiTokenController,
+                        obscureText: true,
+                        enabled: canEditApiConfig,
+                      ),
                     ),
                   McpSettingsItem(
                     enabled: _startConfig?.mcpEnable ?? false,
-                    readOnly: kIsWeb,
+                    readOnly: !canEditApiConfig,
                     onChanged: (value) => setState(() => _startConfig?.mcpEnable = value),
                     onOpenAgentSetup: () => unawaited(_openMcpAgentSetup(runtimeState)),
                   ),
@@ -866,8 +897,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           ),
                         AppLoadingButton(
                           key: const ValueKey('toggle-api-server-button'),
-                          onPressed: kIsWeb || runtimeState == null ? null : _toggleApiServer,
-                          loading: _savingStartConfig,
+                          onPressed: canEditApiConfig && runtimeState != null ? _toggleApiServer : null,
+                          loading: _apiServerAction == _ApiServerAction.toggle,
                           icon: Icon(
                             kIsWeb || (runtimeState?.apiServerState.running ?? false)
                                 ? Icons.stop_circle_outlined
@@ -881,8 +912,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         ),
                         AppLoadingButton(
                           key: const ValueKey('save-api-config-button'),
-                          onPressed: kIsWeb || runtimeState == null || !apiConfigDirty ? null : _saveApiServerConfig,
-                          loading: _savingStartConfig,
+                          onPressed: canEditApiConfig && runtimeState != null && apiConfigDirty
+                              ? _saveApiServerConfig
+                              : null,
+                          loading: _apiServerAction == _ApiServerAction.save,
                           icon: const Icon(Icons.save_outlined),
                           variant: AppLoadingButtonVariant.primary,
                           child: Text(context.l10n.save),
@@ -1159,8 +1192,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final downloadDir = _downloadDirController.text.trim();
     final previousDownloadDir = _appliedDownloadDir;
     _appliedDownloadDir = downloadDir;
+    final androidPickedDownloadDir = _androidPickedDownloadDir;
+    _androidPickedDownloadDir = null;
     if (previousDownloadDir != null && !path.equals(previousDownloadDir, downloadDir)) {
-      rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      final androidStorageSwitch =
+          DownloadDirectoryPicker.isAndroid &&
+          androidPickedDownloadDir != null &&
+          path.equals(androidPickedDownloadDir, downloadDir);
+      if (androidStorageSwitch) {
+        rebaseSeededBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      } else {
+        rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+      }
     }
     config.downloadDir = downloadDir;
     config.maxRunning = _boundedInt(_maxRunningController, fallback: config.maxRunning, min: 1, max: 256);
@@ -1235,12 +1278,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     config.protocolConfig.bt.customTrackers = _lines(_customTrackersController.text);
   }
 
-  void _applyStartControllers(StartConfig config) {
-    config.network = 'tcp';
-    config.address = _joinHostPort(_apiHostController.text, _apiPortController.text);
-    config.apiToken = _apiTokenController.text.trim();
-  }
-
   Future<bool> _saveConfig() async {
     final config = _config;
     if (config == null) {
@@ -1262,22 +1299,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<void> _saveApiServerConfig() async {
-    final config = _startConfig;
     final runtimeState = ref.read(appRuntimeControllerProvider).value;
-    if (config == null || runtimeState == null || _savingStartConfig) {
+    if (runtimeState == null || _apiServerAction != null) return;
+    final snapshot = _validatedApiServerDraft();
+    if (snapshot == null) return;
+    if (runtimeState.apiServerState.running && (!await _confirmRestartApiServer() || !mounted)) {
       return;
     }
-    final snapshot = _copyStartConfig(config);
-    _applyStartControllers(snapshot);
-    final validationMessage = await _validateStartConfig(snapshot);
-    if (validationMessage != null) {
-      if (mounted) _toast(validationMessage);
-      return;
-    }
-    if (runtimeState.apiServerState.running && !await _confirmRestartApiServer()) {
-      return;
-    }
-    setState(() => _savingStartConfig = true);
+    setState(() => _apiServerAction = _ApiServerAction.save);
     try {
       final controller = ref.read(appRuntimeControllerProvider.notifier);
       if (runtimeState.apiServerState.running) {
@@ -1285,41 +1314,49 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       } else {
         await controller.saveApiServerConfig(snapshot);
       }
-      _syncStartConfig(ref.read(appRuntimeControllerProvider).requireValue.startConfig, force: true);
-      if (mounted) _toast(context.l10n.apiConfigSaved, type: AppToastType.success);
+      if (mounted) {
+        _syncStartConfig(ref.read(appRuntimeControllerProvider).requireValue.startConfig, force: true);
+        _toast(context.l10n.apiConfigSaved, type: AppToastType.success);
+      }
     } catch (error) {
       if (mounted) _toast(error.toString());
     } finally {
-      if (mounted) setState(() => _savingStartConfig = false);
+      if (mounted) setState(() => _apiServerAction = null);
     }
   }
 
   Future<void> _toggleApiServer() async {
     final runtimeState = ref.read(appRuntimeControllerProvider).value;
-    if (runtimeState == null || _savingStartConfig) return;
-    if (runtimeState.apiServerState.running && !await _confirmDisableApiServer()) return;
+    if (runtimeState == null || _apiServerAction != null) return;
+    final running = runtimeState.apiServerState.running;
+    final snapshot = running ? null : _validatedApiServerDraft();
+    if (running) {
+      if (!await _confirmDisableApiServer() || !mounted) return;
+    } else if (snapshot == null) {
+      return;
+    }
 
-    setState(() => _savingStartConfig = true);
+    setState(() => _apiServerAction = _ApiServerAction.toggle);
     try {
       final controller = ref.read(appRuntimeControllerProvider.notifier);
-      if (runtimeState.apiServerState.running) {
+      if (snapshot == null) {
         await controller.stopApiServer();
       } else {
-        await controller.startApiServer();
+        await controller.startApiServer(snapshot);
       }
     } catch (error) {
       if (mounted) _toast(error.toString());
     } finally {
-      if (mounted) setState(() => _savingStartConfig = false);
+      if (mounted) setState(() => _apiServerAction = null);
     }
   }
 
   Future<bool> _confirmDisableApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('disable-api-server-dialog'),
         title: Text(dialogContext.l10n.stopListening),
         content: Text(dialogContext.l10n.disableApiServerConfirm),
@@ -1341,11 +1378,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Future<bool> _confirmRestartApiServer() async {
-    final overlay = const shad.DialogOverlayHandler().show<bool>(
+    final overlay = showAppDialog<bool>(
       context: context,
-      alignment: Alignment.center,
       barrierDismissable: false,
       builder: (dialogContext) => shad.AlertDialog(
+        barrierColor: shad.Colors.transparent,
         key: const ValueKey('restart-api-server-dialog'),
         title: Text(dialogContext.l10n.saveAndRestartApiServer),
         content: Text(dialogContext.l10n.restartApiServerConfirm),
@@ -1366,14 +1403,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return await overlay.future ?? false;
   }
 
-  Future<String?> _validateStartConfig(StartConfig candidate) async {
-    final l10n = context.l10n;
-    final address = _splitHostPort(candidate.address);
-    if (address.host.isEmpty) return l10n.serverRequired;
-    final port = int.tryParse(address.port);
-    if (port == null || port < 0 || port > 65535) return l10n.portRangeError;
+  StartConfig? _validatedApiServerDraft() {
+    final config = _startConfig;
+    if (config == null) return null;
+    final host = _apiHostController.text.trim();
+    if (host.isEmpty) {
+      _toast(context.l10n.serverRequired);
+      return null;
+    }
+    final port = int.tryParse(_apiPortController.text.trim());
+    if (port == null || port < 0 || port > 65535) {
+      _toast(context.l10n.portRangeError);
+      return null;
+    }
 
-    return null;
+    return _copyStartConfig(config)
+      ..network = 'tcp'
+      ..address = _joinHostPort(host, _apiPortController.text)
+      ..apiToken = _apiTokenController.text.trim();
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -1800,6 +1847,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 }
 
+enum _ApiServerAction { save, toggle }
+
 enum _ApiServerVisualState { loading, running, stopped, failed }
 
 class _ApiServerStatusLight extends StatefulWidget {
@@ -2022,6 +2071,7 @@ class _TextSettingControl extends StatelessWidget {
     this.hintText,
     this.minLines = 1,
     this.obscureText = false,
+    this.enabled = true,
   });
 
   final TextEditingController controller;
@@ -2029,6 +2079,7 @@ class _TextSettingControl extends StatelessWidget {
   final String? hintText;
   final int minLines;
   final bool obscureText;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -2041,6 +2092,7 @@ class _TextSettingControl extends StatelessWidget {
         hintText: hintText,
         keyboardType: minLines > 1 ? TextInputType.multiline : null,
         obscureText: obscureText,
+        enabled: enabled,
         minLines: minLines,
         maxLines: minLines == 1 ? 1 : minLines,
       ),
