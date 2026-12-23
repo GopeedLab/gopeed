@@ -147,7 +147,13 @@ function report(name, req) {
 
 [#1723 的全局回调](extension-download-options.md#预览更新协议)可以返回完整的新列表，用 `previousIndexes` 迁移原有选择。例如打开「下载弹幕」可以为视频增加 XML 文件。完整列表继续支持这种用法。
 
-懒加载时，用户可能只看过 100 项，其余 9,900 项还没有索引。用当前页替换整棵树会丢失未读目录、游标和排除规则。**本稿建议首版懒加载支持根级批量字段和文件级回调，暂不组合 `loadFiles` 与整表替换型的 `res.onOptionsChange`。** 同时声明时应明确报错。需要增删成员的扩展仍可使用完整列表。后续如需支持，应先定义树刷新后如何迁移选择。
+懒加载时，用户可能只看过 100 项，其余 9,900 项还没有索引。用当前页替换整棵树会丢失未读目录、游标和排除规则。
+
+**JS 同时声明两个回调时，`loadFiles` 优先。** 内核识别到有效的 `loadFiles` 后，跳过资源级 `res.onOptionsChange` 的注册和调用，继续解析。即使后续加载失败，也按原有读页错误流程处理。
+
+- `res.options` 仍可批量设置匹配的文件选项，后续加载的文件也继承当前选择。`file.onOptionsChange` 正常执行。
+- 只依赖资源级回调的独立开关不会触发业务逻辑。例如「下载弹幕」不会额外生成 XML 文件。需要这项能力时可使用全量模式。
+- TypeScript 保留 `onOptionsChange?: never`，在编译时提示开发者该回调在懒加载下不会生效。
 
 ### 互斥类型
 
@@ -211,7 +217,7 @@ const withGlobal: ResolveResource = {
 }
 const lazy: ResolveResource = { loadFiles }
 
-// @ts-expect-error 整表替换与按页加载不能混用
+// @ts-expect-error SDK 提示资源级回调在懒加载下会被忽略
 const replaceTree: ResolveResource = { loadFiles, onOptionsChange: () => ({ files: [] }) }
 const share: ResolveResource = { name: '旅行资料', initialLevel: 2, loadFiles }
 const folder: FolderEntry = { name: '照片', folderId: '1001' }
@@ -229,7 +235,7 @@ const both: ResolveResource = { ...resource, loadFiles }
 const neither: ResolveResource = { name: 'src', size: 0, range: false }
 ```
 
-`lazyFiles` 是内核生成的响应字段。纯 JS 扩展由内核在读取原始结果时做同样的互斥和类型校验。子项名称必须是非空的单个路径段，目录的 `folderId` 是非空字符串，文件必须提供有效的独立请求。只有根资源可声明 `initialLevel`。
+`lazyFiles` 是内核生成的响应字段。JS 运行时仅对上述回调组合采用优先级规则。`files` 和 `loadFiles` 仍须二选一，其他类型校验保持不变。子项名称必须是非空的单个路径段，目录的 `folderId` 是非空字符串，文件必须提供有效的独立请求。只有根资源可声明 `initialLevel`。
 
 ## 客户端 API
 
@@ -409,6 +415,7 @@ function treeProps({ previewId, res }) {
 
 草案中的类型示例通过了 TypeScript 严格模式检查。用 Node.js 运行文中的扩展和组件示例，模拟内核调度，确认初始层级 `1`、`2`、`3` 分别读取 1、3、4 次。浏览两页照片后整目录下载并排除第 2 张，模拟中只多读取 98 页，得到 9,999 个不同的文件。以下项目仍需在实际实现中验证。
 
+- 用 JS 同时声明两种回调，让资源级回调一旦执行就抛错。验证首屏和翻页成功，修改批量选项后已有行与新加载行的文件回调生效，资源级回调调用次数为零。再用全量列表验证资源级回调仍能执行。
 - 在浏览器本机通道、远程 HTTP 与 Flutter 验证两种解析结果。覆盖带 `previewId` 的完整列表、第一页只有目录、只有文件且无续页、空页仍有续页等场景。
 - 核对三个初始层级的请求数。验证勾选和取消不会多读一页，浏览后下载能复用成功页，根目录全选、排除子树、单独重新选择和失败重试都不漏选、不重复。
 - 验证原事件结束后的闭包可用性、跨预览隔离、失效与重复关闭。用 1 万个文件实测选项预览、请求传输、批量创建成本和取消时的资源释放。
