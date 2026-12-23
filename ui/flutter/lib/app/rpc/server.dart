@@ -13,31 +13,12 @@ class RpcContext {
   RpcContext(this.request, this.response);
 
   Future<Map<String, dynamic>> readJSON() async {
-    if (_bodyCache == null) {
-      final content = <int>[];
-      await for (final data in request) {
-        content.addAll(data);
-      }
-      _bodyCache = String.fromCharCodes(content);
-    }
-
-    if (_bodyCache!.isEmpty) {
-      return {};
-    }
-
-    return jsonDecode(_bodyCache!) as Map<String, dynamic>;
+    final body = await readText();
+    return body.isEmpty ? {} : jsonDecode(body) as Map<String, dynamic>;
   }
 
   Future<String> readText() async {
-    if (_bodyCache == null) {
-      final content = <int>[];
-      await for (final data in request) {
-        content.addAll(data);
-      }
-      _bodyCache = String.fromCharCodes(content);
-    }
-
-    return _bodyCache ?? '';
+    return _bodyCache ??= await utf8.decoder.bind(request).join();
   }
 
   Future<void> writeJSON(Map<String, dynamic> data) async {

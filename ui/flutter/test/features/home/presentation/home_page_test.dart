@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show kSecondaryMouseButton;
 import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +27,7 @@ import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/storage_capability.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/task_file_manager.dart';
+import 'package:gopeed/shared/theme/app_design_tokens.dart';
 import 'package:gopeed/shared/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
@@ -132,7 +134,7 @@ Future<void> settle(WidgetTester tester) async {
 
 Finder card(String id) => find.byWidgetPredicate((widget) => widget is TaskCard && widget.task.id == id);
 
-Future<({GroupTasks controller, GoRouter router})> showHome(WidgetTester tester, double width) async {
+Future<({GroupTasks controller, GoRouter router})> showHome(WidgetTester tester, double width, {double textScale = 1}) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -167,7 +169,10 @@ Future<({GroupTasks controller, GoRouter router})> showHome(WidgetTester tester,
       child: shad.ShadcnApp.router(
         theme: AppTheme.light(),
         materialTheme: AppTheme.materialLight(),
-        builder: (context, child) => AppWindowFrame(child: child!),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: AppWindowFrame(child: child!),
+        ),
         routerConfig: router,
       ),
     ),
@@ -218,7 +223,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       debugDefaultTargetPlatformOverride = null;
-    });
+    }, variant: TargetPlatformVariant.only(platform));
   }
 
   for (final width in [390.0, 700.0, 1100.0]) {
@@ -337,6 +342,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Linux task menu offers details without a native download progress window',
+    (tester) async {
+      const channel = MethodChannel('window_manager');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (_) async => false);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      await showHome(tester, 1100);
+      await tester.tapAt(tester.getCenter(card('group')), buttons: kSecondaryMouseButton);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('task-context-details')), findsOneWidget);
+      expect(find.byKey(const ValueKey('task-context-download-progress')), findsNothing);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.linux}),
+  );
+
   testWidgets('selecting a member through its context menu enables batch actions for that member', (tester) async {
     final app = await showHome(tester, 1100);
     await tester.tap(find.text('bundle'));
@@ -443,4 +465,63 @@ void main() {
     expect(tester.widget<TaskFileManagerView>(find.byType(TaskFileManagerView)).task.name, 'renamed.txt');
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('the mobile header keeps its title on one line with the labelled create button at the default size', (
+    tester,
+  ) async {
+    await showHome(tester, 390);
+    expect(find.text('Create Task'), findsOneWidget);
+    final title = tester.getRect(find.text('Tasks').first);
+    expect(title.height, lessThan(40));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('at a large text size the header title keeps one line and the create button keeps a full target', (
+    tester,
+  ) async {
+    await showHome(tester, 390, textScale: 2);
+    // The title used to orphan its last character on a second line.
+    final title = tester.getRect(find.text('Tasks').first);
+    expect(title.height, lessThan(70));
+    // The labelled button gives way to a plus instead of squeezing the title.
+    expect(find.text('Create Task'), findsNothing);
+    final create = find.byKey(const ValueKey('tasks-mobile-create-button'));
+    final target = tester.getRect(create);
+    expect(target.width, greaterThanOrEqualTo(AppDensity.mobile.headerButtonSize));
+    expect(target.height, greaterThanOrEqualTo(AppDensity.mobile.headerButtonSize));
+    expect(find.descendant(of: create, matching: find.byIcon(Icons.add)), findsOneWidget);
+    // The label is still the accessible name.
+    final semantics = tester.ensureSemantics();
+    expect(find.bySemanticsLabel('Create Task'), findsWidgets);
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('the filter bar drops zero counts and keeps the selected tab in view at a large text size', (
+    tester,
+  ) async {
+    await showHome(tester, 390, textScale: 2);
+    // A `0` after a label is not worth the width it takes from the label; a
+    // real count still is.
+    expect(find.text('Failed'), findsOneWidget);
+    expect(find.text('Failed 0'), findsNothing);
+    expect(find.text('Downloading 1'), findsOneWidget);
+    expect(find.text('Completed'), findsOneWidget);
+
+    // The selected tab is fully on screen, not half scrolled out.
+    Rect visibleRect(String label) => tester.getRect(find.text(label));
+    var selected = visibleRect('Downloading 1');
+    expect(selected.left, greaterThanOrEqualTo(0));
+    expect(selected.right, lessThanOrEqualTo(390));
+
+    // Selecting a tab at the far end scrolls it fully into view.
+    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(-400, 0));
+    await settle(tester);
+    await tester.tap(find.text('Failed'));
+    await settle(tester);
+    selected = visibleRect('Failed');
+    expect(selected.left, greaterThanOrEqualTo(0));
+    expect(selected.right, lessThanOrEqualTo(390));
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

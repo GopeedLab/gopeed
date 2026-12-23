@@ -10,6 +10,13 @@ import '../../../core/utils/transfer_rate_formatter.dart';
 
 enum TaskStatus { downloading, completed, paused, failed }
 
+// Byte counts can reach the displayed total before the download finishes.
+double? taskProgress(int downloaded, int? total, {required bool completed}) {
+  if (completed) return 1;
+  if (total == null || total <= 0) return null;
+  return (downloaded / total).clamp(0.0, 0.99);
+}
+
 enum TaskAssetType {
   file,
   folder,
@@ -61,8 +68,8 @@ class TaskFileNode {
 
   double? get progress {
     final downloaded = downloadedBytes;
-    if (downloaded == null || sizeBytes <= 0) return null;
-    return (downloaded / sizeBytes).clamp(0.0, 1.0);
+    if (downloaded == null) return null;
+    return taskProgress(downloaded, sizeBytes, completed: status == TaskStatus.completed);
   }
 }
 
@@ -116,7 +123,7 @@ class TaskRecord {
   final double? progress;
   final String url;
   final String storagePath;
-  final String? error;
+  final api_task.TaskError? error;
   final String? completedLabel;
   final int? downloadedBytes;
   final int? totalBytes;
@@ -151,6 +158,10 @@ class TaskRecord {
 
   bool get isIndeterminate => status == TaskStatus.downloading && !waiting && total == null;
 
+  /// A torrent that already has all its bytes and is only uploading. The
+  /// download speed of such a task is a frozen zero, not the rate that matters.
+  bool get isSeeding => uploading && (progress ?? 0) >= 1;
+
   TaskAssetType get assetType => _assetType(name, isFolder: isFolder, protocol: protocol);
 
   IconData get icon => taskFileTypeIcon(name, isFolder: isFolder, protocol: protocol);
@@ -158,8 +169,8 @@ class TaskRecord {
   factory TaskRecord.fromApi(api_task.Task task) {
     final totalBytes = task.meta.res?.size ?? task.meta.opts.size;
     final downloadedBytes = task.progress.downloaded;
-    final progress = totalBytes > 0 ? (downloadedBytes / totalBytes).clamp(0.0, 1.0) : null;
     final status = _statusFromApi(task.status);
+    final progress = taskProgress(downloadedBytes, totalBytes, completed: status == TaskStatus.completed);
     final name = task.name.isNotEmpty ? task.name : task.meta.res?.name;
     final fileName = (name == null || name.isEmpty) ? task.meta.req.url : name;
     final rawUrl = task.meta.req.rawUrl;
@@ -171,6 +182,7 @@ class TaskRecord {
       browserCaptureSession: task.meta.req.labels?[Request.browserCaptureLabel],
       name: fileName,
       status: status,
+      error: task.error,
       downloaded: _formatBytes(downloadedBytes),
       total: totalBytes > 0 ? _formatBytes(totalBytes) : null,
       speed: totalBytes > 0 || task.progress.speed > 0 ? TransferRateFormatter.format(task.progress.speed).text : null,
@@ -338,11 +350,7 @@ TaskRecord _groupRecord(api_task.TaskGroup group, List<TaskRecord> members) {
     uploadedBytes: uploaded,
     uploadSpeedBytes: uploadSpeed,
     uploading: uploading,
-    progress: completed
-        ? 1
-        : total != null && total > 0
-        ? (downloaded / total).clamp(0.0, 1.0)
-        : null,
+    progress: taskProgress(downloaded, total, completed: completed),
     remainingSeconds: total != null && speed > 0 && total > downloaded ? ((total - downloaded) / speed).ceil() : null,
     waiting: status == TaskStatus.downloading && !running,
     downloadDuration: downloadDuration,

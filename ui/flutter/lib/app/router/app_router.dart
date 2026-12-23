@@ -37,12 +37,15 @@ class AppRouter {
       AppWindowLauncher.open(AppWindowPayload.downloadProgress(taskId));
 
   /// Opens the task form as a desktop child window, Web modal, or mobile page.
-  static Future<void> openCreateTask({CreateTask? createTask}) async {
+  static Future<void> openCreateTask({CreateTask? createTask, BrowserPanel? panel}) async {
     const location = '/create';
-    final payload = AppWindowPayload.createTask(createTask: createTask?.toJson());
+    final payload = AppWindowPayload.createTask(createTask: createTask?.toJson(), panel: panel);
     if (AppWindowChrome.isDesktopWindow && await AppWindowLauncher.open(payload)) return;
     final context = rootNavigatorKey.currentContext;
-    if (context == null || !context.mounted) return;
+    if (context == null || !context.mounted) {
+      if (panel != null) throw StateError('Create window unavailable');
+      return;
+    }
     final router = GoRouter.of(context);
     if (router.state.uri.path == location) {
       // Native share intents may arrive while the creation page is already open.
@@ -50,7 +53,7 @@ class AppRouter {
         ProviderScope.containerOf(
           context,
           listen: false,
-        ).read(pendingCreateTaskProvider.notifier).set(CreateTask.fromJson(data));
+        ).read(pendingCreateTaskProvider.notifier).set(CreateTask.fromJson(data), panel: panel);
       }
       return;
     }

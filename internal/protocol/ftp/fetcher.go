@@ -184,7 +184,8 @@ func (f *Fetcher) connections() int {
 	return n
 }
 
-func (f *Fetcher) Resolve(req *base.Request) error {
+func (f *Fetcher) Resolve(req *base.Request) (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	if err := base.ParseReqExtra[pftp.ReqExtra](req); err != nil {
 		return err
 	}
@@ -340,7 +341,8 @@ func (f *Fetcher) openFiles(fresh bool) (map[int]*os.File, error) {
 	return files, nil
 }
 
-func (f *Fetcher) Start() error {
+func (f *Fetcher) Start() (err error) {
+	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.runMu.Lock()
 	defer f.runMu.Unlock()
 	if f.runDone != nil {
@@ -493,23 +495,26 @@ func (f *Fetcher) runWorkers(ctx context.Context, t *target, files map[int]*os.F
 			p.queue = append(p.queue, s)
 		}
 	}
-	workers := min(f.connections(), len(p.queue))
+	// Only reuse lanes from earlier runs. A late worker must not pick up
+	// a lane another worker just registered on its first successful login.
+	lanes := make([]*lane, min(f.connections(), len(p.queue)))
+	copy(lanes, f.lanes)
 	f.mu.Unlock()
-	if workers == 0 {
+	if len(lanes) == 0 {
 		return nil
 	}
-	p.running = workers
+	p.running = len(lanes)
 
 	var (
 		wg       sync.WaitGroup
 		errMu    sync.Mutex
 		firstErr error
 	)
-	for id := 0; id < workers; id++ {
+	for _, ln := range lanes {
 		wg.Add(1)
-		go func(id int) {
+		go func() {
 			defer wg.Done()
-			if err := f.worker(runCtx, t, files, p, id); err != nil {
+			if err := f.worker(runCtx, t, files, p, ln); err != nil {
 				errMu.Lock()
 				if firstErr == nil {
 					firstErr = err
@@ -517,7 +522,7 @@ func (f *Fetcher) runWorkers(ctx context.Context, t *target, files map[int]*os.F
 				errMu.Unlock()
 				cancel()
 			}
-		}(id)
+		}()
 	}
 	wg.Wait()
 
@@ -542,13 +547,7 @@ func (f *Fetcher) runWorkers(ctx context.Context, t *target, files map[int]*os.F
 // hands its segment back and leaves while other workers remain, lowering the
 // task's ceiling to the workers left. This holds whether or not the worker
 // had logged in before: a slot can also go to another client mid-download.
-func (f *Fetcher) worker(ctx context.Context, t *target, files map[int]*os.File, p *pool, id int) error {
-	var ln *lane
-	f.mu.Lock()
-	if id < len(f.lanes) {
-		ln = f.lanes[id]
-	}
-	f.mu.Unlock()
+func (f *Fetcher) worker(ctx context.Context, t *target, files map[int]*os.File, p *pool, ln *lane) error {
 	onLogin := func() {
 		f.mu.Lock()
 		if ln == nil {
@@ -806,5 +805,5 @@ func (f *Fetcher) Progress() fetcher.Progress {
 }
 
 func (f *Fetcher) Wait() error {
-	return <-f.doneCh
+	return fetcher.WithCommonErrorCode(<-f.doneCh)
 }

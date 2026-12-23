@@ -24,6 +24,7 @@ import (
 	internalblob "github.com/GopeedLab/gopeed/internal/blob"
 	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/internal/fetcher"
+	"github.com/GopeedLab/gopeed/internal/httpclient"
 	"github.com/GopeedLab/gopeed/internal/test"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/protocol/http"
@@ -479,15 +480,20 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	downloader.cfg.MaxRunning = 1
 
 	payload := bytes.Repeat([]byte("shared-blob-"), 8192)
+	// Hold the first task inside its own open until the second task exists, so
+	// its completion cannot revoke the source before the second lease is taken.
+	allowFirstOpen := make(chan struct{})
 	allowLaterOpens := make(chan struct{})
 	var opens atomic.Int32
 	blobURL, err := downloader.blob.CreateOpener(func(ctx context.Context, req internalblob.OpenRequest) (io.ReadCloser, error) {
-		if opens.Add(1) > 1 {
-			select {
-			case <-allowLaterOpens:
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			}
+		slot := allowLaterOpens
+		if opens.Add(1) == 1 {
+			slot = allowFirstOpen
+		}
+		select {
+		case <-slot:
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
 		start := req.Offset
 		end := int64(len(payload))
@@ -509,6 +515,7 @@ func TestDownloader_TasksShareBlobLease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	close(allowFirstOpen)
 
 	waitForTaskStatus(t, downloader, idA, base.DownloadStatusDone, 5*time.Second)
 	if err := downloader.Delete(&TaskFilter{IDs: []string{idA}}, false); err != nil {
@@ -1026,8 +1033,8 @@ func TestDownloader_CreateWithProxy(t *testing.T) {
 	}, nil)
 	// Enable proxy but error proxy environment variable
 	doTestDownloaderCreateWithProxy(t, false, nil, func(proxyCfg *base.DownloaderProxyConfig) *base.DownloaderProxyConfig {
-		os.Setenv("HTTP_PROXY", "http://127.0.0.1:1234")
-		os.Setenv("HTTPS_PROXY", "http://127.0.0.1:1234")
+		t.Setenv("HTTP_PROXY", "http://127.0.0.1:1234")
+		t.Setenv("HTTPS_PROXY", "http://127.0.0.1:1234")
 		proxyCfg.System = true
 		return proxyCfg
 	}, func(err error) {
@@ -1037,8 +1044,8 @@ func TestDownloader_CreateWithProxy(t *testing.T) {
 	})
 	// Enable system proxy and set proxy environment variable
 	doTestDownloaderCreateWithProxy(t, false, nil, func(proxyCfg *base.DownloaderProxyConfig) *base.DownloaderProxyConfig {
-		os.Setenv("HTTP_PROXY", proxyCfg.ToUrl().String())
-		os.Setenv("HTTPS_PROXY", proxyCfg.ToUrl().String())
+		t.Setenv("HTTP_PROXY", proxyCfg.ToUrl().String())
+		t.Setenv("HTTPS_PROXY", proxyCfg.ToUrl().String())
 		proxyCfg.System = true
 		return proxyCfg
 	}, nil)
@@ -2026,7 +2033,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	}
 	waitForTaskStatus(t, downloader, taskID, base.DownloadStatusRunning, 2*time.Second)
 
-	wantErr := errors.New("download failed before restart")
+	wantErr := fmt.Errorf("initial request: %w", &httpclient.StatusError{Code: gohttp.StatusNotFound})
+	wantFailure := TaskError{Code: "http_404", Detail: wantErr.Error()}
 	downloader.GetTask(taskID).fetcher.(*generationTestFetcher).done <- wantErr
 	select {
 	case got := <-errorEvent:
@@ -2043,8 +2051,8 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !exists || stored.Status != base.DownloadStatusError {
-		t.Fatalf("persisted task status = %s, exists = %t; want error", stored.Status, exists)
+	if !exists || stored.Status != base.DownloadStatusError || (stored.Error == nil || *stored.Error != wantFailure) {
+		t.Fatalf("persisted task status = %s, error = %+v, exists = %t", stored.Status, stored.Error, exists)
 	}
 	if err := downloader.Close(); err != nil {
 		t.Fatal(err)
@@ -2058,8 +2066,49 @@ func TestDownloader_FailedTaskSurvivesRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer downloader.Clear()
-	if got := downloader.GetTask(taskID).Status; got != base.DownloadStatusError {
-		t.Fatalf("restored task status = %s, want error", got)
+	restored := downloader.GetTask(taskID)
+	if restored == nil || restored.Status != base.DownloadStatusError || restored.Error == nil || *restored.Error != wantFailure {
+		t.Fatalf("restored task = %+v, want a failed task with reason %q", restored, wantErr)
+	}
+
+	restarted := make(chan struct{}, 1)
+	downloader.Listener(func(event *Event) {
+		if event.Task.ID != taskID {
+			return
+		}
+		switch event.Key {
+		case EventKeyStart:
+			restarted <- struct{}{}
+		case EventKeyError:
+			errorEvent <- event.Err
+		}
+	})
+	if err := downloader.Continue(&TaskFilter{IDs: []string{taskID}}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-restarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for the task to restart")
+	}
+	if got := restored.clone(); got.Status != base.DownloadStatusRunning || (got.Error == nil || *got.Error != wantFailure) {
+		t.Fatalf("retried task status = %s, error = %+v", got.Status, got.Error)
+	}
+	nextErr := &net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}
+	restored.fetcher.(*generationTestFetcher).done <- fetcher.WithCommonErrorCode(nextErr)
+	select {
+	case got := <-errorEvent:
+		if !errors.Is(got, nextErr) {
+			t.Fatalf("retry error event = %v, want %v", got, nextErr)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for retry failure")
+	}
+	stored = Task{}
+	exists, err = downloader.storage.Get(bucketTask, taskID, &stored)
+	wantFailure = TaskError{Code: fetcher.ErrorCodeNetwork, Detail: nextErr.Error()}
+	if err != nil || !exists || stored.Status != base.DownloadStatusError || stored.Error == nil || *stored.Error != wantFailure {
+		t.Fatalf("persisted retry status = %s, error = %+v, exists = %t, read error = %v", stored.Status, stored.Error, exists, err)
 	}
 }
 
@@ -2576,6 +2625,98 @@ func TestDownloader_AutoExtractWithDeleteAfterExtract(t *testing.T) {
 	extractedFile := downloadDir + "/test_0.txt"
 	if _, err := os.Stat(extractedFile); os.IsNotExist(err) {
 		t.Error("Expected extracted file to exist")
+	}
+}
+
+// TestDownloader_GlobalDeleteAfterExtract tests that the global delete-after-extract
+// setting applies to tasks following the global archive settings, but not to
+// tasks that set auto-extract explicitly.
+func TestDownloader_GlobalDeleteAfterExtract(t *testing.T) {
+	tests := []struct {
+		name        string
+		autoExtract *bool
+		wantDeleted bool
+	}{
+		{"follows global settings", nil, true},
+		{"explicit auto-extract keeps archive", util.BoolPtr(true), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tempDir, err := os.MkdirTemp("", "global_delete_extract_test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer os.RemoveAll(tempDir)
+
+			zipPath := tempDir + "/archive.zip"
+			if err := createTestArchiveWithMultipleFiles(zipPath, 2); err != nil {
+				t.Fatal(err)
+			}
+			server := startTestArchiveServer(zipPath)
+			defer server.Close()
+
+			downloader := NewDownloader(nil)
+			if err := downloader.Setup(); err != nil {
+				t.Fatal(err)
+			}
+			defer downloader.Clear()
+
+			cfg, err := downloader.GetConfig()
+			if err != nil {
+				t.Fatal(err)
+			}
+			cfg.Archive = &base.ArchiveConfig{AutoExtract: true, DeleteAfterExtract: true}
+			if err := downloader.PutConfig(cfg); err != nil {
+				t.Fatal(err)
+			}
+
+			extractDoneCh := make(chan ExtractStatus, 1)
+			var extractDoneOnce sync.Once
+			downloader.Listener(func(event *Event) {
+				if event.Key == EventKeyProgress && event.Task != nil && event.Task.Progress != nil {
+					status := event.Task.Progress.ExtractStatus
+					if status == ExtractStatusDone || status == ExtractStatusError {
+						extractDoneOnce.Do(func() { extractDoneCh <- status })
+					}
+				}
+			})
+
+			downloadDir := tempDir + "/downloads"
+			_, err = downloader.CreateDirect(&base.Request{
+				URL: "http://" + server.Addr().String() + "/archive.zip",
+			}, &base.Options{
+				Path: downloadDir,
+				Name: "archive.zip",
+				Extra: http.OptsExtra{
+					Connections: 1,
+					AutoExtract: tt.autoExtract,
+				},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			select {
+			case status := <-extractDoneCh:
+				if status != ExtractStatusDone {
+					t.Fatalf("extract status = %v, want %v", status, ExtractStatusDone)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("Extraction timed out")
+			}
+			time.Sleep(200 * time.Millisecond)
+
+			_, err = os.Stat(downloadDir + "/archive.zip")
+			if tt.wantDeleted && !os.IsNotExist(err) {
+				t.Errorf("Expected archive to be deleted after extraction, stat err: %v", err)
+			}
+			if !tt.wantDeleted && err != nil {
+				t.Errorf("Expected archive to be kept: %v", err)
+			}
+			if _, err := os.Stat(downloadDir + "/test_0.txt"); err != nil {
+				t.Errorf("Expected extracted file to exist: %v", err)
+			}
+		})
 	}
 }
 
@@ -4312,8 +4453,8 @@ func TestDownloader_TaskGroupDirectoryValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder (1)" || d.groups[second.ParentID].Path != filepath.Join(root, "folder (1)") {
-		t.Fatalf("group identity/dedup failed: %+v", second)
+	if first.ParentID == second.ParentID || d.groups[second.ParentID].Name != "folder" || d.groups[second.ParentID].Path != filepath.Join(root, "folder") {
+		t.Fatalf("same-name group did not reuse directory: %+v", second)
 	}
 	batch := taskGroupBatch(root, 2)
 	batch.Reqs[0].Opts = &base.Options{Path: filepath.Join(root, "nested")}
@@ -4343,20 +4484,25 @@ func TestDownloader_TaskGroupConcurrentNames(t *testing.T) {
 			errs <- err
 		}()
 	}
-	ids, paths := map[string]bool{}, map[string]bool{}
+	ids := map[string]bool{}
+	var path string
 	for range 4 {
 		result := <-results
 		if err := <-errs; err != nil {
 			t.Fatal(err)
 		}
 		d.lock.Lock()
-		path := d.groups[result.ParentID].Path
+		groupPath := d.groups[result.ParentID].Path
 		d.lock.Unlock()
-		if ids[result.ParentID] || paths[path] {
-			t.Fatal("concurrent groups share identity/directory")
+		if ids[result.ParentID] {
+			t.Fatal("concurrent groups share identity")
+		}
+		if path == "" {
+			path = groupPath
+		} else if groupPath != path {
+			t.Fatalf("same-name groups split directories: %s vs %s", path, groupPath)
 		}
 		ids[result.ParentID] = true
-		paths[path] = true
 	}
 }
 
@@ -4511,8 +4657,8 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatal("reserved metadata path was reused")
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatal("same-name group did not reuse the reserved directory")
 	}
 	marker := filepath.Join(d.groups[second.ParentID].Path, "second-group.txt")
 	if err := os.WriteFile(marker, []byte("retain"), 0600); err != nil {
@@ -4523,6 +4669,77 @@ func TestDownloader_TaskGroupForceRetryPathReuse(t *testing.T) {
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("old group cleanup deleted new group file", err)
+	}
+}
+
+func TestDownloader_TaskGroupDeletePreservesSharedFiles(t *testing.T) {
+	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
+		_, _ = io.WriteString(w, r.URL.Path)
+	}))
+	t.Cleanup(server.Close)
+
+	d := NewDownloader(&DownloaderConfig{
+		Storage: NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir(),
+	})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	root := t.TempDir()
+	sharedFile := filepath.Join(root, "folder", "file.txt")
+
+	create := func(item *base.CreateTaskBatchItem) *CreateTaskBatchResult {
+		t.Helper()
+		result, err := d.CreateDirectBatchWithResult(&base.CreateTaskBatch{
+			Group: true, GroupName: "folder", Opts: &base.Options{Path: root},
+			Reqs: []*base.CreateTaskBatchItem{item},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	deleteGroup := func(result *CreateTaskBatchResult, force bool) {
+		t.Helper()
+		if err := d.Delete(&TaskFilter{IDs: []string{result.ParentID}}, force); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkFirstFile := func() {
+		t.Helper()
+		got, err := os.ReadFile(sharedFile)
+		if err != nil || string(got) != "/first/file.txt" {
+			t.Fatalf("first group's file = %q, %v", got, err)
+		}
+	}
+	first := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/first/file.txt"}})
+	waitForTaskStatus(t, d, first.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	checkFirstFile()
+
+	d.lock.Lock()
+	d.cfg.MaxRunning = 0
+	d.lock.Unlock()
+	resolved, err := d.Resolve(&base.Request{URL: server.URL + "/second/file.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := create(&base.CreateTaskBatchItem{Rid: resolved.ID})
+	queued := d.GetTask(second.TaskIDs[0])
+	if d.taskStatus(queued) != base.DownloadStatusWait || !queued.NeedsPreparation {
+		t.Fatal("expected a queued task with an unprepared download path")
+	}
+	deleteGroup(second, true)
+	checkFirstFile()
+
+	setMaxRunning(t, d, 1)
+	third := create(&base.CreateTaskBatchItem{Req: &base.Request{URL: server.URL + "/third/other.txt"}})
+	waitForTaskStatus(t, d, third.TaskIDs[0], base.DownloadStatusDone, 5*time.Second)
+	deleteGroup(first, false)
+	deleteGroup(third, true)
+	checkFirstFile()
+	thirdFile := filepath.Join(root, "folder", "other.txt")
+	if _, err := os.Stat(thirdFile); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("third group's file remains after deletion: %v", err)
 	}
 }
 
@@ -4737,8 +4954,12 @@ func TestDownloader_TaskGroupSeparateBatchCreatesSeparateGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.ParentID == second.ParentID || d.groups[first.ParentID].Path == d.groups[second.ParentID].Path {
-		t.Fatalf("separate batch calls shared a group: first=%+v second=%+v", first, second)
+	if first.ParentID == second.ParentID {
+		t.Fatalf("separate batch calls merged into one group: first=%+v second=%+v", first, second)
+	}
+	// Same-name groups share the directory by design; only identities differ.
+	if d.groups[first.ParentID].Path != d.groups[second.ParentID].Path {
+		t.Fatalf("same-name groups split directories: %s vs %s", d.groups[first.ParentID].Path, d.groups[second.ParentID].Path)
 	}
 	if d.GetTask(second.TaskIDs[0]).ParentID != second.ParentID {
 		t.Fatal("second batch member has wrong group")
@@ -5210,5 +5431,32 @@ func TestDownloader_ResolvedBatchPreparationFailureConsumesResourceID(t *testing
 				t.Fatal("download error caused recreation")
 			}
 		})
+	}
+}
+
+func TestFailedBlobKeepsSizeHint(t *testing.T) {
+	d := NewDownloader(&DownloaderConfig{StorageDir: t.TempDir(), TempDir: t.TempDir()})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, hint := range []int64{0, 3000000} {
+		url, err := d.blob.CreateOpener(func(ctx context.Context, req internalblob.OpenRequest) (io.ReadCloser, error) {
+			r, w := io.Pipe()
+			go func() { w.Write(make([]byte, 65000)); w.CloseWithError(io.ErrUnexpectedEOF) }()
+			return r, nil
+		}, &internalblob.CreateOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, err := d.CreateDirect(&base.Request{URL: url}, &base.Options{Name: "video.mp4", Path: t.TempDir(), Size: hint})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitForTaskStatus(t, d, id, base.DownloadStatusError, 5*time.Second)
+		task := d.GetTask(id)
+		if task.Meta.Res == nil || task.Meta.Res.Size != hint || task.Meta.Res.Files[0].Size != hint {
+			t.Fatalf("expected hint %d, got %+v", hint, task.Meta.Res)
+		}
 	}
 }

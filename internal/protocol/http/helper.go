@@ -15,18 +15,18 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/GopeedLab/gopeed/internal/httpclient"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
+	"golang.org/x/text/encoding/charmap"
 	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
-type RequestError struct {
-	Code int
-}
+type RequestError = httpclient.StatusError
 
 // extractIfRangeValidator returns only validators that are strong enough for
 // If-Range. Any entity-tag header blocks Last-Modified fallback: a weak or
@@ -69,10 +69,6 @@ func isStrongETag(value string) bool {
 
 func NewRequestError(code int) *RequestError {
 	return &RequestError{Code: code}
-}
-
-func (re *RequestError) Error() string {
-	return fmt.Sprintf("http request fail, code:%d", re.Code)
 }
 
 func extractRequestError(err error) *RequestError {
@@ -223,8 +219,18 @@ func (f *Fetcher) doRequest(client *http.Client, req *http.Request, cancel conte
 		timeout = responseHeaderTimeout
 	}
 	timer := time.AfterFunc(timeout, cancel)
+	// Prefer a byte-addressable representation. Never request compressed offsets.
+	if req.Header.Get("Accept-Encoding") == "" || req.Header.Get("Range") != "" {
+		req.Header.Set("Accept-Encoding", "identity")
+	}
 	resp, err := client.Do(req)
 	if timer.Stop() {
+		if err == nil {
+			if decodeErr := decodeResponse(resp); decodeErr != nil {
+				resp.Body.Close()
+				return nil, decodeErr
+			}
+		}
 		return resp, err
 	}
 	// The timer fired: the request was cancelled while waiting for headers.
@@ -349,44 +355,21 @@ func appendFilenameExtension(filename, contentType string) string {
 }
 
 // parseFilenameExtended handles RFC 5987 extended notation (filename*=)
-// Format: filename*=charset'language'value (e.g., UTF-8”%E6%B5%8B%E8%AF%95.zip)
+// Format: filename*=charset'language'value.
 func parseFilenameExtended(cd string) string {
-	lower := strings.ToLower(cd)
-	idx := strings.Index(lower, "filename*=")
-	if idx == -1 {
+	parts := strings.SplitN(dispositionParam(cd, "filename*"), "'", 3)
+	if len(parts) != 3 {
 		return ""
 	}
 
-	value := cd[idx+len("filename*="):]
-
-	// Find the end of the value using proper quote handling
-	endIdx := findParamValueEnd(value)
-	if endIdx != -1 {
-		value = value[:endIdx]
+	decoded, err := url.PathUnescape(parts[2])
+	if err != nil {
+		return ""
 	}
-	value = strings.TrimSpace(value)
-
-	// Try charset''encoded format (e.g., UTF-8''%E4%B8%AD%E6%96%87.txt)
-	parts := strings.SplitN(value, "''", 2)
-	if len(parts) == 2 {
-		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
-		decoded, err := url.PathUnescape(parts[1])
-		if err == nil {
-			return decoded
-		}
+	if strings.EqualFold(parts[0], "ISO-8859-1") {
+		decoded, _ = charmap.ISO8859_1.NewDecoder().String(decoded)
 	}
-
-	// Try charset'language'encoded format
-	parts = strings.SplitN(value, "'", 3)
-	if len(parts) >= 3 {
-		// Use PathUnescape to handle %2B correctly (should decode to +, not space)
-		decoded, err := url.PathUnescape(parts[2])
-		if err == nil {
-			return decoded
-		}
-	}
-
-	return ""
+	return decoded
 }
 
 // decodeFilenameParam decodes filename parameter value
@@ -397,11 +380,11 @@ func decodeFilenameParam(filename string) string {
 	// HTML-encode special characters in filenames
 	filename = unescapeHTMLEntities(filename)
 
-	// Handle RFC 2047 encoded word (=?charset?encoding?text?=)
+	// Handle RFC 2047 encoded words (=?charset?encoding?text?=)
 	if strings.HasPrefix(filename, "=?") {
 		decoder := new(mime.WordDecoder)
-		normalizedFilename := strings.Replace(filename, "UTF8", "UTF-8", 1)
-		if decoded, err := decoder.Decode(normalizedFilename); err == nil {
+		normalizedFilename := strings.ReplaceAll(filename, "=?UTF8?", "=?UTF-8?")
+		if decoded, err := decoder.DecodeHeader(normalizedFilename); err == nil && decoded != normalizedFilename {
 			return decoded
 		}
 	}
@@ -456,20 +439,7 @@ func tryDecodeGBK(s string) string {
 
 // parseFilenameFallback is a fallback parser for non-standard Content-Disposition
 func parseFilenameFallback(cd string) string {
-	lower := strings.ToLower(cd)
-	idx := strings.Index(lower, "filename=")
-	if idx == -1 {
-		return ""
-	}
-
-	value := cd[idx+len("filename="):]
-
-	// Find the end of the value using proper quote handling
-	endIdx := findParamValueEnd(value)
-	if endIdx != -1 {
-		value = value[:endIdx]
-	}
-	value = strings.TrimSpace(value)
+	value := dispositionParam(cd, "filename")
 
 	// Remove surrounding quotes
 	if len(value) >= 2 {
@@ -482,11 +452,50 @@ func parseFilenameFallback(cd string) string {
 	return decodeFilenameParam(value)
 }
 
+func dispositionParam(cd, key string) string {
+	_, params, _ := strings.Cut(cd, ";")
+	for params != "" {
+		name, value, ok := strings.Cut(params, "=")
+		if !ok {
+			break
+		}
+		if i := strings.IndexByte(name, ';'); i >= 0 {
+			params = params[i+1:]
+			continue
+		}
+
+		end := findParamValueEnd(value)
+		if end < 0 {
+			end = len(value)
+		}
+		if strings.EqualFold(strings.TrimSpace(name), key) {
+			return strings.TrimSpace(value[:end])
+		}
+		if end == len(value) {
+			break
+		}
+		params = value[end+1:]
+	}
+	return ""
+}
+
 // findParamValueEnd finds the end position of a parameter value in a Content-Disposition header.
 // It correctly handles quoted values where semicolons inside quotes should not be treated as delimiters.
 // It also handles HTML entities in unquoted values (e.g., &amp; should not be split at the semicolon).
 // Returns the end index (exclusive) of the value, or -1 if it extends to the end of the string.
+// The index is relative to the given string, including any leading whitespace.
 func findParamValueEnd(value string) int {
+	// Callers slice the untrimmed value with the returned index, so account
+	// for the whitespace skipped here (e.g. "filename*= UTF-8''a.zip; ...").
+	offset := len(value) - len(strings.TrimLeftFunc(value, unicode.IsSpace))
+	if end := paramValueEnd(value[offset:]); end != -1 {
+		return offset + end
+	}
+	return -1
+}
+
+// paramValueEnd implements findParamValueEnd for a value without leading whitespace.
+func paramValueEnd(value string) int {
 	value = strings.TrimSpace(value)
 	if len(value) == 0 {
 		return 0
@@ -497,11 +506,11 @@ func findParamValueEnd(value string) int {
 		quote := value[0]
 		// Find the closing quote, handling escaped quotes
 		for i := 1; i < len(value); i++ {
+			if value[i] == '\\' {
+				i++
+				continue
+			}
 			if value[i] == quote {
-				// Check if it's escaped
-				if i > 0 && value[i-1] == '\\' {
-					continue
-				}
 				// Found closing quote, now look for ; after it
 				remaining := value[i+1:]
 				if semiIdx := strings.Index(remaining, ";"); semiIdx != -1 {

@@ -1,7 +1,9 @@
 package download
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,8 +23,12 @@ import (
 )
 
 type ResolveResult struct {
-	ID  string         `json:"id"`
-	Res *base.Resource `json:"res"`
+	// Identifies the provider of resource options without pinning task routing.
+	ExtensionIdentity string         `json:"extensionIdentity,omitempty"`
+	ExtensionTitle    string         `json:"extensionTitle,omitempty"`
+	PreviewID         string         `json:"previewId,omitempty"`
+	ID                string         `json:"id"`
+	Res               *base.Resource `json:"res"`
 	// SuggestedDownloadDir is the category directory the created task would be
 	// routed to. It is only set when auto categorize is enabled, the resource is
 	// a single file, a category matches and its directory passes the white list
@@ -62,12 +68,14 @@ type Task struct {
 	Protocol string               `json:"protocol"`
 	Meta     *fetcher.FetcherMeta `json:"meta"`
 	// ParentID identifies the independently stored group.
-	ParentID  string      `json:"parentId,omitempty"`
-	Status    base.Status `json:"status"`
-	Uploading bool        `json:"uploading"`
-	Progress  *Progress   `json:"progress"`
-	CreatedAt time.Time   `json:"createdAt"`
-	UpdatedAt time.Time   `json:"updatedAt"`
+	ParentID string      `json:"parentId,omitempty"`
+	Status   base.Status `json:"status"`
+	// Error records the most recent failed download attempt.
+	Error     *TaskError `json:"error,omitempty"`
+	Uploading bool       `json:"uploading"`
+	Progress  *Progress  `json:"progress"`
+	CreatedAt time.Time  `json:"createdAt"`
+	UpdatedAt time.Time  `json:"updatedAt"`
 	// DoneAt is the time when the task completed; nil if it has never
 	// finished. A done task never leaves the done state, so the value is
 	// written once and kept.
@@ -104,6 +112,12 @@ type Task struct {
 	downloadSampledAt time.Time
 	uploadSampledAt   time.Time
 	receivedBytes     int64
+
+	// resolving is the fetcher whose Resolve is running under lock. Guarded by
+	// statusLock, so a pause can abort the Resolve without taking lock first.
+	resolving fetcher.Fetcher
+	// cancelLoad ends the metadata wait of a start. Guarded by statusLock.
+	cancelLoad context.CancelFunc
 }
 
 // TaskRuntimeStatus is the lightweight, frequently refreshed view of a task.
@@ -111,6 +125,9 @@ type Task struct {
 // Task so detail pages can poll progress without repeatedly transferring the
 // full task object.
 type TaskRuntimeStatus struct {
+	// Also used by MCP task summaries while the task is running.
+	Uploading       bool                `json:"-"`
+	UpdatedAt       time.Time           `json:"-"`
 	Status          base.Status         `json:"status"`
 	Used            int64               `json:"used"`
 	Speed           int64               `json:"speed"`
@@ -174,14 +191,31 @@ func (t *Task) Name() string {
 	return t.Meta.Res.Files[0].Name
 }
 
+type taskJSON Task
+
+// statusLock protects task fields, but a live HTTP fetcher also publishes
+// resource metadata from its reader goroutine. Take locks in that order.
+func (t *Task) lockResource() func() {
+	if f, ok := t.fetcher.(interface{ ResourceLocker() sync.Locker }); ok {
+		lock := f.ResourceLocker()
+		lock.Lock()
+		return lock.Unlock
+	}
+	return func() {}
+}
+
 func (t *Task) MarshalJSON() ([]byte, error) {
-	type rawTaskType Task
+	if t.statusLock != nil {
+		t.statusLock.Lock()
+		defer t.statusLock.Unlock()
+	}
+	defer t.lockResource()()
 	jsonTask := struct {
-		*rawTaskType
+		*taskJSON
 		Name  string     `json:"name"`
 		Group *TaskGroup `json:"group,omitempty"`
 	}{
-		(*rawTaskType)(t),
+		(*taskJSON)(t),
 		t.Name(),
 		t.group,
 	}
@@ -199,8 +233,44 @@ func (t *Task) updateStatus(status base.Status) {
 	}
 }
 
+func (t *Task) fail(err error) {
+	t.updateStatus(base.DownloadStatusError)
+	t.Error = newTaskError(err)
+}
+
+// TaskError stores a stable code and the original error text.
+type TaskError struct {
+	Code   string `json:"code"`
+	Detail string `json:"detail"`
+}
+
+func newTaskError(err error) *TaskError {
+	if err == nil {
+		return nil
+	}
+
+	failure := &TaskError{Code: fetcher.ErrorCodeUnknown, Detail: err.Error()}
+	var coded fetcher.CodedError
+	if errors.As(err, &coded) {
+		if code := coded.TaskErrorCode(); code != "" {
+			failure.Code = code
+		}
+	}
+	return failure
+}
+
 func (t *Task) clone() *Task {
-	return util.DeepClone(t)
+	if t.statusLock != nil {
+		t.statusLock.Lock()
+		defer t.statusLock.Unlock()
+	}
+	return t.cloneLocked()
+}
+
+// cloneLocked copies the persisted fields when the caller holds statusLock.
+func (t *Task) cloneLocked() *Task {
+	defer t.lockResource()()
+	return (*Task)(util.DeepClone((*taskJSON)(t)))
 }
 
 func (t *Task) updateSpeed(downloaded int64, usedTime float64) int64 {
@@ -265,6 +335,8 @@ type DownloaderConfig struct {
 	// ExtensionEventTimeout bounds one script load and its awaited event handler.
 	// Zero uses one minute. Embedders may increase it for long-running handlers.
 	ExtensionEventTimeout time.Duration
+	// BrowserResolveTimeout allows a selected directory to be walked before returning.
+	BrowserResolveTimeout time.Duration
 	RefreshInterval       int // RefreshInterval time duration to refresh task progress(ms)
 	Storage               Storage
 	StorageDir            string
@@ -291,6 +363,12 @@ func (cfg *DownloaderConfig) Init() *DownloaderConfig {
 			new(http.FetcherManager),
 			new(bt.FetcherManager),
 			new(ed2k.FetcherManager),
+		}
+	}
+	if cfg.BrowserResolveTimeout <= 0 {
+		cfg.BrowserResolveTimeout = cfg.ExtensionEventTimeout
+		if cfg.BrowserResolveTimeout <= 0 {
+			cfg.BrowserResolveTimeout = 5 * time.Minute
 		}
 	}
 	if cfg.ExtensionEventTimeout <= 0 {

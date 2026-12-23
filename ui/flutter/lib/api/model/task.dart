@@ -34,6 +34,7 @@ class Task {
   String parentId;
   Meta meta;
   Status status;
+  TaskError? error;
   bool uploading;
   Progress progress;
   DateTime createdAt;
@@ -49,6 +50,7 @@ class Task {
     required this.progress,
     required this.createdAt,
     required this.updatedAt,
+    this.error,
     this.doneAt,
     this.group,
     this.parentId = '',
@@ -57,6 +59,17 @@ class Task {
   factory Task.fromJson(Map<String, dynamic> json) => _$TaskFromJson(json);
 
   Map<String, dynamic> toJson() => _$TaskToJson(this);
+}
+
+@JsonSerializable()
+class TaskError {
+  const TaskError({required this.code, required this.detail});
+
+  final String code;
+  final String detail;
+
+  factory TaskError.fromJson(Map<String, dynamic> json) => _$TaskErrorFromJson(json);
+  Map<String, dynamic> toJson() => _$TaskErrorToJson(this);
 }
 
 @JsonSerializable()

@@ -1315,8 +1315,12 @@ func TestFetcher_ExpiredLinkFailsAndKeepsData(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := waitResult(t, f, 60*time.Second)
-	if err == nil || !strings.Contains(err.Error(), "403") {
-		t.Fatalf("Wait() = %v, want a 403 failure", err)
+	var coded fetcher.CodedError
+	if !errors.As(err, &coded) || coded.TaskErrorCode() != "http_403" {
+		t.Fatalf("Wait() = %v, want error code http_403", err)
+	}
+	if !strings.Contains(err.Error(), "retries=") {
+		t.Fatalf("Wait() = %v, want retry information in the error detail", err)
 	}
 	if f.getState() != stateError {
 		t.Fatalf("state = %v, want stateError", f.getState())
@@ -1372,7 +1376,7 @@ func TestFetcher_ResolveBodyCutRetriesFromStart(t *testing.T) {
 	}{
 		{
 			name:   "known size",
-			header: fmt.Sprintf("Content-Length: %d\r\n", len(payload)),
+			header: fmt.Sprintf("Accept-Ranges: none\r\nContent-Length: %d\r\n", len(payload)),
 			first:  payload[:100*1024],
 		},
 		{
@@ -1424,7 +1428,7 @@ func TestFetcher_OneTimeURLFailsAfterRetries(t *testing.T) {
 	var requests atomic.Int32
 	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
 		if requests.Add(1) == 1 {
-			cutResponse(t, w, fmt.Sprintf("Content-Length: %d\r\n", len(payload)), payload[:64*1024])
+			cutResponse(t, w, fmt.Sprintf("Accept-Ranges: none\r\nContent-Length: %d\r\n", len(payload)), payload[:64*1024])
 			return
 		}
 		w.WriteHeader(gohttp.StatusForbidden)
