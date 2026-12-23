@@ -79,6 +79,13 @@ class AppWindowBootstrap {
     }
   }
 
+  /// Maximizing would show a window that starts hidden, so a saved maximized
+  /// state is applied when the window is first shown. Only Windows reports that.
+  static void maximizeOnFirstShow(WindowStateConfig windowState) {
+    if (defaultTargetPlatform != TargetPlatform.windows || !windowState.isMaximized) return;
+    windowManager.addListener(_MaximizeOnShow());
+  }
+
   static Future<void> setupSubWindow(AppWindowType type, {String localeConfig = ''}) async {
     if (!AppWindowChrome.isDesktopWindow) {
       return;
@@ -176,5 +183,14 @@ class AppWindowBootstrap {
       }
     }
     await windowManager.focus();
+  }
+}
+
+class _MaximizeOnShow with WindowListener {
+  @override
+  void onWindowEvent(String eventName) {
+    if (eventName != 'show') return;
+    windowManager.removeListener(this);
+    unawaited(windowManager.maximize());
   }
 }
