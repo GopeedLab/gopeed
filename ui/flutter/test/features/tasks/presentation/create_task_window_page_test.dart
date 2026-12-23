@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
-import 'package:flutter/widgets.dart' as flutter show Row;
 import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -390,6 +389,35 @@ void main() {
     }
   });
 
+  testWidgets('French desktop directory shortcuts wrap below the toggle and stay selectable', (tester) async {
+    await _pumpCreateTaskWithCategories(
+      tester,
+      locale: const Locale('fr'),
+      downloadDir: '/app/Downloads',
+      categories: [
+        for (var i = 0; i < 8; i++) DownloadCategory(name: 'Répertoire $i', path: '/app/folder$i'),
+      ],
+    );
+    tester.view.physicalSize = const Size(837, 900);
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(const ValueKey('create-task-remember-download-directory'));
+    final field = tester.getRect(find.byKey(const ValueKey('create-task-directory-component')));
+    final first = find.byKey(const ValueKey('create-task-category-0'));
+    final last = find.byKey(const ValueKey('create-task-category-7'));
+    expect(tester.getTopLeft(first).dy, greaterThan(tester.getBottomLeft(toggle).dy));
+    expect(tester.getTopLeft(last).dy, greaterThan(tester.getTopLeft(first).dy));
+    for (var i = 0; i < 8; i++) {
+      final button = tester.getRect(find.byKey(ValueKey('create-task-category-$i')));
+      expect(button.left, greaterThanOrEqualTo(field.left));
+      expect(button.right, lessThanOrEqualTo(field.right));
+    }
+    await tester.tap(last);
+    await tester.pumpAndSettle();
+    expect(_fieldText(tester, 'create-task-directory-input'), '/app/folder7');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('browser extension request parameters populate the form and survive submission', (
     WidgetTester tester,
   ) async {
@@ -532,6 +560,8 @@ void main() {
     expect(find.byKey(const ValueKey('create-task-category-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('create-task-category-2')), findsOneWidget);
     expect(find.byKey(const ValueKey('create-task-category-3')), findsOneWidget);
+    tester.view.physicalSize = const Size(1440, 720);
+    await tester.pumpAndSettle();
     final shortcutRow = find.byKey(const ValueKey('create-task-directory-shortcuts'));
     expect(tester.getSize(shortcutRow).height, 28);
     final rememberDirectory = find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'));
@@ -562,7 +592,7 @@ void main() {
     expect(rememberDirectoryText.maxLines, directDownloadText.maxLines);
     expect(rememberDirectoryText.overflow, directDownloadText.overflow);
     expect(tester.widget<shad.IconButton>(directoryPicker).variance, same(shad.ButtonVariance.outline));
-    expect(tester.widget<flutter.Row>(directoryOptionsLayout).mainAxisAlignment, MainAxisAlignment.spaceBetween);
+    expect(find.descendant(of: shortcutRow, matching: find.byType(Scrollable)), findsNothing);
     expect(tester.getCenter(rememberDirectoryRow).dy, closeTo(tester.getCenter(shortcutRow).dy, 0.5));
     expect(tester.getTopRight(directoryOptionsRow).dx, closeTo(tester.getTopRight(directoryComponent).dx, 0.5));
     expect(
@@ -590,10 +620,8 @@ void main() {
 
     tester.view.physicalSize = const Size(720, 720);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<flutter.Row>(find.byKey(const ValueKey('create-task-directory-options-layout'))).mainAxisAlignment,
-      MainAxisAlignment.spaceBetween,
-    );
+    expect(tester.getTopLeft(shortcutRow).dy, greaterThan(tester.getBottomLeft(rememberDirectoryRow).dy));
+    expect(tester.getRect(directoryOptionsLayout).contains(tester.getCenter(shortcutRow)), isTrue);
 
     tester.view.physicalSize = const Size(1024, 720);
     await tester.pumpAndSettle();
@@ -2090,6 +2118,7 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
   WidgetTester tester, {
   required String downloadDir,
   required List<DownloadCategory> categories,
+  Locale? locale,
   String? url,
   String? rename,
   void Function(CreateTask task)? onCreate,
@@ -2122,7 +2151,16 @@ Future<AppPalette> _pumpCreateTaskWithCategories(
       child: shad.ShadcnApp(
         theme: AppTheme.light(),
         materialTheme: AppTheme.materialLight(),
-        home: AppComponentThemes(child: const CreateTaskWindowPage()),
+        home: AppComponentThemes(
+          child: Builder(
+            builder: (context) => Localizations.override(
+              context: context,
+              locale: locale,
+              delegates: AppLocalizations.localizationsDelegates,
+              child: const CreateTaskWindowPage(),
+            ),
+          ),
+        ),
       ),
     ),
   );
