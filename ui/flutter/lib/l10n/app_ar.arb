@@ -131,7 +131,7 @@
   "extensionInstalledEmpty": "لا توجد إضافات مثبتة بعد",
   "extensionStoreEmpty": "لم يتم العثور على إضافات مطابقة",
   "extensionSearchHint": "البحث بالاسم أو العنوان أو الوصف أو المؤلف",
-  "extensionSortStars": "الأعلى تقييماً",
+  "extensionSortStars": "الأكثر نجومًا",
   "extensionSortInstalls": "الأكثر تثبيتاً",
   "extensionSortUpdated": "الأحدث تحديثاً",
   "extensionSortToggle": "تبديل ترتيب الفرز",
