@@ -82,6 +82,16 @@ class ExtensionSettingField extends StatelessWidget {
       );
     }
 
+    if (setting.type == SettingType.password) {
+      return AppTextField(
+        controller: controller,
+        obscureText: true,
+        autocorrect: false,
+        enableSuggestions: false,
+        placeholder: Text(context.l10n.extensionPasswordLeaveBlank),
+      );
+    }
+
     final options = setting.options;
     if (options != null && options.isNotEmpty) {
       return ValueListenableBuilder<TextEditingValue>(

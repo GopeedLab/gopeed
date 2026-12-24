@@ -378,6 +378,9 @@
   "keepOriginalName": "保留原文件名",
   "enterCount": "请输入数量",
   "chooseDownloadDirectory": "选择下载目录",
+  "recentDownloadDirectories": "最近使用的目录",
+  "noRecentDownloadDirectories": "暂无最近使用的目录",
+  "browseDirectories": "浏览…",
   "applicationStorage": "应用存储",
   "applicationStorageDescription": "稳定可用；卸载应用时其中的文件会被删除",
   "publicDownloadsDescription": "卸载后仍保留文件；是否可用取决于 Android 设备",
@@ -501,5 +504,6 @@
   "actions": "操作",
   "taskGroupDeleteImpact": "将影响 {taskCount} 个下载任务和 {fileCount} 个文件。",
   "runInBackground": "后台运行",
-  "downloadBackgroundHint": "关闭此窗口不会中断下载任务。"
+  "downloadBackgroundHint": "关闭此窗口不会中断下载任务。",
+  "extensionPasswordLeaveBlank": "留空表示保持已保存的密码"
 }

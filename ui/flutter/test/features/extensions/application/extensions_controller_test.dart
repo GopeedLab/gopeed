@@ -46,6 +46,42 @@ void main() {
     expect(container.read(extensionsControllerProvider).value?.updateFlags, {'gopeed@test': '2.0.0'});
   });
 
+  test('saving settings forwards password values and reloads installed extensions', () async {
+    Map<String, dynamic>? updateParams;
+    var loadCalls = 0;
+    final installed = _installed()
+      ..settings = [
+        Setting(name: 'token', title: 'Token', description: '', required: false, type: SettingType.password)
+          ..value = '********',
+        Setting(name: 'plain', title: 'Plain', description: '', required: false, type: SettingType.string)
+          ..value = 'value',
+      ];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getExtensions, (_) {
+        loadCalls++;
+        return [installed];
+      })
+      ..bind(GopeedMethods.updateExtensionSettings, (params) {
+        updateParams = params;
+        return const RpcUnit();
+      })
+      ..bind(GopeedMethods.checkExtensionUpdate, (_) => UpdateCheckExtensionResp(newVersion: ''));
+    final container = _container(registry, _SiteApi());
+    final controller = container.read(extensionsControllerProvider.notifier);
+    await _settle();
+    final before = loadCalls;
+
+    await controller.saveExtensionSettings(installed, {'token': ' new secret ', 'plain': 'value'});
+
+    expect(updateParams, isNotNull);
+    expect(updateParams!['identity'], 'gopeed@test');
+    expect(updateParams!['request'], {
+      'settings': {'token': ' new secret ', 'plain': 'value'},
+    });
+    expect(loadCalls, greaterThan(before));
+    expect(container.read(extensionsControllerProvider).value?.installedExtensions.single.identity, 'gopeed@test');
+  });
+
   test('a stale update scan cannot restore flags after installed data changes', () async {
     var installed = [_installed()];
     final update = Completer<UpdateCheckExtensionResp>();

@@ -99,9 +99,10 @@ func validSelection(value any) bool {
 type SettingType string
 
 const (
-	SettingTypeString  SettingType = "string"
-	SettingTypeNumber  SettingType = "number"
-	SettingTypeBoolean SettingType = "boolean"
+	SettingTypeString   SettingType = "string"
+	SettingTypeNumber   SettingType = "number"
+	SettingTypeBoolean  SettingType = "boolean"
+	SettingTypePassword SettingType = "password"
 )
 
 type Setting struct {

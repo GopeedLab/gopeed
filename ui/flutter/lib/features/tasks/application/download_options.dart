@@ -48,6 +48,7 @@ bool _accepts(Setting field, List<Option> choices, Object? value) {
   return items.every((item) {
     final typed = switch (field.type) {
       SettingType.string => item is String,
+      SettingType.password => false, // Credentials belong to extension settings only.
       SettingType.number => item is num && item.isFinite,
       SettingType.boolean => item is bool,
     };

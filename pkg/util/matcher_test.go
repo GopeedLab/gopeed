@@ -27,6 +27,8 @@ func TestMatch(t *testing.T) {
 		{"www.google.com/", []string{"http://www.google.com/", "https://www.google.com/"}, false},
 		{"www.google.com/*c", []string{"https://www.google.com/a", "https://www.google.com/b"}, false},
 		{"https://*.example.org/*", []string{"https://www.google.com", "https://docs.google.com"}, false},
+		{"https://example.org/*.zip", []string{"https://example.org/file.zip", "https://example.org/a/b.zip"}, true},
+		{"https://example.org/*.zip", []string{"https://example.org/archivezip", "https://example.org/fileXzip"}, false},
 		{"*://example.org/*", []string{"https://EXAMPLE.org/file.zip", "https://Example.Org/"}, true},
 		{"*://*.Example.org/*", []string{"https://cdn.example.org/file.zip", "https://CDN.EXAMPLE.ORG/file.zip"}, true},
 		{"*://example.org/*", []string{"https://example.org:8443/file.zip"}, true},
