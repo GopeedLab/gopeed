@@ -1012,8 +1012,9 @@ func (f *Fetcher) doStart() error {
 	}
 
 	// If retrying after error, reset connection states for retry
+	fullRedownload := false
 	if state == stateError {
-		fullRedownload := f.checksumFailed.Swap(false)
+		fullRedownload = f.checksumFailed.Swap(false)
 		if fullRedownload {
 			// Checksum mismatch: the file content itself is wrong even
 			// though every connection reported Completed. Truncate the
@@ -1049,12 +1050,12 @@ func (f *Fetcher) doStart() error {
 	var err error
 	var file *os.File
 	_, err = os.Stat(name)
-	if err != nil {
-		if os.IsNotExist(err) {
-			file, err = f.ctl.Touch(name, f.knownSize())
-		} else {
-			return err
-		}
+	if fullRedownload || os.IsNotExist(err) {
+		// A full redownload starts with a new file as well. Complete has
+		// already been called on the old one.
+		file, err = f.ctl.Touch(name, f.knownSize())
+	} else if err != nil {
+		return err
 	} else {
 		file, err = os.OpenFile(name, os.O_RDWR, os.ModeAppend)
 	}
