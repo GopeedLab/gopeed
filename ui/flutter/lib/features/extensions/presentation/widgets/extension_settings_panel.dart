@@ -8,6 +8,7 @@ import '../../../../l10n/l10n.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_primary_button.dart';
 import 'extension_setting_field.dart';
+import 'extension_setting_form.dart';
 
 class ExtensionSettingsPanel extends StatefulWidget {
   const ExtensionSettingsPanel({super.key, required this.extension, required this.onClose, required this.onSave});
@@ -34,7 +35,8 @@ class _ExtensionSettingsPanelState extends State<ExtensionSettingsPanel> {
       if (setting.multiple) {
         _selections[setting.name] = value is List ? List<Object>.from(value) : [];
       } else {
-        _controllers[setting.name] = TextEditingController(text: value?.toString() ?? '');
+        final initial = setting.type == api_extension.SettingType.password ? '' : value?.toString() ?? '';
+        _controllers[setting.name] = TextEditingController(text: initial);
       }
     }
   }
@@ -48,17 +50,7 @@ class _ExtensionSettingsPanelState extends State<ExtensionSettingsPanel> {
   }
 
   void _save() {
-    final values = <String, dynamic>{..._selections};
-    for (final setting in settings) {
-      if (setting.multiple) continue;
-      final text = _controllers[setting.name]!.text.trim();
-      values[setting.name] = switch (setting.type) {
-        api_extension.SettingType.number => num.tryParse(text) ?? 0,
-        api_extension.SettingType.boolean => text == 'true' || text == '1' || text.toLowerCase() == 'yes',
-        api_extension.SettingType.string => text,
-      };
-    }
-    widget.onSave(values);
+    widget.onSave({..._selections, ...buildExtensionSettingValues(widget.extension, _controllers)});
   }
 
   @override

@@ -736,5 +736,6 @@
     }
   },
   "runInBackground": "Background",
-  "downloadBackgroundHint": "Closing this window keeps the download running."
+  "downloadBackgroundHint": "Closing this window keeps the download running.",
+  "extensionPasswordLeaveBlank": "Leave blank to keep the saved password"
 }

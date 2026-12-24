@@ -52,3 +52,17 @@ func TestMultipleSettingValidationAndUpgrade(t *testing.T) {
 	upgrade(next, []any{"fr"})
 	upgrade(&Setting{Name: "langs", Type: SettingTypeString, Value: "jp"}, "jp")
 }
+
+func TestExtensionPasswordUpgrade(t *testing.T) {
+	ext := &Extension{Settings: []*Setting{{Name: "token", Type: SettingTypeString, Value: "saved"}}}
+	for _, kind := range []SettingType{SettingTypePassword, SettingTypeString} {
+		next := &Extension{Settings: []*Setting{{Name: "token", Type: kind}}}
+		if err := ext.update(next); err != nil {
+			t.Fatal(err)
+		}
+		field := ext.Settings[0]
+		if field.Type != kind || (kind == SettingTypePassword && field.Value != "saved") || (kind == SettingTypeString && field.Value != nil) {
+			t.Fatalf("unexpected credential migration to %s", kind)
+		}
+	}
+}

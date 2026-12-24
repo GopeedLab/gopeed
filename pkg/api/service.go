@@ -408,7 +408,7 @@ func (s *Service) installExtension(ctx *Context) *Response {
 }
 
 func (s *Service) getExtensions(_ *Context) *Response {
-	return newOKResponse(s.Downloader.GetExtensions())
+	return newOKResponse(restmodel.MaskExtensionsPasswordSettings(s.Downloader.GetExtensions()))
 }
 
 func (s *Service) getExtension(ctx *Context) *Response {
@@ -420,7 +420,7 @@ func (s *Service) getExtension(ctx *Context) *Response {
 	if err != nil {
 		return newErrorResponse(err.Error())
 	}
-	return newOKResponse(extension)
+	return newOKResponse(restmodel.MaskExtensionPasswordSettings(extension))
 }
 
 func (s *Service) updateExtensionSettings(ctx *Context) *Response {
@@ -429,7 +429,11 @@ func (s *Service) updateExtensionSettings(ctx *Context) *Response {
 	if response := decodeRequest(ctx.Body, &request); response != nil {
 		return response
 	}
-	if err := s.Downloader.UpdateExtensionSettings(identity, request.Settings); err != nil {
+	extension, err := s.Downloader.GetExtension(identity)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	if err := s.Downloader.UpdateExtensionSettings(identity, restmodel.FilterMaskedExtensionSettings(extension, request.Settings)); err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newNilResponse()
