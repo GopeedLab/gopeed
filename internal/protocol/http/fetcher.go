@@ -2759,7 +2759,10 @@ func (f *Fetcher) Pause() error {
 	// the Resolve prefix before discarding its temporary file. The first
 	// connection was allocated after the earlier prefetch snapshot, so advance
 	// its range start to the final copied offset for a safe persisted resume.
-	if f.meta != nil && f.meta.Res != nil && f.meta.Res.Range && f.prefetchFile != nil {
+	// A fetcher that was never started has no target file to copy into and no
+	// offset that relies on the prefix, so the prefix is discarded instead.
+	if f.meta != nil && f.meta.Res != nil && f.meta.Res.Range && f.prefetchFile != nil &&
+		(f.file != nil || len(f.connections) > 0) {
 		f.resolveFallback.Store(false)
 		prefetched, copyErr := f.stopPrefetchAndCopyData()
 		if copyErr != nil {
@@ -2808,6 +2811,9 @@ func (f *Fetcher) Pause() error {
 
 func (f *Fetcher) Close() error {
 	err := f.Pause()
+	// A closed fetcher is never started again, so release a prefetch that Pause
+	// kept to retry a failed copy.
+	f.cleanupPrefetchFile()
 	if f.impersonationSession != nil {
 		f.impersonationSession.Clear()
 	}
