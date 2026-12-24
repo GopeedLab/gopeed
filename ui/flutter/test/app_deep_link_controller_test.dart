@@ -12,6 +12,7 @@ import 'package:gopeed/app/application/app_runtime_controller.dart';
 import 'package:gopeed/app/application/app_deep_link_controller.dart';
 import 'package:gopeed/core/common/api_server_state.dart';
 import 'package:gopeed/core/common/start_config.dart';
+import 'package:gopeed/util/util.dart';
 import 'package:share_handler/share_handler.dart';
 
 void main() {
@@ -114,6 +115,15 @@ void main() {
 
     expect(sharedMediaUri(media), Uri.parse('magnet:?xt=urn:btih:example'));
   });
+
+  test('decodes the path of a torrent file opened from the system', () {
+    String pathOf(String uri) => fileUriToTaskPath(Uri.parse(uri));
+
+    expect(pathOf('file:///tmp/plain.torrent'), '/tmp/plain.torrent');
+    expect(pathOf('file:///tmp/My%20file.torrent'), '/tmp/My file.torrent');
+    expect(pathOf('file:///tmp/%E7%94%B5%E5%BD%B1.torrent'), '/tmp/电影.torrent');
+    expect(pathOf('file:///tmp/100%25%20done.torrent'), '/tmp/100% done.torrent');
+  }, skip: Util.isWindows());
 
   test('keeps listening for browser takeover links after runtime settings change', () async {
     final originalPlatform = AppLinksPlatform.instance;
