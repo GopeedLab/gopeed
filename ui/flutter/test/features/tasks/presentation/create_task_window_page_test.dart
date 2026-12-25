@@ -16,11 +16,13 @@ import 'package:gopeed/api/model/request.dart';
 import 'package:gopeed/api/model/resolve_result.dart';
 import 'package:gopeed/api/model/resolve_task.dart';
 import 'package:gopeed/api/model/resource.dart';
+import 'package:gopeed/app/router/app_window_content.dart';
 import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/app_navigation_capability.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/gopeed_capability.dart';
 import 'package:gopeed/core/capabilities/storage_capability.dart';
+import 'package:gopeed/core/window/app_window_payload.dart';
 import 'package:gopeed/features/tasks/presentation/pages/create_task_window_page.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/resolve_file_tree.dart';
 import 'package:gopeed/features/tasks/application/pending_create_task.dart';
@@ -1838,6 +1840,66 @@ void main() {
   });
 
   group('FTP links', _ftpTests);
+
+  testWidgets('browser source reaches the form, keeps request labels and opens one progress window', (tester) async {
+    tester.view.physicalSize = const Size(1024, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    CreateTask? submitted;
+    final opened = <String>[];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(
+        GopeedMethods.getConfig,
+        (_) => DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true,
+      )
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        final item = batch.reqs!.single;
+        submitted = CreateTask(rid: item.rid, req: item.req, opts: item.opts);
+        return CreateTaskBatchResult(taskIds: ['created-task']);
+      })
+      ..bind(NavigationMethods.openDownloadProgress, (taskId) {
+        opened.add(taskId);
+        return true;
+      })
+      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+    final payload = AppWindowPayload.fromRaw(
+      AppWindowPayload.createTask(
+        createTask: CreateTask(
+          req: Request(url: 'https://example.com/manual.zip', labels: const {'source': 'browser-extension'}),
+        ).toJson(),
+        source: CreateTaskSource.browser,
+      ).toRaw(),
+    );
+    final router = GoRouter(
+      initialLocation: '/create',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+        GoRoute(path: '/create', builder: (_, _) => AppWindowContent.build(payload)),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appCapabilitiesProvider.overrideWithValue(AppCapabilities(LocalCapabilityInvoker(registry)))],
+        child: shad.ShadcnApp.router(
+          theme: AppTheme.light(),
+          materialTheme: AppTheme.materialLight(),
+          routerConfig: router,
+          builder: (_, child) => AppComponentThemes(child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<CreateTaskWindowPage>(find.byType(CreateTaskWindowPage)).source, CreateTaskSource.browser);
+    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+    await tester.pumpAndSettle();
+    expect(submitted?.req?.labels, {'source': 'browser-extension'});
+    expect(opened, ['created-task']);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 Future<void> _pumpCreateRoute(WidgetTester tester, CapabilityRegistry registry, {CreateTask? initialTask}) async {

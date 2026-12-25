@@ -10,14 +10,17 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../api/api.dart' as api;
+import '../../api/model/create_task.dart';
+import '../../api/model/create_task_batch.dart';
 import '../../api/model/downloader_config.dart';
-import '../../api/model/request.dart';
 import '../../core/libgopeed_boot.dart';
 import '../../core/capabilities/app_capabilities.dart';
 import '../../core/entry/app_startup_options.dart';
 import '../../core/utils/file_explorer.dart';
 import '../../core/window/app_window_bootstrap.dart';
+import '../../core/window/app_window_payload.dart';
 import '../../core/window/window_capability_transport.dart';
+import '../../features/tasks/application/download_progress_submission.dart';
 import '../../features/tasks/application/download_progress_window_controller.dart';
 import '../../features/tasks/application/pending_update_task.dart';
 import '../../l10n/l10n.dart';
@@ -237,7 +240,6 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   Future<void> _initHostRpc() async {
-    final captureSession = ref.read(downloadProgressWindowControllerProvider.notifier).captureSession;
     await HostRpcService.instance.start(
       onShow: (route) async {
         if (route == null) return _showMainWindow();
@@ -245,30 +247,36 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         await _showMainWindow();
         await ref.read(appCapabilitiesProvider).navigation.showDownloadingTasks();
       },
-      onCreate: (createTask, silent, panel) async {
-        final pendingUpdate = ref.read(pendingUpdateTaskProvider);
-        if (pendingUpdate != null && createTask.req != null) {
-          ref
-              .read(pendingUpdateRequestProvider.notifier)
-              .set(PendingUpdateRequest(task: pendingUpdate, createTask: createTask));
-          await _showMainWindow();
-          return false;
-        }
-        final request = createTask.req;
-        if (request != null) {
-          request.labels = {...?request.labels, Request.browserCaptureLabel: captureSession};
-        }
-        if (silent) {
-          await ref.read(gopeedServiceProvider).createTask(createTask);
-          return false;
-        }
-        await AppRouter.openCreateTask(createTask: createTask, panel: panel);
-        return true;
-      },
+      onCreate: handleCreateRequest,
       onForward: ({required path, required method, data, query}) {
         return api.forward(path, method: method, data: data, queryParameters: query);
       },
     );
+  }
+
+  @visibleForTesting
+  Future<bool> handleCreateRequest(CreateTask createTask, bool silent, BrowserPanel? panel) async {
+    final pendingUpdate = ref.read(pendingUpdateTaskProvider);
+    if (pendingUpdate != null && createTask.req != null) {
+      ref
+          .read(pendingUpdateRequestProvider.notifier)
+          .set(PendingUpdateRequest(task: pendingUpdate, createTask: createTask));
+      await _showMainWindow();
+      return false;
+    }
+    if (silent) {
+      final taskId = await ref.read(gopeedServiceProvider).createTask(createTask);
+      await ref.read(downloadProgressWindowControllerProvider.notifier).submissionSucceeded([
+        DownloadProgressSubmission(
+          group: false,
+          topLevelCount: 1,
+          result: CreateTaskBatchResult(taskIds: [taskId]),
+        ),
+      ]);
+      return false;
+    }
+    await AppRouter.openCreateTask(createTask: createTask, panel: panel, source: CreateTaskSource.browser);
+    return true;
   }
 
   Future<void> _initDesktopIntegrations() async {
