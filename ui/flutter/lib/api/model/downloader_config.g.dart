@@ -17,9 +17,9 @@ DownloaderConfig _$DownloaderConfigFromJson(Map<String, dynamic> json) =>
                 ?.map((e) => DownloadCategory.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
-        domainHeaderRules:
-            (json['domainHeaderRules'] as List<dynamic>?)
-                ?.map((e) => DomainHeaderRule.fromJson(e as Map<String, dynamic>))
+        httpHeaderRules:
+            (json['httpHeaderRules'] as List<dynamic>?)
+                ?.map((e) => HttpHeaderRule.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
         autoCategorize: json['autoCategorize'] as bool? ?? false,
@@ -49,18 +49,17 @@ Map<String, dynamic> _$DownloaderConfigToJson(DownloaderConfig instance) => <Str
   'autoStartTasks': instance.autoStartTasks,
   'autoDeleteMissingFileTasks': instance.autoDeleteMissingFileTasks,
   'categories': instance.categories.map((e) => e.toJson()).toList(),
-  'domainHeaderRules': instance.domainHeaderRules.map((e) => e.toJson()).toList(),
+  'httpHeaderRules': instance.httpHeaderRules.map((e) => e.toJson()).toList(),
   'autoCategorize': instance.autoCategorize,
 };
 
-DomainHeaderRule _$DomainHeaderRuleFromJson(Map<String, dynamic> json) => DomainHeaderRule(
-  domain: json['domain'] as String? ?? '',
-  headers:
-      (json['headers'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, e as String)) ?? const {},
+HttpHeaderRule _$HttpHeaderRuleFromJson(Map<String, dynamic> json) => HttpHeaderRule(
+  pattern: json['pattern'] as String? ?? '',
+  headers: (json['headers'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, e as String)) ?? const {},
 );
 
-Map<String, dynamic> _$DomainHeaderRuleToJson(DomainHeaderRule instance) => <String, dynamic>{
-  'domain': instance.domain,
+Map<String, dynamic> _$HttpHeaderRuleToJson(HttpHeaderRule instance) => <String, dynamic>{
+  'pattern': instance.pattern,
   'headers': instance.headers,
 };
 

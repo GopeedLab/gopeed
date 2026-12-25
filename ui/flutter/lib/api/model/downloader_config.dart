@@ -19,7 +19,7 @@ class DownloaderConfig {
   bool autoStartTasks;
   bool autoDeleteMissingFileTasks;
   List<DownloadCategory> categories;
-  List<DomainHeaderRule> domainHeaderRules;
+  List<HttpHeaderRule> httpHeaderRules;
   bool autoCategorize;
 
   DownloaderConfig({
@@ -28,7 +28,7 @@ class DownloaderConfig {
     this.autoStartTasks = false,
     this.autoDeleteMissingFileTasks = false,
     this.categories = const [],
-    this.domainHeaderRules = const [],
+    this.httpHeaderRules = const [],
     this.autoCategorize = false,
   });
 
@@ -294,15 +294,15 @@ class WindowStateConfig {
 }
 
 @JsonSerializable()
-class DomainHeaderRule {
-  String domain;
+class HttpHeaderRule {
+  String pattern;
   Map<String, String> headers;
 
-  DomainHeaderRule({this.domain = '', Map<String, String>? headers}) : headers = headers ?? {};
+  HttpHeaderRule({this.pattern = '', Map<String, String>? headers}) : headers = headers ?? {};
 
-  factory DomainHeaderRule.fromJson(Map<String, dynamic> json) => _$DomainHeaderRuleFromJson(json);
+  factory HttpHeaderRule.fromJson(Map<String, dynamic> json) => _$HttpHeaderRuleFromJson(json);
 
-  Map<String, dynamic> toJson() => _$DomainHeaderRuleToJson(this);
+  Map<String, dynamic> toJson() => _$HttpHeaderRuleToJson(this);
 }
 
 @JsonSerializable()

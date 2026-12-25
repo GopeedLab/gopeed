@@ -8,15 +8,17 @@ import (
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 )
 
-// applyDomainHeaders merges configured domain header rules into an HTTP/HTTPS
+// applyHTTPHeaderRules merges configured HTTP header rules into an HTTP/HTTPS
 // request before it is resolved or created. Rule headers only fill in defaults:
-// headers already set on the request keep the higher priority.
-func (d *Downloader) applyDomainHeaders(req *base.Request) {
+// headers already set on the request keep the higher priority. The merged
+// headers stay on the request stored by the task so later rule edits do not
+// change existing tasks.
+func (d *Downloader) applyHTTPHeaderRules(req *base.Request) {
 	if req == nil || strings.TrimSpace(req.URL) == "" {
 		return
 	}
 	d.configLock.RLock()
-	headers := d.cfg.DownloaderStoreConfig.DomainHeadersForURL(req.URL)
+	headers := d.cfg.DownloaderStoreConfig.HTTPHeaderRulesForURL(req.URL)
 	d.configLock.RUnlock()
 	if len(headers) == 0 {
 		return

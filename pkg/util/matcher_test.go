@@ -82,3 +82,88 @@ func TestMatchMagnet(t *testing.T) {
 		})
 	}
 }
+
+func TestMatchHTTPURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		pattern string
+		url     string
+		want    bool
+	}{
+		{"shorthand host matches http and https", "example.com", "http://example.com/file.zip", true},
+		{"shorthand host matches any path and port", "example.com", "https://example.com:8443/a/b.zip", true},
+		{"shorthand host does not match subdomain", "example.com", "https://cdn.example.com/file.zip", false},
+		{"shorthand wildcard matches apex", "*.example.com", "https://example.com/file.zip", true},
+		{"shorthand wildcard matches nested subdomain", "*.example.com", "https://a.b.example.com/file.zip", true},
+		{"shorthand wildcard does not match lookalike", "*.example.com", "https://notexample.com/file.zip", false},
+		{"origin shorthand matches https", "https://example.com", "https://example.com/file.zip", true},
+		{"origin shorthand does not match http", "https://example.com", "http://example.com/file.zip", false},
+		{"origin shorthand does not match other host", "https://example.com", "https://other.com/file.zip", false},
+		{"full pattern filters scheme", "https://example.com/*", "http://example.com/file.zip", false},
+		{"full pattern filters port", "https://example.com:8443/*", "https://example.com:9443/file.zip", false},
+		{"full pattern matches port", "https://example.com:8443/*", "https://example.com:8443/file.zip", true},
+		{"full pattern without port matches any port", "https://example.com/*", "https://example.com:8443/file.zip", true},
+		{"full pattern filters path", "https://example.com:8443/files/*.zip", "https://example.com:8443/files/a.zip", true},
+		{"full pattern rejects other path", "https://example.com:8443/files/*.zip", "https://example.com:8443/other/a.zip", false},
+		{"full pattern rejects non zip", "https://example.com:8443/files/*.zip", "https://example.com:8443/files/a.txt", false},
+		{"full pattern matches subdomain wildcard", "*://*.example.com/files/*", "https://cdn.example.com/files/a.zip", true},
+		{"non-http ftp url is not matched", "*://example.com/*", "ftp://example.com/file.zip", false},
+		{"magnet url is not matched", "*://*/*", "magnet:?xt=urn:btih:abc", false},
+		{"missing host is not matched", "*://*/*", "http:///file.zip", false},
+		{"invalid pattern is not matched", "https://", "https://example.com/file.zip", false},
+		{"unsupported scheme pattern is not matched", "ftp://example.com/*", "ftp://example.com/file.zip", false},
+		{"unsupported scheme pattern does not match http", "ftp://example.com/*", "http://example.com/file.zip", false},
+		{"scheme-less path is not matched", "example.com/file", "https://example.com/file", false},
+		{"bare wildcard pattern is not matched", "*", "https://example.com/file", false},
+		{"wildcard IP pattern is not matched", "*.127.0.0.1", "http://127.0.0.1/file", false},
+		{"invalid port is not matched", "http://example.com:99999/*", "http://example.com/file", false},
+		{"ipv6 bracket pattern matches", "http://[::1]:8080/*", "http://[::1]:8080/file.zip", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := MatchHTTPURL(tt.pattern, tt.url); got != tt.want {
+				t.Errorf("MatchHTTPURL(%q, %q) = %v, want %v", tt.pattern, tt.url, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNormalizeHTTPMatchPattern(t *testing.T) {
+	tests := []struct {
+		pattern string
+		want    string
+		wantErr bool
+	}{
+		{"example.com", "*://example.com/*", false},
+		{"*.example.com", "*://*.example.com/*", false},
+		{"https://example.com", "https://example.com/*", false},
+		{"https://example.com:8443/files/*.zip", "https://example.com:8443/files/*.zip", false},
+		{"*://example.com", "*://example.com/*", false},
+		{"HTTPS://Example.com", "https://Example.com/*", false},
+		{"", "", true},
+		{"example.com/path", "", true},
+		{"*", "", true},
+		{"ftp://example.com/*", "", true},
+		{"https://", "", true},
+		{"*.127.0.0.1", "", true},
+		{"http://example.com:0/*", "", true},
+		{"http://example.com:99999/*", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.pattern, func(t *testing.T) {
+			got, err := NormalizeHTTPMatchPattern(tt.pattern)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatalf("NormalizeHTTPMatchPattern(%q) error = nil, want error", tt.pattern)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("NormalizeHTTPMatchPattern(%q) error = %v", tt.pattern, err)
+			}
+			if got != tt.want {
+				t.Fatalf("NormalizeHTTPMatchPattern(%q) = %q, want %q", tt.pattern, got, tt.want)
+			}
+		})
+	}
+}
