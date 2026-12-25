@@ -7,18 +7,23 @@ import '../../../../shared/widgets/app_dialog.dart';
 import '../../../../shared/widgets/app_primary_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/file_name_validation.dart';
 import '../../domain/task_record.dart';
 
-Future<String?> showTaskRenameDialog(BuildContext context, TaskRecord task) async {
+Future<void> showTaskRenameDialog(
+  BuildContext context,
+  TaskRecord task, {
+  required Future<void> Function(String name) onRename,
+}) async {
   final controller = TextEditingController(text: task.name);
   final focusNode = FocusNode();
-  final dialog = showAppDialog<String?>(
+  final dialog = showAppDialog<void>(
     context: context,
     barrierDismissable: false,
-    builder: (_) => _TaskRenameDialog(controller: controller, focusNode: focusNode),
+    builder: (_) => _TaskRenameDialog(task: task, controller: controller, focusNode: focusNode, onRename: onRename),
   );
   try {
-    return await dialog.future;
+    await dialog.future;
   } finally {
     controller.dispose();
     focusNode.dispose();
@@ -26,10 +31,12 @@ Future<String?> showTaskRenameDialog(BuildContext context, TaskRecord task) asyn
 }
 
 class _TaskRenameDialog extends StatefulWidget {
-  const _TaskRenameDialog({required this.controller, required this.focusNode});
+  const _TaskRenameDialog({required this.task, required this.controller, required this.focusNode, required this.onRename});
 
+  final TaskRecord task;
   final TextEditingController controller;
   final FocusNode focusNode;
+  final Future<void> Function(String name) onRename;
 
   @override
   State<_TaskRenameDialog> createState() => _TaskRenameDialogState();
@@ -38,11 +45,12 @@ class _TaskRenameDialog extends StatefulWidget {
 class _TaskRenameDialogState extends State<_TaskRenameDialog> {
   String? _errorText;
   bool _selectStarted = false;
+  bool _submitting = false;
 
   @override
   void initState() {
     super.initState();
-    widget.focusNode.addListener(_selectStem);
+    widget.focusNode.addListener(_selectInitialName);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) widget.focusNode.requestFocus();
     });
@@ -50,28 +58,63 @@ class _TaskRenameDialogState extends State<_TaskRenameDialog> {
 
   @override
   void dispose() {
-    widget.focusNode.removeListener(_selectStem);
+    widget.focusNode.removeListener(_selectInitialName);
     super.dispose();
   }
 
-  void _selectStem() {
+  void _selectInitialName() {
     if (!widget.focusNode.hasFocus || _selectStarted) return;
     _selectStarted = true;
     final name = widget.controller.text;
-    final extension = path.extension(name);
-    widget.controller.selection = TextSelection(baseOffset: 0, extentOffset: name.length - extension.length);
+    final end = widget.task.isFolder ? name.length : name.length - path.extension(name).length;
+    widget.controller.selection = TextSelection(baseOffset: 0, extentOffset: end);
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_submitting) return;
     final name = widget.controller.text.trim();
-    if (_isInvalidName(name)) {
-      setState(() => _errorText = context.l10n.renameTaskInvalidName);
+    final validationError = validateFileName(name);
+    if (validationError != null) {
+      setState(() => _errorText = _validationMessage(context.l10n, validationError));
       return;
     }
-    closeOverlay(context, name);
+    if (name == widget.task.name) {
+      closeOverlay(context);
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
+    try {
+      await widget.onRename(name);
+      if (mounted) closeOverlay(context);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _errorText = _submitErrorMessage(context.l10n, error);
+      });
+    }
   }
 
-  bool _isInvalidName(String name) => name.isEmpty || name == '.' || name == '..' || name.contains('/') || name.contains('\\');
+  String _validationMessage(AppLocalizations l10n, FileNameValidationError error) {
+    return switch (error) {
+      FileNameValidationError.empty => l10n.renameTaskNameEmpty,
+      FileNameValidationError.invalidName => l10n.renameTaskNameInvalid,
+      FileNameValidationError.pathSeparator => l10n.renameTaskNamePathSeparator,
+      FileNameValidationError.invalidCharacter => l10n.renameTaskNameInvalidCharacter,
+      FileNameValidationError.trailingDot => l10n.renameTaskNameInvalidCharacter,
+      FileNameValidationError.reservedDeviceName => l10n.renameTaskNameReserved,
+    };
+  }
+
+  String _submitErrorMessage(AppLocalizations l10n, Object error) {
+    final message = error.toString().toLowerCase();
+    if (message.contains('already exists')) return l10n.renameTaskNameExists;
+    if (message.contains('reserved device name')) return l10n.renameTaskNameReserved;
+    return l10n.renameTaskFailed;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,10 +139,10 @@ class _TaskRenameDialogState extends State<_TaskRenameDialog> {
         ),
       ),
       actions: [
-        SecondaryButton(onPressed: () => closeOverlay(context), child: Text(context.l10n.cancel)),
+        SecondaryButton(onPressed: _submitting ? null : () => closeOverlay(context), child: Text(context.l10n.cancel)),
         AppPrimaryButton(
           key: const ValueKey('rename-task-confirm'),
-          onPressed: _submit,
+          onPressed: _submitting ? null : _submit,
           child: Text(context.l10n.confirm),
         ),
       ],

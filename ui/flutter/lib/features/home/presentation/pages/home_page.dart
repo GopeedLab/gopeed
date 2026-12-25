@@ -575,13 +575,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
   Future<void> _showRenameTaskDialog(TaskRecord task) async {
     if (!task.canRename) return;
-    final name = await showTaskRenameDialog(context, task);
-    if (name == null || !mounted || name == task.name) return;
-    try {
-      await ref.read(tasksControllerProvider.notifier).renameTask(task.id, name);
-    } catch (error) {
-      if (mounted) _showToast(error.toString());
-    }
+    await showTaskRenameDialog(
+      context,
+      task,
+      onRename: (name) => ref.read(tasksControllerProvider.notifier).renameTask(task.id, name),
+    );
   }
 
   Future<void> _showUpdateUrlDialog(TaskRecord task) async {
