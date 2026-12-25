@@ -26,7 +26,12 @@ type Controller struct {
 }
 
 type FileController interface {
+	// Touch creates a file of the given size that several connections can
+	// write at different offsets.
 	Touch(name string, size int64) (file *os.File, err error)
+	// Complete must be called on a file opened by Touch once every byte of it
+	// has been written, before it is closed.
+	Complete(file *os.File)
 }
 
 type DefaultFileController struct {
@@ -57,7 +62,13 @@ func (c *DefaultFileController) Touch(name string, size int64) (file *os.File, e
 			return nil, err
 		}
 	}
+	// Set the size first: it still reports a full disk before the download.
+	markSparse(file)
 	return
+}
+
+func (c *DefaultFileController) Complete(file *os.File) {
+	clearSparse(file)
 }
 
 /*func (c *DefaultController) ContextDialer() (proxy.Dialer, error) {
