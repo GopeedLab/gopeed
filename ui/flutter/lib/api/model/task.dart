@@ -36,6 +36,7 @@ class Task {
   Status status;
   TaskError? error;
   bool uploading;
+  bool needsPreparation;
   Progress progress;
   DateTime createdAt;
   DateTime updatedAt;
@@ -47,6 +48,7 @@ class Task {
     required this.meta,
     required this.status,
     required this.uploading,
+    this.needsPreparation = false,
     required this.progress,
     required this.createdAt,
     required this.updatedAt,

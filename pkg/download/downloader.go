@@ -1195,6 +1195,203 @@ func (d *Downloader) FinishTask(id string) error {
 	return nil
 }
 
+// Rename moves the downloaded file or folder of a finished task and keeps the
+// persisted task metadata in sync. Only tasks without an active transfer are
+// eligible; a failure leaves both the filesystem and the task untouched.
+func (d *Downloader) Rename(id string, name string) error {
+	task := d.GetTask(id)
+	if task == nil {
+		return ErrTaskNotFound
+	}
+	newName, err := validateRenameName(name)
+	if err != nil {
+		return err
+	}
+
+	changed := false
+	if err := func() error {
+		task.lock.Lock()
+		defer task.lock.Unlock()
+		task.lifetime.mu.Lock()
+		defer task.lifetime.mu.Unlock()
+		task.statusLock.Lock()
+		defer task.statusLock.Unlock()
+
+		if task.lifetime.deleted.Load() {
+			return ErrTaskNotFound
+		}
+		if task.ParentID != "" {
+			return errors.New("tasks in a task group cannot be renamed")
+		}
+		switch task.Status {
+		case base.DownloadStatusDone:
+		default:
+			return fmt.Errorf("only completed tasks can be renamed (status: %s)", task.Status)
+		}
+		if task.NeedsPreparation {
+			return errors.New("task has not been prepared yet")
+		}
+		if task.Uploading {
+			return errors.New("task is uploading and cannot be renamed")
+		}
+		if task.Protocol == "bt" {
+			return errors.New("bt tasks cannot be renamed")
+		}
+		if task.Progress != nil {
+			switch task.Progress.ExtractStatus {
+			case ExtractStatusNone, ExtractStatusDone:
+			default:
+				return fmt.Errorf("task archive extraction is %s and cannot be renamed", task.Progress.ExtractStatus)
+			}
+		}
+		if task.Meta == nil || task.Meta.Opts == nil || task.Meta.Res == nil {
+			return errors.New("task metadata is incomplete")
+		}
+		if len(task.Meta.Res.Files) == 0 {
+			return errors.New("task has no downloaded files")
+		}
+		if strings.TrimSpace(task.Meta.Opts.Path) == "" {
+			return errors.New("task download directory is missing")
+		}
+
+		isFolder := task.Meta.Res.Name != ""
+		if !isFolder && len(task.Meta.Res.Files) != 1 {
+			return errors.New("task with multiple files cannot be renamed")
+		}
+
+		parent := filepath.Clean(task.Meta.Opts.Path)
+		oldPath := ""
+		if isFolder {
+			folderName := task.Meta.Res.Name
+			if task.Meta.Opts.Name != "" {
+				folderName = task.Meta.Opts.Name
+			}
+			oldPath = filepath.Join(parent, folderName)
+		} else {
+			fileName := task.Meta.Res.Files[0].Name
+			if task.Meta.Opts.Name != "" {
+				fileName = task.Meta.Opts.Name
+			}
+			oldPath = filepath.Join(parent, task.Meta.Res.Files[0].Path, fileName)
+			parent = filepath.Dir(oldPath)
+		}
+		limit := util.FilenameLimitForDir(parent)
+		if limit.Len(newName) > limit.Max {
+			return fmt.Errorf("name is too long (limit %d %s)", limit.Max, limit.Unit())
+		}
+		newPath := filepath.Join(parent, newName)
+		if filepath.Dir(filepath.Clean(newPath)) != filepath.Clean(parent) {
+			return errors.New("name must not escape the download directory")
+		}
+
+		info, statErr := os.Lstat(oldPath)
+		if errors.Is(statErr, os.ErrNotExist) {
+			return errors.New("downloaded file or folder does not exist")
+		}
+		if statErr != nil {
+			return statErr
+		}
+		if isFolder != info.IsDir() {
+			return errors.New("downloaded path type does not match task metadata")
+		}
+		oldClean := filepath.Clean(oldPath)
+		newClean := filepath.Clean(newPath)
+		if oldClean != newClean {
+			if targetInfo, targetErr := os.Lstat(newClean); targetErr == nil {
+				if !os.SameFile(info, targetInfo) {
+					return errors.New("a file or folder with this name already exists")
+				}
+			} else if !errors.Is(targetErr, os.ErrNotExist) {
+				return targetErr
+			}
+			if err := util.RenameNoReplace(oldClean, newClean); err != nil {
+				if errors.Is(err, os.ErrExist) {
+					return errors.New("a file or folder with this name already exists")
+				}
+				return err
+			}
+		}
+
+		oldOptsName := task.Meta.Opts.Name
+		oldResName := task.Meta.Res.Name
+		oldFileName := task.Meta.Res.Files[0].Name
+		restoreMeta := func() {
+			task.Meta.Opts.Name = oldOptsName
+			task.Meta.Res.Name = oldResName
+			task.Meta.Res.Files[0].Name = oldFileName
+		}
+		if isFolder {
+			task.Meta.Res.Name = newName
+			task.Meta.Opts.Name = newName
+		} else {
+			task.Meta.Res.Files[0].Name = newName
+			task.Meta.Opts.Name = newName
+		}
+		if err := d.storage.Put(bucketTask, task.ID, task.cloneLocked()); err != nil {
+			restoreMeta()
+			if oldClean != newClean {
+				if rollbackErr := util.RenameNoReplace(newClean, oldClean); rollbackErr != nil {
+					if errors.Is(rollbackErr, os.ErrExist) {
+						return errors.Join(err, errors.New("restore renamed path: original name is already occupied"))
+					}
+					return errors.Join(err, fmt.Errorf("restore renamed path: %w", rollbackErr))
+				}
+			}
+			return err
+		}
+		changed = true
+		return nil
+	}(); err != nil {
+		return err
+	}
+
+	if changed {
+		d.emit(EventKeyProgress, task)
+	}
+	return nil
+}
+
+func validateRenameName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return "", errors.New("name is required")
+	}
+	if name == "." || name == ".." || strings.ContainsRune(name, 0) {
+		return "", errors.New("invalid name")
+	}
+	if strings.ContainsAny(name, "/\\") || filepath.Base(name) != name {
+		return "", errors.New("name must not contain path separators")
+	}
+	// Same platform-independent rule as createTaskGroup: reject characters and
+	// trailing dots that Windows folds or strips, so the persisted name always
+	// matches the on-disk name. TrimSpace above already drops trailing spaces.
+	if strings.ContainsAny(name, `:*?"<>|`) || strings.HasSuffix(name, ".") {
+		return "", errors.New("name contains characters that are not allowed in a filename")
+	}
+	if isWindowsReservedDeviceName(name) {
+		return "", errors.New("name is a reserved device name on Windows")
+	}
+	return name, nil
+}
+
+var windowsReservedDeviceNames = map[string]struct{}{
+	"CON": {}, "PRN": {}, "AUX": {}, "NUL": {},
+}
+
+// isWindowsReservedDeviceName matches the Windows device names that refer to
+// devices even when followed by an extension (for example CON.txt).
+func isWindowsReservedDeviceName(name string) bool {
+	base := name
+	if i := strings.IndexByte(base, '.'); i >= 0 {
+		base = base[:i]
+	}
+	base = strings.ToUpper(strings.TrimSpace(base))
+	if _, ok := windowsReservedDeviceNames[base]; ok {
+		return true
+	}
+	return len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '1' && base[3] <= '9'
+}
+
 func (d *Downloader) Pause(filter *TaskFilter) (err error) {
 	if filter == nil || filter.IsEmpty() {
 		return d.pauseAll()
@@ -2218,7 +2415,9 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 			}
 		}
 
-		if !d.markTaskDoneForFetcher(task, f) {
+		e := postDownloadExtra(task.Meta)
+		extractOpts, autoExtract := d.postDownloadExtractOptions(task, e)
+		if !d.markTaskDoneWithExtraction(task, f, autoExtract) {
 			return
 		}
 		if err := d.captureTaskStats(task, false, true); err != nil {
@@ -2234,7 +2433,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 		d.triggerWebhooks(WebhookEventDownloadDone, task, nil)
 		d.triggerScripts(ScriptEventDownloadDone, task, nil)
 
-		if e := postDownloadExtra(task.Meta); e != nil {
+		if e != nil {
 			downloadFilePath := task.Meta.SingleFilepath()
 
 			cfg, _ := d.GetConfig()
@@ -2276,25 +2475,42 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 				}()
 			}
 
-			// Determine if auto-extract is enabled (use global config if not explicitly set)
-			autoExtractEnabled := false
-			// Work on a copy so the global delete setting doesn't alter the stored task options
-			extractOpts := *e
-			if e.AutoExtract != nil {
-				autoExtractEnabled = *e.AutoExtract
-			} else if cfg != nil && cfg.Archive != nil {
-				autoExtractEnabled = cfg.Archive.AutoExtract
-				extractOpts.DeleteAfterExtract = e.DeleteAfterExtract || cfg.Archive.DeleteAfterExtract
-			}
-
 			// Auto-extract archive files using the extraction queue
 			// This ensures only one extraction runs at a time to prevent resource exhaustion
-			if autoExtractEnabled && isArchiveFile(downloadFilePath) {
-				d.enqueueExtraction(task, downloadFilePath, &extractOpts)
+			if autoExtract {
+				d.enqueueExtraction(task, downloadFilePath, extractOpts)
 			}
 		}
 		return
 	}
+}
+
+// postDownloadExtractOptions reports the auto-extract options of a finished
+// task when extraction applies. It is evaluated before the task is published
+// as done so a rename cannot slip in between the Done transition and the
+// pending extraction registration.
+func (d *Downloader) postDownloadExtractOptions(task *Task, e *http.OptsExtra) (*http.OptsExtra, bool) {
+	if e == nil || task == nil || task.Meta == nil || task.Meta.Res == nil || task.Meta.Opts == nil || len(task.Meta.Res.Files) == 0 {
+		return nil, false
+	}
+	downloadFilePath := task.Meta.SingleFilepath()
+	if !isArchiveFile(downloadFilePath) {
+		return nil, false
+	}
+	cfg, _ := d.GetConfig()
+	autoExtractEnabled := false
+	// Work on a copy so the global delete setting doesn't alter the stored task options
+	extractOpts := *e
+	if e.AutoExtract != nil {
+		autoExtractEnabled = *e.AutoExtract
+	} else if cfg != nil && cfg.Archive != nil {
+		autoExtractEnabled = cfg.Archive.AutoExtract
+		extractOpts.DeleteAfterExtract = e.DeleteAfterExtract || cfg.Archive.DeleteAfterExtract
+	}
+	if !autoExtractEnabled {
+		return nil, false
+	}
+	return &extractOpts, true
 }
 
 // postDownloadExtra returns the auto-torrent and auto-extract options of a
@@ -3049,6 +3265,13 @@ func (d *Downloader) markTaskDone(task *Task) bool {
 }
 
 func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher) bool {
+	return d.markTaskDoneWithExtraction(task, expected, false)
+}
+
+// markTaskDoneWithExtraction marks the task done and, when extraction was
+// already decided for the finished file, records the pending extraction state
+// under the same lock so a concurrent rename sees both changes together.
+func (d *Downloader) markTaskDoneWithExtraction(task *Task, expected fetcher.Fetcher, extractionPending bool) bool {
 	if task == nil || task.statusLock == nil {
 		return false
 	}
@@ -3061,6 +3284,9 @@ func (d *Downloader) markTaskDoneForFetcher(task *Task, expected fetcher.Fetcher
 	defer task.statusLock.Unlock()
 	if task.lifetime.deleted.Load() || task.Status != base.DownloadStatusRunning || task.Meta.Res == nil {
 		return false
+	}
+	if extractionPending && task.Progress != nil {
+		task.Progress.ExtractStatus = ExtractStatusQueued
 	}
 	task.Progress.Used = task.timer.Used()
 	if task.Meta.Res.Size == 0 {
@@ -3138,6 +3364,21 @@ func (d *Downloader) buildFetcher(url string) (fetcher.Fetcher, error) {
 	return fetcher, nil
 }
 
+func updateTaskProgress(task *Task, fn func(*Progress)) {
+	if task == nil || task.statusLock == nil {
+		return
+	}
+	task.statusLock.Lock()
+	if task.Progress != nil {
+		fn(task.Progress)
+	}
+	task.statusLock.Unlock()
+}
+
+func setExtractStatus(task *Task, status ExtractStatus) {
+	updateTaskProgress(task, func(p *Progress) { p.ExtractStatus = status })
+}
+
 // enqueueExtraction adds an extraction job to the global extraction queue
 // This ensures only one extraction (or one multi-part archive extraction) runs at a time
 // to prevent resource exhaustion
@@ -3158,7 +3399,7 @@ func (d *Downloader) enqueueSingleExtraction(task *Task, downloadFilePath string
 	jobID := "single:" + task.ID
 
 	// Set extraction status to queued
-	task.Progress.ExtractStatus = ExtractStatusQueued
+	setExtractStatus(task, ExtractStatusQueued)
 	d.emit(EventKeyProgress, task)
 	d.putTaskRecord(task, task.clone())
 	d.Logger.Info().Msgf("extraction queued, task id: %s, job id: %s", task.ID, jobID)
@@ -3177,9 +3418,11 @@ func (d *Downloader) enqueueSingleExtraction(task *Task, downloadFilePath string
 // It ensures only ONE extraction job is queued when ALL parts are ready
 func (d *Downloader) enqueueMultiPartExtraction(task *Task, downloadFilePath string, partInfo ArchivePartInfo, opts *http.OptsExtra) {
 	// Set multi-part info on the task
-	task.Progress.MultiPartBaseName = partInfo.BaseName
-	task.Progress.MultiPartNumber = partInfo.PartNumber
-	task.Progress.MultiPartIsFirst = isFirstPart(downloadFilePath)
+	updateTaskProgress(task, func(p *Progress) {
+		p.MultiPartBaseName = partInfo.BaseName
+		p.MultiPartNumber = partInfo.PartNumber
+		p.MultiPartIsFirst = isFirstPart(downloadFilePath)
+	})
 
 	// Check if all parts are downloaded
 	destDir := task.Meta.Opts.Path
@@ -3187,7 +3430,7 @@ func (d *Downloader) enqueueMultiPartExtraction(task *Task, downloadFilePath str
 
 	if !allPartsReady {
 		// Not all parts are ready yet - just set status to waiting, don't queue anything
-		task.Progress.ExtractStatus = ExtractStatusWaitingParts
+		setExtractStatus(task, ExtractStatusWaitingParts)
 		d.emit(EventKeyProgress, task)
 		d.putTaskRecord(task, task.clone())
 		d.Logger.Info().Msgf("multi-part archive waiting for other parts, task id: %s, missing: %v", task.ID, missingParts)
@@ -3202,8 +3445,10 @@ func (d *Downloader) enqueueMultiPartExtraction(task *Task, downloadFilePath str
 
 	if !shouldQueue {
 		// Another part already started/queued extraction, mark this task as done
-		task.Progress.ExtractStatus = ExtractStatusDone
-		task.Progress.ExtractProgress = 100
+		updateTaskProgress(task, func(p *Progress) {
+			p.ExtractStatus = ExtractStatusDone
+			p.ExtractProgress = 100
+		})
 		d.emit(EventKeyProgress, task)
 		d.putTaskRecord(task, task.clone())
 		d.Logger.Info().Msgf("multi-part archive extraction already handled by another part, task id: %s", task.ID)
@@ -3285,7 +3530,7 @@ func (d *Downloader) tryClaimMultiPartExtraction(task *Task, baseName string) bo
 	}
 
 	// This task successfully claimed it
-	task.Progress.ExtractStatus = ExtractStatusQueued
+	setExtractStatus(task, ExtractStatusQueued)
 	return true
 }
 
@@ -3298,14 +3543,16 @@ func (d *Downloader) releaseMultiPartExtractionClaim(baseName string) {
 // performExtraction performs extraction for a regular (non-multi-part) archive
 func (d *Downloader) performExtraction(task *Task, archivePath string, destDir string, opts *http.OptsExtra) {
 	// Set extraction status to extracting
-	task.Progress.ExtractStatus = ExtractStatusExtracting
-	task.Progress.ExtractProgress = 0
+	updateTaskProgress(task, func(p *Progress) {
+		p.ExtractStatus = ExtractStatusExtracting
+		p.ExtractProgress = 0
+	})
 	d.emit(EventKeyProgress, task)
 	d.putTaskRecord(task, task.clone())
 
 	// Extract the archive
 	extractErr := extractArchive(archivePath, destDir, opts.ArchivePassword, func(extractedFiles int, totalFiles int, progress int) {
-		task.Progress.ExtractProgress = progress
+		updateTaskProgress(task, func(p *Progress) { p.ExtractProgress = progress })
 		d.emit(EventKeyProgress, task)
 	})
 
@@ -3318,8 +3565,10 @@ func (d *Downloader) performMultiPartExtraction(task *Task, firstPartPath string
 	fullBaseName := GetMultiPartArchiveBaseName(firstPartPath)
 
 	// Set extraction status to extracting
-	task.Progress.ExtractStatus = ExtractStatusExtracting
-	task.Progress.ExtractProgress = 0
+	updateTaskProgress(task, func(p *Progress) {
+		p.ExtractStatus = ExtractStatusExtracting
+		p.ExtractProgress = 0
+	})
 	d.emit(EventKeyProgress, task)
 	d.putTaskRecord(task, task.clone())
 
@@ -3327,7 +3576,7 @@ func (d *Downloader) performMultiPartExtraction(task *Task, firstPartPath string
 
 	// Extract the multi-part archive
 	extractErr := extractMultiPartArchive(firstPartPath, destDir, opts.ArchivePassword, func(extractedFiles int, totalFiles int, progress int) {
-		task.Progress.ExtractProgress = progress
+		updateTaskProgress(task, func(p *Progress) { p.ExtractProgress = progress })
 		d.emit(EventKeyProgress, task)
 	})
 
@@ -3463,17 +3712,15 @@ func (d *Downloader) collectZipSplitFiles(dir, baseName string) []string {
 func (d *Downloader) handleExtractionResult(task *Task, extractErr error, archiveFiles []string, deleteAfterExtract bool) {
 	if extractErr != nil {
 		d.Logger.Error().Err(extractErr).Msgf("auto extract archive failed, task id: %s", task.ID)
-		task.Progress.ExtractStatus = ExtractStatusError
+		setExtractStatus(task, ExtractStatusError)
 		d.emit(EventKeyProgress, task)
 		d.putTaskRecord(task, task.clone())
 	} else {
 		d.Logger.Info().Msgf("auto extract archive completed, task id: %s", task.ID)
-		task.Progress.ExtractStatus = ExtractStatusDone
-		task.Progress.ExtractProgress = 100
-		d.emit(EventKeyProgress, task)
-		d.putTaskRecord(task, task.clone())
 
-		// Delete archive files after successful extraction if enabled
+		// Delete archive files after successful extraction if enabled. Cleanup
+		// finishes before the task is published as done so a rename cannot move
+		// the archive while cleanup is still running.
 		if deleteAfterExtract {
 			for _, archiveFile := range archiveFiles {
 				deleteErr := os.Remove(archiveFile)
@@ -3484,12 +3731,21 @@ func (d *Downloader) handleExtractionResult(task *Task, extractErr error, archiv
 				}
 			}
 		}
+
+		updateTaskProgress(task, func(p *Progress) {
+			p.ExtractStatus = ExtractStatusDone
+			p.ExtractProgress = 100
+		})
+		d.emit(EventKeyProgress, task)
+		d.putTaskRecord(task, task.clone())
 	}
 }
 
 // updateMultiPartTasksStatus updates the extraction status for all tasks that belong to the same multi-part archive
 func (d *Downloader) updateMultiPartTasksStatus(sourceTask *Task, extractErr error) {
-	if sourceTask.Progress.MultiPartBaseName == "" {
+	var sourceBaseName string
+	updateTaskProgress(sourceTask, func(p *Progress) { sourceBaseName = p.MultiPartBaseName })
+	if sourceBaseName == "" {
 		return
 	}
 
@@ -3507,9 +3763,13 @@ func (d *Downloader) updateMultiPartTasksStatus(sourceTask *Task, extractErr err
 		if task.ID == sourceTask.ID {
 			continue
 		}
-		if task.Progress.MultiPartBaseName == sourceTask.Progress.MultiPartBaseName {
-			task.Progress.ExtractStatus = status
-			task.Progress.ExtractProgress = progress
+		var baseName string
+		updateTaskProgress(task, func(p *Progress) { baseName = p.MultiPartBaseName })
+		if baseName == sourceBaseName {
+			updateTaskProgress(task, func(p *Progress) {
+				p.ExtractStatus = status
+				p.ExtractProgress = progress
+			})
 			d.emit(EventKeyProgress, task)
 			d.putTaskRecord(task, task.clone())
 		}

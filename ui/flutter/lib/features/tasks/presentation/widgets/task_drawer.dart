@@ -21,6 +21,7 @@ import 'task_file_browser_dialog.dart';
 import 'task_file_tree.dart';
 import 'task_info_row.dart';
 import 'task_info_summary.dart';
+import 'task_rename_dialog.dart';
 import 'task_statistics/task_statistics_tab.dart';
 
 class TaskDrawer extends ConsumerStatefulWidget {
@@ -30,12 +31,14 @@ class TaskDrawer extends ConsumerStatefulWidget {
     required this.onClose,
     required this.onOpenStorage,
     required this.onUpdateUrl,
+    this.onRename,
   });
 
   final TaskRecord? task;
   final VoidCallback onClose;
   final VoidCallback onOpenStorage;
   final Future<void> Function(String url) onUpdateUrl;
+  final Future<void> Function(String name)? onRename;
 
   @override
   ConsumerState<TaskDrawer> createState() => _TaskDrawerState();
@@ -58,6 +61,7 @@ class _TaskDrawerState extends ConsumerState<TaskDrawer> {
               mobile: false,
               onOpenStorage: widget.onOpenStorage,
               onUpdateUrl: widget.onUpdateUrl,
+              onRename: widget.onRename,
             ),
     );
   }
@@ -70,12 +74,14 @@ class TaskDetailsView extends ConsumerStatefulWidget {
     required this.mobile,
     required this.onOpenStorage,
     required this.onUpdateUrl,
+    this.onRename,
   });
 
   final TaskRecord task;
   final bool mobile;
   final VoidCallback onOpenStorage;
   final Future<void> Function(String url) onUpdateUrl;
+  final Future<void> Function(String name)? onRename;
 
   @override
   ConsumerState<TaskDetailsView> createState() => _TaskDetailsViewState();
@@ -86,6 +92,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
   int _tabIndex = 0;
   bool _editingUrl = false;
   bool _updatingUrl = false;
+  bool _renaming = false;
 
   @override
   void initState() {
@@ -100,6 +107,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
       _tabIndex = 0;
       _editingUrl = false;
       _updatingUrl = false;
+      _renaming = false;
       _urlController.text = widget.task.url;
     } else if (!_editingUrl && widget.task.url != oldWidget.task.url) {
       _urlController.text = widget.task.url;
@@ -190,6 +198,7 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
                   _editingUrl = false;
                 }),
                 onSaveUrl: () => unawaited(_saveUrl()),
+                onRename: widget.onRename == null || !widget.task.canRename || _renaming ? null : _rename,
               ),
             ),
             1 => Padding(
@@ -217,6 +226,17 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
 
   void _browseFiles() {
     unawaited(browseTaskFiles(context, widget.task, mobile: widget.mobile));
+  }
+
+  Future<void> _rename() async {
+    final onRename = widget.onRename;
+    if (_renaming || onRename == null || !widget.task.canRename) return;
+    setState(() => _renaming = true);
+    try {
+      await showTaskRenameDialog(context, widget.task, onRename: onRename);
+    } finally {
+      if (mounted) setState(() => _renaming = false);
+    }
   }
 
   /// Opens the storage path, except for folder and group tasks on mobile: a
@@ -288,6 +308,7 @@ class _TaskInfoTab extends StatelessWidget {
     required this.onEditUrl,
     required this.onCancelEditUrl,
     required this.onSaveUrl,
+    required this.onRename,
   });
 
   final TaskRecord task;
@@ -299,6 +320,7 @@ class _TaskInfoTab extends StatelessWidget {
   final VoidCallback? onEditUrl;
   final VoidCallback onCancelEditUrl;
   final VoidCallback onSaveUrl;
+  final VoidCallback? onRename;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +328,17 @@ class _TaskInfoTab extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TaskInfoSummary(task: task),
+        TaskInfoSummary(
+          task: task,
+          nameAction: onRename == null
+              ? null
+              : _TaskDetailIconButton(
+                  key: const ValueKey('task-details-rename'),
+                  label: context.l10n.rename,
+                  icon: const Icon(Icons.drive_file_rename_outline, size: 16),
+                  onPressed: onRename,
+                ),
+        ),
         if (task.createdAt case final createdAt?)
           TaskInfoRow(label: context.l10n.createdAt, value: _formatTaskDateTime(createdAt)),
         if (task.status == TaskStatus.completed)

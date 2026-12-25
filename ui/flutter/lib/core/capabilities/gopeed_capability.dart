@@ -22,6 +22,7 @@ abstract final class GopeedMethods {
   static const createTask = RpcMethod<CreateTask, String>('gopeed.task.create');
   static const createTaskBatch = RpcMethod<CreateTaskBatch, CreateTaskBatchResult>('gopeed.task.createBatch');
   static const patchTask = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.patch');
+  static const renameTask = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.rename');
   static const getTasks = RpcMethod<List<String>, List<Task>>('gopeed.task.list');
   static const getTaskStatus = RpcMethod<String, TaskRuntimeStatus>('gopeed.task.status');
   static const getTaskStats = RpcMethod<String, Map<String, dynamic>>('gopeed.task.stats');
@@ -65,6 +66,10 @@ class GopeedService {
 
   Future<void> patchTask(String id, PatchTask request) async {
     await _invoker.invoke(GopeedMethods.patchTask, {'id': id, 'request': request.toJson()});
+  }
+
+  Future<void> renameTask(String id, String name) async {
+    await _invoker.invoke(GopeedMethods.renameTask, {'id': id, 'name': name});
   }
 
   Future<List<Task>> getTasks(List<Status> statuses) =>

@@ -113,6 +113,10 @@ void _bindGopeed(CapabilityRegistry registry, _ConfigStore configStore) {
       await api.patchTask(params['id'] as String, PatchTask.fromJson(params['request'] as Map<String, dynamic>));
       return const RpcUnit();
     })
+    ..bind(GopeedMethods.renameTask, (params) async {
+      await api.renameTask(params['id'] as String, params['name'] as String);
+      return const RpcUnit();
+    })
     ..bind(
       GopeedMethods.getTasks,
       (statuses) => api.getTasks(statuses.map((name) => Status.values.byName(name)).toList(growable: false)),

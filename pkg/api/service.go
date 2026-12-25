@@ -57,6 +57,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPost, "/api/v1/tasks", service.createTask),
 		newRoute(http.MethodPost, "/api/v1/tasks/batch", service.createTaskBatch),
 		newRoute(http.MethodPatch, "/api/v1/tasks/{id}", service.patchTask),
+		newRoute(http.MethodPost, "/api/v1/tasks/{id}/rename", service.renameTask),
 		newRoute(http.MethodPut, "/api/v1/tasks/{id}/pause", service.pauseTask),
 		newRoute(http.MethodPut, "/api/v1/tasks/pause", service.pauseTasks),
 		newRoute(http.MethodPut, "/api/v1/tasks/{id}/continue", service.continueTask),
@@ -224,6 +225,24 @@ func (s *Service) patchTask(ctx *Context) *Response {
 	}
 	if err := s.Downloader.Patch(taskID, request.Req, request.Opts); err != nil {
 		if err == download.ErrTaskNotFound {
+			return taskNotFoundResponse()
+		}
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
+}
+
+func (s *Service) renameTask(ctx *Context) *Response {
+	taskID := ctx.PathParam("id")
+	if taskID == "" {
+		return invalidIDResponse()
+	}
+	var request restmodel.RenameTask
+	if response := decodeRequest(ctx.Body, &request); response != nil {
+		return response
+	}
+	if err := s.Downloader.Rename(taskID, request.Name); err != nil {
+		if errors.Is(err, download.ErrTaskNotFound) {
 			return taskNotFoundResponse()
 		}
 		return newErrorResponse(err.Error())

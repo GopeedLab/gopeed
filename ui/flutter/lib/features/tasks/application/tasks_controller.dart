@@ -108,6 +108,11 @@ class TasksController extends AsyncNotifier<TasksState> {
     await refresh(silent: true);
   }
 
+  Future<void> renameTask(String id, String name) async {
+    await ref.read(gopeedServiceProvider).renameTask(id, name);
+    await refresh(silent: true);
+  }
+
   Future<void> pauseAll(List<String>? ids) async {
     await ref.read(gopeedServiceProvider).pauseAllTasks(ids);
     await refresh(silent: true);
