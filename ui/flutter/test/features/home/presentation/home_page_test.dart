@@ -464,7 +464,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('completed member context menu renames the task through the controller', (tester) async {
+  testWidgets('task group member keeps the rename action disabled', (tester) async {
     final app = await showHome(tester, 1100);
     app.controller.completeMember();
     await settle(tester);
@@ -472,14 +472,12 @@ void main() {
     await settle(tester);
     await tester.tapAt(tester.getCenter(card('child')), buttons: kSecondaryMouseButton);
     await settle(tester);
+    final rename = tester.widget<shad.MenuButton>(find.byKey(const ValueKey('task-context-rename')));
+    expect(rename.enabled, isFalse);
     await tester.tap(find.byKey(const ValueKey('task-context-rename')));
     await settle(tester);
-    expect(find.byKey(const ValueKey('rename-task-input')), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('rename-task-input')), 'renamed-member.txt');
-    await tester.tap(find.byKey(const ValueKey('rename-task-confirm')));
-    await settle(tester);
-    expect(app.controller.renamedTasks, ['child:renamed-member.txt']);
-    expect(tester.widget<TaskCard>(card('child')).task.name, 'renamed-member.txt');
+    expect(find.byKey(const ValueKey('rename-task-input')), findsNothing);
+    expect(app.controller.renamedTasks, isEmpty);
     expect(tester.takeException(), isNull);
   });
 

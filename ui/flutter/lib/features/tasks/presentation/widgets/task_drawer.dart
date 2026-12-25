@@ -10,7 +10,6 @@ import '../../../../shared/theme/app_design_tokens.dart';
 import '../../../../shared/theme/app_palette.dart';
 import '../../../../shared/widgets/app_copy_icon_button.dart';
 import '../../../../shared/widgets/app_text_field.dart';
-import '../../../../shared/widgets/app_toast.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../shared/widgets/detail/app_detail_surface.dart';
 import '../../../../core/utils/text_wrap.dart';
@@ -232,15 +231,9 @@ class _TaskDetailsViewState extends ConsumerState<TaskDetailsView> {
   Future<void> _rename() async {
     final onRename = widget.onRename;
     if (_renaming || onRename == null || !widget.task.canRename) return;
-    final name = await showTaskRenameDialog(context, widget.task);
-    if (name == null || !mounted || name == widget.task.name) return;
     setState(() => _renaming = true);
     try {
-      await onRename(name);
-    } catch (error) {
-      if (mounted) {
-        showAppToast(context, error.toString(), type: AppToastType.error);
-      }
+      await showTaskRenameDialog(context, widget.task, onRename: onRename);
     } finally {
       if (mounted) setState(() => _renaming = false);
     }
