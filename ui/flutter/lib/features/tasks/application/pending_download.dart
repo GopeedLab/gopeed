@@ -289,14 +289,34 @@ class DownloadSubmission {
   DownloadSubmission({required this.sources, required this.request});
 
   final List<PendingDownload> sources;
-  final CreateTaskBatch request;
+  CreateTaskBatch request;
   CreateTaskBatchResult? result;
+
+  bool get created => sources.every((source) => source.created);
 
   DownloadProgressSubmission get progressSubmission => DownloadProgressSubmission(
     group: request.group,
     topLevelCount: request.reqs?.length ?? 0,
     result: result,
   );
+
+  /// Rebuilds the request from the current form while keeping the initial
+  /// batch/single decision and results that were already created.
+  void refreshRequest() {
+    if (created) return;
+    final group = request.group;
+    if (group) {
+      final source = sources.single;
+      request = CreateTaskBatch(
+        group: true,
+        groupName: source.options.name.isNotEmpty ? source.options.name : source.result!.res.name.trim(),
+        opts: source.options,
+        reqs: source.creationItems(),
+      );
+    } else {
+      request = CreateTaskBatch(reqs: [for (final source in sources) ...source.creationItems()]);
+    }
+  }
 
   Future<void> submit(GopeedService service) async {
     result = null;

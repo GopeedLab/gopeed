@@ -109,6 +109,39 @@ void main() {
     });
   }
 
+  testWidgets('rename after a failed create is resubmitted on retry', (tester) async {
+    final source = PendingDownload(
+      id: 'report',
+      request: Request(url: 'https://example.com/download'),
+      options: Options(),
+    );
+    final batches = <CreateTaskBatch>[];
+    var fail = true;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.resolve, (_) => resolved('first.pdf'))
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        batches.add(batch);
+        if (fail) throw StateError('temporary failure');
+        return CreateTaskBatchResult(taskIds: ['task']);
+      });
+    await open(tester, [source], registry);
+
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(source.created, isFalse);
+    expect(batches.single.reqs!.single.opts!.name, isEmpty);
+
+    fail = false;
+    await tester.enterText(find.byKey(const ValueKey('resolve-rename-input')), 'second.pdf');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(source.created, isTrue);
+    expect(batches, hasLength(2));
+    expect(batches.last.reqs!.single.opts!.name, 'second.pdf');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('cancel releases a ready preview resource', (tester) async {
     final released = <String>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
@@ -476,8 +509,10 @@ void main() {
       )
       ..selected.add(0);
     var failSingle = true;
+    final submittedGroups = <bool>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.createTaskBatch, (batch) {
+        submittedGroups.add(batch.group);
         if (!batch.group && failSingle) throw StateError('partial failure');
         return CreateTaskBatchResult(
           taskIds: batch.group ? ['member-a', 'member-b'] : ['single-task'],
@@ -501,6 +536,7 @@ void main() {
     failSingle = false;
     await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
     await tester.pumpAndSettle();
+    expect(submittedGroups, [true, false, false]);
     expect(completed, hasLength(2));
     expect(completed!.every((batch) => batch.result != null), isTrue);
     expect(

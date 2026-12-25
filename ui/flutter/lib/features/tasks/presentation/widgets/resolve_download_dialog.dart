@@ -140,6 +140,9 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
     }
     final plan = _plan ??= planDownloads(widget.sources);
     if (plan.isEmpty) return;
+    for (final batch in plan) {
+      batch.refreshRequest();
+    }
     setState(() {
       _submitting = true;
       _errorText = null;
@@ -147,10 +150,10 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
         source.createError = null;
       }
     });
-    for (final batch in plan.where((batch) => !batch.sources.every((source) => source.created))) {
+    for (final batch in plan.where((batch) => !batch.created)) {
       await batch.submit(widget.service);
       if (!mounted) return;
-      if (batch.sources.every((source) => source.created)) {
+      if (batch.created) {
         widget.onBatchCreated?.call(batch.sources);
       }
     }
