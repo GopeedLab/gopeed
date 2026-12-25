@@ -367,6 +367,8 @@
   "filters": "Süzgəclər",
   "allTasks": "Bütün Tapşırıqlar",
   "searchDownloads": "Endirmələri axtar…",
+  "searchFiles": "Fayl adına görə axtar…",
+  "noMatchingFiles": "Uyğun fayl tapılmadı",
   "searchHistory": "Tarixçədə axtar…",
   "addTask": "Tapşırıq Əlavə Et",
   "emptyTaskList": "Bu siyahıda tapşırıq yoxdur",

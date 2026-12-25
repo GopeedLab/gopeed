@@ -357,6 +357,8 @@
   "filters": "عوامل التصفية",
   "allTasks": "جميع المهام",
   "searchDownloads": "البحث في التنزيلات…",
+  "searchFiles": "البحث باسم الملف…",
+  "noMatchingFiles": "لم يتم العثور على ملفات مطابقة",
   "searchHistory": "البحث في السجل…",
   "addTask": "إضافة مهمة",
   "emptyTaskList": "لا توجد مهام في هذه القائمة",

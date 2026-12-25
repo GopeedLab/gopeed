@@ -353,6 +353,8 @@
   "filters": "Filter",
   "allTasks": "Semua Tugas",
   "searchDownloads": "Cari pengunduhan...",
+  "searchFiles": "Cari berdasarkan nama berkas…",
+  "noMatchingFiles": "Tidak ada berkas yang cocok",
   "searchHistory": "Cari riwayat…",
   "addTask": "Tambah Tugas",
   "emptyTaskList": "Tidak ada tugas dalam daftar ini",

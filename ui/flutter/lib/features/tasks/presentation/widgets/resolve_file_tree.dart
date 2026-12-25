@@ -7,6 +7,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row, 
 
 import '../../../../api/model/resource.dart';
 import '../../../../core/icons/gopeed_icons.dart';
+import '../../../../shared/widgets/app_search_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../application/pending_download.dart';
 import '../../../../l10n/l10n.dart';
@@ -39,6 +40,8 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   bool _hasOptions = false;
   double _optionWidth = 0;
   bool _hasThumbnails = false;
+  final _searchController = TextEditingController();
+  String _query = '';
   final Set<PendingFileKey> _selected = {};
   final Set<_FileTypeFilter> _activeTypeFilters = {};
 
@@ -46,6 +49,12 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   void initState() {
     super.initState();
     _rebuildTreeItems();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -116,16 +125,53 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     }
   }
 
+  bool _matchesSearch(FileTreeItem<PendingFileKey> item) {
+    // Keep pending and failed sources visible. Row labels may include an error or option suffix.
+    if (item.directoryOnly) return true;
+    final name = _files[item.data]?.name ?? item.name;
+    return name.toLowerCase().contains(_query);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final allSelected = _files.isNotEmpty && _selected.length == _files.length;
-    final partial = _selected.isNotEmpty && !allSelected;
+    final searching = _query.isNotEmpty;
+    final items = searching ? _treeItems.where(_matchesSearch).toList() : _treeItems;
+    // Keep the full selection for submission, even when only a subset is visible.
+    final visibleKeys = searching ? items.map((item) => item.data).where(_files.containsKey).toList() : _files.keys;
+    final selectedCount = searching ? visibleKeys.where(_selected.contains).length : _selected.length;
+    final allSelected = visibleKeys.isNotEmpty && selectedCount == visibleKeys.length;
+    final partial = selectedCount > 0 && !allSelected;
     return Column(
       children: [
+        if (_treeItems.length > 1 || searching) ...[
+          AppSearchField(
+            key: const ValueKey('resolve-search-input'),
+            controller: _searchController,
+            padding: AppDesignTokens.compactTextFieldPadding,
+            placeholder: Text(
+              context.l10n.searchFiles,
+              style: TextStyle(color: AppPalette.of(context).searchHint),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onChanged: (value) {
+              final query = value.trim().toLowerCase();
+              if (_query == query) return;
+              setState(() {
+                _query = query;
+                _activeTypeFilters.clear();
+              });
+            },
+          ),
+          const SizedBox(height: AppDesignTokens.space8),
+        ],
         Expanded(
           child: FileTreeView<PendingFileKey>(
-            items: _treeItems,
+            // Reveal nested matches on a new search and when another source resolves.
+            filterKey: searching ? (_query, visibleKeys.length) : null,
+            items: items,
             directoryLabels: _labels,
+            emptyLabel: searching ? context.l10n.noMatchingFiles : null,
             initialExpandedDepth: 2,
             keyPrefix: 'resolve-tree',
             middleEllipsis: true,
@@ -145,7 +191,7 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
                     : partial
                     ? CheckboxState.indeterminate
                     : CheckboxState.unchecked,
-                onChanged: _files.isEmpty ? null : (_) => _setSelection(_files.keys, !allSelected),
+                onChanged: visibleKeys.isEmpty ? null : (_) => _setSelection(visibleKeys, !allSelected),
               ),
             ),
             leadingBuilder: (context, node) {
@@ -176,9 +222,9 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
           selectedSize: _selected.fold(0, (sum, key) => sum + _files[key]!.size),
           unknownSize: _selected.any((key) => _files[key]!.size <= 0),
           activeTypeFilters: _activeTypeFilters,
-          onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video),
-          onSelectAudio: () => _toggleTypeFilter(_FileTypeFilter.audio),
-          onSelectImage: () => _toggleTypeFilter(_FileTypeFilter.image),
+          onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video, visibleKeys),
+          onSelectAudio: () => _toggleTypeFilter(_FileTypeFilter.audio, visibleKeys),
+          onSelectImage: () => _toggleTypeFilter(_FileTypeFilter.image, visibleKeys),
         ),
       ],
     );
@@ -288,17 +334,14 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     widget.onSelectionChanged(Set.of(_selected));
   }
 
-  void _toggleTypeFilter(_FileTypeFilter filter) {
+  void _toggleTypeFilter(_FileTypeFilter filter, Iterable<PendingFileKey> visibleKeys) {
+    if (visibleKeys.isEmpty) return;
     setState(() {
       if (!_activeTypeFilters.remove(filter)) _activeTypeFilters.add(filter);
       final extensions = {for (final active in _activeTypeFilters) ...active.extensions};
       _selected
-        ..clear()
-        ..addAll(
-          _files.entries
-              .where((entry) => extensions.contains(_extensionOf(entry.value.name)))
-              .map((entry) => entry.key),
-        );
+        ..removeAll(visibleKeys)
+        ..addAll(visibleKeys.where((key) => extensions.contains(_extensionOf(_files[key]!.name))));
     });
     widget.onSelectionChanged(Set.of(_selected));
   }

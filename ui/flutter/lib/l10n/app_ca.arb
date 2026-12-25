@@ -357,6 +357,8 @@
   "filters": "Filtres",
   "allTasks": "Totes les tasques",
   "searchDownloads": "Cerca baixades…",
+  "searchFiles": "Cerca per nom de fitxer…",
+  "noMatchingFiles": "No s’ha trobat cap fitxer coincident",
   "searchHistory": "Cerca a l'historial…",
   "addTask": "Afegeix tasca",
   "emptyTaskList": "No hi ha tasques en aquesta llista",

@@ -353,6 +353,8 @@
   "filters": "Lọc",
   "allTasks": "Mọi tác vụ",
   "searchDownloads": "Tải về...",
+  "searchFiles": "Tìm theo tên tệp…",
+  "noMatchingFiles": "Không tìm thấy tệp phù hợp",
   "searchHistory": "Tìm kiếm lịch sử…",
   "addTask": "Thêm tác vụ",
   "emptyTaskList": "Không có tác vụ trong danh sách này",

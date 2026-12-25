@@ -357,6 +357,8 @@
   "filters": "필터",
   "allTasks": "모든 작업",
   "searchDownloads": "다운로드 검색…",
+  "searchFiles": "파일 이름으로 검색…",
+  "noMatchingFiles": "일치하는 파일이 없습니다",
   "searchHistory": "기록 검색…",
   "addTask": "작업 추가",
   "emptyTaskList": "이 목록에 작업이 없습니다",

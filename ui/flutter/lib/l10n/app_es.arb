@@ -357,6 +357,8 @@
   "filters": "Filtros",
   "allTasks": "Todas las tareas",
   "searchDownloads": "Búsqueda descargas...",
+  "searchFiles": "Buscar por nombre de archivo…",
+  "noMatchingFiles": "No se encontraron archivos coincidentes",
   "searchHistory": "Buscar en el historial…",
   "addTask": "Agregar la tarea",
   "emptyTaskList": "No hay tareas en esta lista",

@@ -353,6 +353,8 @@
   "filters": "Фільтри",
   "allTasks": "Всі завдання",
   "searchDownloads": "Пошук завантажень...",
+  "searchFiles": "Пошук за назвою файлу…",
+  "noMatchingFiles": "Відповідних файлів не знайдено",
   "searchHistory": "Пошук в історії…",
   "addTask": "Додати завдання",
   "emptyTaskList": "Немає завдань в цьому списку",

@@ -353,6 +353,8 @@
   "filters": "Filtry",
   "allTasks": "Wszystkie zadania",
   "searchDownloads": "Wyszukaj pliki do pobrania...",
+  "searchFiles": "Szukaj według nazwy pliku…",
+  "noMatchingFiles": "Nie znaleziono pasujących plików",
   "searchHistory": "Przeszukaj historię…",
   "addTask": "Dodaj zadanie",
   "emptyTaskList": "Brak zadań na tej liście",

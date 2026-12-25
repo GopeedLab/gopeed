@@ -84,6 +84,7 @@ class FileTreeView<T> extends StatefulWidget {
     this.contentTextStyle,
     this.iconSize = 18,
     this.initialExpandedDepth,
+    this.filterKey,
     this.directoryLabels = const {},
   });
 
@@ -111,6 +112,10 @@ class FileTreeView<T> extends StatefulWidget {
   /// Number of directory levels initially expanded; null expands all levels.
   final int? initialExpandedDepth;
 
+  /// A new non-null key reveals all filtered items. Clearing it restores the
+  /// folder expansion from before filtering, without changing the current sort.
+  final Object? filterKey;
+
   @override
   State<FileTreeView<T>> createState() => _FileTreeViewState<T>();
 }
@@ -131,6 +136,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
   Set<String> _transitioningNodeKeys = const {};
   var _transitioning = false;
   var _allFoldersExpanded = false;
+  Set<String>? _expandedBeforeFilter;
   _FileTreeSortColumn? _sortColumn;
   _FileTreeSortDirection _sortDirection = _FileTreeSortDirection.none;
 
@@ -139,7 +145,7 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
     super.initState();
     _nodes = _buildTree(
       widget.items,
-      expandedDepth: widget.initialExpandedDepth,
+      expandedDepth: widget.filterKey == null ? widget.initialExpandedDepth : null,
       directoryLabels: widget.directoryLabels,
     );
     _allFoldersExpanded = _foldersAreExpanded(_nodes);
@@ -151,14 +157,20 @@ class _FileTreeViewState<T> extends State<FileTreeView<T>> with SingleTickerProv
   @override
   void didUpdateWidget(covariant FileTreeView<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (identical(widget.items, oldWidget.items)) return;
+    final filterChanged = widget.filterKey != oldWidget.filterKey;
+    if (!filterChanged && identical(widget.items, oldWidget.items)) return;
 
     // During a collapse animation, the pending tree holds the user's target state.
     final expandedKeys = _expandedFolderKeys(_pendingCollapsedNodes ?? _nodes);
-    var nodes = _restoreExpandedFolders(
-      _buildTree(widget.items, directoryLabels: widget.directoryLabels),
-      expandedKeys,
-    );
+    var nodes = _buildTree(widget.items, directoryLabels: widget.directoryLabels);
+    if (!filterChanged) {
+      nodes = _restoreExpandedFolders(nodes, expandedKeys);
+    } else if (widget.filterKey == null) {
+      nodes = _restoreExpandedFolders(nodes, _expandedBeforeFilter ?? expandedKeys);
+      _expandedBeforeFilter = null;
+    } else {
+      _expandedBeforeFilter ??= expandedKeys;
+    }
     nodes = _sortNodes(nodes, _sortColumn, _sortDirection);
     _nodes = nodes;
     _allFoldersExpanded = _foldersAreExpanded(nodes);
