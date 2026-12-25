@@ -388,6 +388,8 @@
   "filters": "Filters",
   "allTasks": "All Tasks",
   "searchDownloads": "Search downloads…",
+  "searchFiles": "Search by file name…",
+  "noMatchingFiles": "No matching files found",
   "searchHistory": "Search history…",
   "addTask": "Add Task",
   "emptyTaskList": "No tasks in this list",

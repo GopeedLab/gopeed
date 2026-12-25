@@ -357,6 +357,8 @@
   "filters": "Filter",
   "allTasks": "Alla uppgifter",
   "searchDownloads": "Sök bland hämtningar…",
+  "searchFiles": "Sök efter filnamn…",
+  "noMatchingFiles": "Inga matchande filer hittades",
   "searchHistory": "Sök i historiken…",
   "addTask": "Lägg till uppgift",
   "emptyTaskList": "Listan är tom",

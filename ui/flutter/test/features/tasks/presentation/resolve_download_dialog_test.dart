@@ -84,6 +84,7 @@ void main() {
 
       final rename = find.byKey(const ValueKey('resolve-rename-input'));
       expect(rename, findsOneWidget);
+      expect(find.byKey(const ValueKey('resolve-search-input')), findsNothing);
       await tester.tap(rename);
       await tester.pump();
       final editable = tester.widget<EditableText>(find.descendant(of: rename, matching: find.byType(EditableText)));
@@ -103,6 +104,64 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
       await tester.pumpAndSettle();
       expect(submitted?.reqs?.single.opts?.name, initialName.isEmpty ? 'meeting-notes.pdf' : 'meeting-notes.txt');
+    });
+  }
+
+  for (final width in [320.0, 700.0, 1024.0]) {
+    testWidgets('search limits select all and submits the original torrent indexes at width $width', (tester) async {
+      final source = PendingDownload(
+        id: 'torrent',
+        request: Request(url: 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567'),
+        options: Options(),
+      );
+      CreateTaskBatch? submitted;
+      final registry = CapabilityRegistry(createAppCapabilityCodecs())
+        ..bind(
+          GopeedMethods.resolve,
+          (_) => ResolveResult(
+            id: 'preview',
+            res: Resource(
+              name: 'bundle',
+              files: [
+                FileInfo(name: 'keep.txt'),
+                FileInfo(name: 'Track 1.mp3'),
+                FileInfo(name: 'Track 2.mp3'),
+              ],
+            ),
+          ),
+        )
+        ..bind(GopeedMethods.createTaskBatch, (batch) {
+          submitted = batch;
+          return CreateTaskBatchResult(taskIds: ['task']);
+        });
+      await open(tester, [source], registry, width: width);
+      await tester.pumpAndSettle();
+
+      final search = find.byKey(const ValueKey('resolve-search-input'));
+      await tester.enterText(search, '  tRACK  ');
+      await tester.pumpAndSettle();
+      expect(find.text('keep.txt'), findsNothing);
+      final selectAll = find.descendant(of: find.byType(ResolveFileTree), matching: find.byType(shad.Checkbox)).first;
+      await tester.tap(selectAll);
+      await tester.pumpAndSettle();
+      expect(source.selected, {0});
+      expect(find.text('1 / 3 selected'), findsOneWidget);
+      await tester.tap(selectAll);
+      await tester.pumpAndSettle();
+      expect(source.selected, {0, 1, 2});
+
+      await tester.enterText(search, 'absent');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching files found'), findsOneWidget);
+      expect(tester.widget<shad.Checkbox>(selectAll).onChanged, isNull);
+      await tester.enterText(search, 'Track 1');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('resolve-check-file:torrent:1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+      await tester.pumpAndSettle();
+      expect(submitted?.reqs?.single.opts?.selectFiles, [0, 2]);
+      expect(tester.takeException(), isNull);
     });
   }
 

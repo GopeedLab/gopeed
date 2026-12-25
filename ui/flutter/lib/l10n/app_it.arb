@@ -357,6 +357,8 @@
   "filters": "Filtri",
   "allTasks": "Tutte le attività",
   "searchDownloads": "Cerca downloads...",
+  "searchFiles": "Cerca per nome file…",
+  "noMatchingFiles": "Nessun file corrispondente",
   "searchHistory": "Cerca nella cronologia…",
   "addTask": "Aggiungi attività",
   "emptyTaskList": "Nessun compito in questa lista",

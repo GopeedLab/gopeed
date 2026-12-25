@@ -353,6 +353,8 @@
   "filters": "Filtreler",
   "allTasks": "Tüm Görevler",
   "searchDownloads": "Arama indirs...",
+  "searchFiles": "Dosya adına göre ara…",
+  "noMatchingFiles": "Eşleşen dosya bulunamadı",
   "searchHistory": "Geçmişte ara…",
   "addTask": "Görev Ekle",
   "emptyTaskList": "Bu listedeki görev yok",

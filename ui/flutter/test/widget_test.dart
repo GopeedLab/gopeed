@@ -3974,8 +3974,8 @@ void main() {
     final listView = tester.widget<ListView>(find.byType(ListView));
     expect(listView.childrenDelegate, isA<SliverChildBuilderDelegate>());
 
-    final scrollable = tester.state<ScrollableState>(find.byType(Scrollable));
-    scrollable.position.jumpTo(scrollable.position.maxScrollExtent);
+    final position = listView.controller!.position;
+    position.jumpTo(position.maxScrollExtent);
     await tester.pump();
     expect(find.text('file-1199.bin'), findsOneWidget);
 
@@ -3985,6 +3985,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 75));
     expect(find.byType(shad.Checkbox).evaluate().length, lessThan(100));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('resolve-search-input')), 'FILE-1199');
+    await tester.pumpAndSettle();
+    expect(find.text('file-1199.bin'), findsOneWidget);
+    expect(find.text('file-1198.bin'), findsNothing);
+    expect(find.text('folder-11'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

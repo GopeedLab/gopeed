@@ -353,6 +353,8 @@
   "filters": "Filtros",
   "allTasks": "Todas as Tarefas",
   "searchDownloads": "Procurar downloads...",
+  "searchFiles": "Pesquisar por nome de arquivo…",
+  "noMatchingFiles": "Nenhum arquivo correspondente encontrado",
   "searchHistory": "Pesquisar histórico…",
   "addTask": "Adicionar Tarefa",
   "emptyTaskList": "Nenhuma tarefa nesta lista",

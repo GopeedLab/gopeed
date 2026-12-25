@@ -353,6 +353,8 @@
   "filters": "szűrők",
   "allTasks": "Minden feladat",
   "searchDownloads": "Letöltések keresése…",
+  "searchFiles": "Keresés fájlnév alapján…",
+  "noMatchingFiles": "Nincs találat",
   "searchHistory": "Keresés az előzményekben…",
   "addTask": "Feladat hozzáadása",
   "emptyTaskList": "Nincsenek feladatok ebben a listában",

@@ -353,6 +353,8 @@
   "filters": "フィルター",
   "allTasks": "すべてのタスク",
   "searchDownloads": "ダウンロードを検索...",
+  "searchFiles": "ファイル名で検索…",
+  "noMatchingFiles": "一致するファイルがありません",
   "searchHistory": "履歴を検索...",
   "addTask": "タスクを追加",
   "emptyTaskList": "タスクはありません",

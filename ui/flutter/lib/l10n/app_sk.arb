@@ -376,6 +376,8 @@
   "filters": "Filtre",
   "allTasks": "Všetky úlohy",
   "searchDownloads": "Hľadať sťahovania…",
+  "searchFiles": "Hľadať podľa názvu súboru…",
+  "noMatchingFiles": "Nenašli sa žiadne zodpovedajúce súbory",
   "searchHistory": "Hľadať v histórii…",
   "addTask": "Pridať úlohu",
   "emptyTaskList": "V tomto zozname nie sú žiadne úlohy",

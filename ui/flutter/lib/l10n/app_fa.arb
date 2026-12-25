@@ -353,6 +353,8 @@
   "filters": "فیلترها",
   "allTasks": "همه وظایف",
   "searchDownloads": "جستجوی دانلودها",
+  "searchFiles": "جستجو بر اساس نام فایل…",
+  "noMatchingFiles": "هیچ فایل مطابقی پیدا نشد",
   "searchHistory": "جستجو در تاریخچه…",
   "addTask": "افزودن وظیفه",
   "emptyTaskList": "هیچ وظیفه ای در این لیست",

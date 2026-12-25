@@ -354,6 +354,8 @@
   "filters": "篩選",
   "allTasks": "所有任務",
   "searchDownloads": "搜尋下載任務…",
+  "searchFiles": "搜尋檔案名稱…",
+  "noMatchingFiles": "找不到符合的檔案",
   "searchHistory": "搜尋歷史記錄…",
   "addTask": "新增任務",
   "emptyTaskList": "目前列表沒有任務",

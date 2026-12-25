@@ -354,6 +354,8 @@
   "filters": "筛选",
   "allTasks": "全部任务",
   "searchDownloads": "搜索下载任务…",
+  "searchFiles": "搜索文件名…",
+  "noMatchingFiles": "没有匹配的文件",
   "searchHistory": "搜索历史记录…",
   "addTask": "添加任务",
   "emptyTaskList": "当前列表暂无任务",
