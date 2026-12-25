@@ -141,12 +141,15 @@ void main() {
     expect(normalized.last, '/dir-9');
   });
 
-  test('the auto close switch round-trips through the extra config', () {
-    final config = DownloaderConfig()..extra.autoCloseWhenAllTasksDone = true;
+  test('the auto close switch is session-only and ignores any legacy persisted value', () {
+    final legacy = ExtraConfig.fromJson({'autoCloseWhenAllTasksDone': true, 'desktopNotification': false});
+    expect(legacy.desktopNotification, isFalse);
+    expect(legacy.toJson(), isNot(contains('autoCloseWhenAllTasksDone')));
 
-    expect(DownloaderConfig.fromJson(config.toJson()).extra.autoCloseWhenAllTasksDone, isTrue);
-    expect(DownloaderConfig().extra.autoCloseWhenAllTasksDone, isFalse);
-    expect(ExtraConfig.fromJson({'desktopNotification': false}).autoCloseWhenAllTasksDone, isFalse);
+    final savedJson = DownloaderConfig().toJson();
+    (savedJson['extra'] as Map<String, dynamic>)['autoCloseWhenAllTasksDone'] = true;
+    final restored = DownloaderConfig.fromJson(savedJson);
+    expect(restored.toJson()['extra'], isNot(contains('autoCloseWhenAllTasksDone')));
   });
 
   test('the interface scale defaults to the system density and round-trips', () {

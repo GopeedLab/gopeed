@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../api/model/downloader_config.dart';
 import '../../../../app/application/app_appearance_controller.dart';
+import '../../../../app/application/app_auto_shutdown_controller.dart';
 import '../../../../app/application/app_platform_controller.dart';
 import '../../../../app/application/app_runtime_controller.dart';
 import '../../../../app/application/location_keep_alive.dart';
@@ -581,8 +582,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       title: context.l10n.autoCloseWhenAllTasksDone,
                       subtitle: context.l10n.autoCloseWhenAllTasksDoneDescription,
                       child: shad.Switch(
-                        value: config.extra.autoCloseWhenAllTasksDone,
-                        onChanged: (value) => _mutateConfig((next) => next.extra.autoCloseWhenAllTasksDone = value),
+                        key: const ValueKey('auto-close-when-all-tasks-done-switch'),
+                        value: ref.watch(autoShutdownSessionProvider),
+                        onChanged: (value) => ref.read(autoShutdownSessionProvider.notifier).setEnabled(value),
                       ),
                     ),
                 ],

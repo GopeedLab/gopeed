@@ -29,20 +29,43 @@ void main() {
     await events.close();
   });
 
-  Future<_Harness> start({
-    required bool enabled,
+  _TestAutoShutdownController newController({
+    Stream<TaskEvent>? eventStream,
     List<TaskActivity> activities = const [],
     int maxPollAttempts = 1200,
+    Duration settleDelay = Duration.zero,
+  }) {
+    return _TestAutoShutdownController(
+      eventStream ?? events.stream,
+      [...activities],
+      maxPollAttempts: maxPollAttempts,
+      settleDelay: settleDelay,
+    );
+  }
+
+  Future<_Harness> start({
+    bool enabled = false,
+    List<TaskActivity> activities = const [],
+    int maxPollAttempts = 1200,
+    Duration settleDelay = Duration.zero,
+    _MutableRuntimeController? runtime,
   }) async {
-    final controller = _TestAutoShutdownController(events.stream, [...activities], maxPollAttempts: maxPollAttempts);
+    final controller = newController(
+      activities: activities,
+      maxPollAttempts: maxPollAttempts,
+      settleDelay: settleDelay,
+    );
     final container = ProviderContainer(
       overrides: [
-        appRuntimeControllerProvider.overrideWith(() => _TestRuntimeController(enabled)),
+        if (runtime != null) appRuntimeControllerProvider.overrideWith(() => runtime),
         appAutoShutdownControllerProvider.overrideWith(() => controller),
       ],
     );
     addTearDown(container.dispose);
-    await container.read(appRuntimeControllerProvider.future);
+    if (runtime != null) {
+      await container.read(appRuntimeControllerProvider.future);
+    }
+    container.read(autoShutdownSessionProvider.notifier).setEnabled(enabled);
     container.read(appAutoShutdownControllerProvider);
     return _Harness(controller, container);
   }
@@ -171,10 +194,12 @@ void main() {
       await quiet();
       expect(harness.controller.exitCount, 0);
 
-      // Toggling the switch rebuilds the controller; the new run must get a
-      // full budget again, otherwise one slow extraction disables the feature
-      // for the rest of the session.
-      harness.container.invalidate(appAutoShutdownControllerProvider);
+      // Turning the switch off and back on rebuilds the controller; the new run
+      // must get a full budget again, otherwise one slow extraction disables the
+      // feature for the rest of the session.
+      harness.container.read(autoShutdownSessionProvider.notifier).setEnabled(false);
+      harness.container.read(appAutoShutdownControllerProvider);
+      harness.container.read(autoShutdownSessionProvider.notifier).setEnabled(true);
       harness.container.read(appAutoShutdownControllerProvider);
       harness.controller.samples = 0;
       harness.controller.activities
@@ -188,6 +213,113 @@ void main() {
       await waitFor(() => harness.controller.exitCount == 1);
 
       expect(harness.controller.exitCount, 1);
+    });
+  });
+
+  group('session scope', () {
+    test('the switch is off by default on a fresh launch', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(autoShutdownSessionProvider), isFalse);
+    });
+
+    test('switch survives unrelated configuration changes and keeps a pending check', () async {
+      final runtime = _MutableRuntimeController();
+      final harness = await start(
+        enabled: true,
+        settleDelay: const Duration(milliseconds: 80),
+        runtime: runtime,
+      );
+
+      // A shutdown check is now pending while an unrelated config edit lands.
+      events.add(const TaskEvent(type: TaskEventType.done, taskId: '1', name: 'archive.zip'));
+      runtime.pushConfig((config) => config.maxRunning = 3);
+      await quiet();
+
+      expect(harness.container.read(autoShutdownSessionProvider), isTrue);
+      expect(harness.controller.exitCount, 0, reason: 'the pending check must not be cancelled and rerun early');
+
+      await waitFor(() => harness.controller.exitCount == 1);
+      expect(harness.container.read(autoShutdownSessionProvider), isTrue);
+    });
+
+    test('turning the switch off manually stops watching and resets state', () async {
+      final harness = await start(enabled: true);
+
+      harness.container.read(autoShutdownSessionProvider.notifier).setEnabled(false);
+      expect(harness.container.read(autoShutdownSessionProvider), isFalse);
+
+      events.add(const TaskEvent(type: TaskEventType.done, taskId: '1', name: 'archive.zip'));
+      await quiet();
+
+      expect(harness.controller.samples, 0);
+      expect(harness.controller.exitCount, 0);
+    });
+
+    test('resets after a previous session ended by auto-quit', () async {
+      final firstEvents = StreamController<TaskEvent>.broadcast();
+      final firstController = newController(eventStream: firstEvents.stream);
+      final first = ProviderContainer(
+        overrides: [appAutoShutdownControllerProvider.overrideWith(() => firstController)],
+      );
+      first.read(autoShutdownSessionProvider.notifier).setEnabled(true);
+      first.read(appAutoShutdownControllerProvider);
+
+      firstEvents.add(const TaskEvent(type: TaskEventType.done, taskId: '1', name: 'overnight.iso'));
+      await waitFor(() => firstController.exitCount == 1);
+      first.dispose();
+      await firstEvents.close();
+
+      final secondEvents = StreamController<TaskEvent>.broadcast();
+      final secondController = newController(eventStream: secondEvents.stream);
+      final second = ProviderContainer(
+        overrides: [appAutoShutdownControllerProvider.overrideWith(() => secondController)],
+      );
+      addTearDown(() async {
+        second.dispose();
+        await secondEvents.close();
+      });
+      second.read(appAutoShutdownControllerProvider);
+
+      expect(second.read(autoShutdownSessionProvider), isFalse);
+      secondEvents.add(const TaskEvent(type: TaskEventType.done, taskId: '2', name: 'small.zip'));
+      await quiet();
+
+      expect(secondController.samples, 0);
+      expect(secondController.exitCount, 0);
+    });
+
+    test('a fresh session after manual exit does not quit until enabled again', () async {
+      final firstEvents = StreamController<TaskEvent>.broadcast();
+      final first = ProviderContainer();
+      first.read(autoShutdownSessionProvider.notifier).setEnabled(true);
+      // Manual exit without any auto-quit having happened.
+      first.dispose();
+      await firstEvents.close();
+
+      final secondEvents = StreamController<TaskEvent>.broadcast();
+      final secondController = newController(eventStream: secondEvents.stream);
+      final second = ProviderContainer(
+        overrides: [appAutoShutdownControllerProvider.overrideWith(() => secondController)],
+      );
+      addTearDown(() async {
+        second.dispose();
+        await secondEvents.close();
+      });
+      second.read(appAutoShutdownControllerProvider);
+
+      expect(second.read(autoShutdownSessionProvider), isFalse);
+      secondEvents.add(const TaskEvent(type: TaskEventType.done, taskId: '3', name: 'small.zip'));
+      await quiet();
+      expect(secondController.exitCount, 0);
+
+      // Only enabling the switch in this new session arms it again.
+      second.read(autoShutdownSessionProvider.notifier).setEnabled(true);
+      second.read(appAutoShutdownControllerProvider);
+      secondEvents.add(const TaskEvent(type: TaskEventType.done, taskId: '4', name: 'next.zip'));
+      await waitFor(() => secondController.exitCount == 1);
+      expect(secondController.exitCount, 1);
     });
   });
 
@@ -277,10 +409,17 @@ class _Harness {
 }
 
 class _TestAutoShutdownController extends AppAutoShutdownController {
-  _TestAutoShutdownController(this.taskEvents, this.activities, {this.maxPollAttempts = 1200});
+  _TestAutoShutdownController(
+    this.taskEvents,
+    this.activities, {
+    this.maxPollAttempts = 1200,
+    Duration settleDelay = Duration.zero,
+  }) : _settleDelay = settleDelay;
 
   @override
   final Stream<TaskEvent> taskEvents;
+
+  final Duration _settleDelay;
 
   /// Sampled results handed out in order; an exhausted list reads as idle.
   final List<TaskActivity> activities;
@@ -292,7 +431,7 @@ class _TestAutoShutdownController extends AppAutoShutdownController {
   int exitCount = 0;
 
   @override
-  Duration get settleDelay => Duration.zero;
+  Duration get settleDelay => _settleDelay;
 
   @override
   Duration get pollInterval => Duration.zero;
@@ -311,15 +450,19 @@ class _TestAutoShutdownController extends AppAutoShutdownController {
   }
 }
 
-class _TestRuntimeController extends AppRuntimeController {
-  _TestRuntimeController(this.enabled);
-
-  final bool enabled;
-
+class _MutableRuntimeController extends AppRuntimeController {
   @override
-  Future<AppRuntimeState> build() async => AppRuntimeState(
+  Future<AppRuntimeState> build() async => _state(DownloaderConfig());
+
+  void pushConfig(void Function(DownloaderConfig config) mutate) {
+    final next = DownloaderConfig.fromJson(state.requireValue.downloaderConfig.toJson());
+    mutate(next);
+    state = AsyncData(_state(next));
+  }
+
+  AppRuntimeState _state(DownloaderConfig config) => AppRuntimeState(
     startConfig: StartConfig(),
     apiServerState: ApiServerState.fromJson({}),
-    downloaderConfig: DownloaderConfig()..extra.autoCloseWhenAllTasksDone = enabled,
+    downloaderConfig: config,
   );
 }

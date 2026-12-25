@@ -1,6 +1,6 @@
 {
-  "autoCloseWhenAllTasksDone": "Avsluta appen när alla hämtningar är klara",
-  "autoCloseWhenAllTasksDoneDescription": "Avslutar Gopeed när alla hämtningar är klara. Pausade hämtningar ligger kvar i kön till nästa start.",
+  "autoCloseWhenAllTasksDone": "Avsluta när alla hämtningar är klara",
+  "autoCloseWhenAllTasksDoneDescription": "Gäller endast för den här sessionen. Reglaget återställs när du startar om Gopeed.",
   "unableOpenDownloadProgressWindow": "Det gick inte att öppna förloppsfönstret för hämtningen",
   "cancelDownload": "Avbryt hämtningen",
   "downloadProgressWindow": "Förloppsfönster för hämtningar",

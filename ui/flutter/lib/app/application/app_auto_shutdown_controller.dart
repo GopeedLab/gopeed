@@ -10,11 +10,29 @@ import '../../core/libgopeed_boot.dart';
 import '../../util/log_util.dart';
 import '../../util/util.dart';
 import 'app_platform_controller.dart';
-import 'app_runtime_controller.dart';
 
 final appAutoShutdownControllerProvider = NotifierProvider<AppAutoShutdownController, void>(
   AppAutoShutdownController.new,
 );
+
+final autoShutdownSessionProvider = NotifierProvider<AutoShutdownSessionController, bool>(
+  AutoShutdownSessionController.new,
+);
+
+/// Holds the auto-quit switch for the current desktop app session only.
+///
+/// The value is never read from or written to persisted config: every fresh
+/// launch starts with the switch off, while settings navigation, unrelated
+/// configuration changes and hiding/restoring from the tray leave it untouched
+/// until the user turns it off or the app exits.
+class AutoShutdownSessionController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void setEnabled(bool enabled) {
+    state = enabled;
+  }
+}
 
 /// Extraction states that mean the archive is still being unpacked. Quitting
 /// while one of them is set loses the extraction, so it blocks the shutdown.
@@ -75,13 +93,9 @@ class AppAutoShutdownController extends Notifier<void> {
 
   @override
   void build() {
-    // Only this switch decides whether the controller listens at all, so an
-    // unrelated config save does not drop a pending shutdown check.
-    final enabled = ref.watch(
-      appRuntimeControllerProvider.select(
-        (runtime) => runtime.value?.downloaderConfig.extra.autoCloseWhenAllTasksDone ?? false,
-      ),
-    );
+    // Only the session switch decides whether the controller listens at all,
+    // so an unrelated config save does not drop a pending shutdown check.
+    final enabled = ref.watch(autoShutdownSessionProvider);
     ref.onDispose(_stop);
     _stop();
     // A rebuild means the switch was toggled, which starts a fresh watch. Every
