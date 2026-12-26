@@ -280,10 +280,16 @@ func countArchiveFiles(archivePath string, password string) (int, error) {
 	return count, err
 }
 
+// isUnsafeEntryPath reports whether a cleaned entry path leaves the destination.
+// Names that only start with dots, like "...And Justice.txt", are fine.
+func isUnsafeEntryPath(cleanPath string) bool {
+	return cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) || filepath.IsAbs(cleanPath)
+}
+
 // extractFile handles extracting a single file from an archive
 func extractFile(ctx context.Context, fileInfo archives.FileInfo, destDir string) error {
 	cleanPath := filepath.Clean(fileInfo.NameInArchive)
-	if strings.HasPrefix(cleanPath, "..") || filepath.IsAbs(cleanPath) {
+	if isUnsafeEntryPath(cleanPath) {
 		return nil
 	}
 
