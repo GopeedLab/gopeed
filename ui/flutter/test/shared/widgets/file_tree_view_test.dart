@@ -45,6 +45,45 @@ void main() {
   });
 
   for (final width in [320.0, 390.0, 700.0, 1024.0]) {
+    testWidgets('only trees with expandable folders reserve the arrow column at $width', (tester) async {
+      tester.view.physicalSize = Size(width, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      Future<void> showTree({required bool nested}) async {
+        await tester.pumpWidget(
+          shad.ShadcnApp(
+            theme: AppTheme.light(),
+            materialTheme: AppTheme.materialLight(),
+            home: FileTreeView<int>(
+              headerLeading: const SizedBox.square(key: ValueKey('header'), dimension: 16),
+              leadingBuilder: (_, node) => SizedBox.square(key: ValueKey(node.label), dimension: 16),
+              items: [
+                const FileTreeItem(key: 'a', path: '', name: 'a.txt', size: 1, data: 0),
+                FileTreeItem(key: 'b', path: nested ? 'folder' : '', name: 'b.txt', size: 2, data: 1),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      double left(String key) => tester.getTopLeft(find.byKey(ValueKey(key))).dx;
+      await showTree(nested: false);
+      final flatLeft = left('header');
+      expect(left('a.txt'), flatLeft);
+      expect(left('b.txt'), flatLeft);
+
+      await showTree(nested: true);
+      expect(left('file-tree-node-expand-folder:folder'), flatLeft);
+      expect(left('header'), greaterThan(flatLeft));
+      expect(left('a.txt'), left('header'));
+      expect(left('folder'), left('header'));
+      await showTree(nested: false);
+      expect(left('a.txt'), flatLeft);
+    });
+
     testWidgets('long directory display labels remain readable at $width', (tester) async {
       tester.view.physicalSize = Size(width, 800);
       tester.view.devicePixelRatio = 1;
