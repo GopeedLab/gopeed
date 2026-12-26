@@ -1,46 +1,56 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:gopeed/api/model/create_task_batch.dart';
 import 'package:gopeed/api/model/downloader_config.dart';
-import 'package:gopeed/app/application/app_runtime_controller.dart';
-import 'package:gopeed/core/common/api_server_state.dart';
-import 'package:gopeed/core/common/start_config.dart';
+import 'package:gopeed/core/capabilities/app_capabilities.dart';
+import 'package:gopeed/core/capabilities/capability_rpc.dart';
+import 'package:gopeed/core/capabilities/gopeed_capability.dart';
+import 'package:gopeed/features/tasks/application/download_progress_submission.dart';
 import 'package:gopeed/features/tasks/application/download_progress_window_controller.dart';
-import 'package:gopeed/features/tasks/application/tasks_controller.dart';
-import 'package:gopeed/features/tasks/domain/task_record.dart';
+
+DownloadProgressSubmission single(String id) => DownloadProgressSubmission(
+  group: false,
+  topLevelCount: 1,
+  result: CreateTaskBatchResult(taskIds: [id]),
+);
+
+DownloadProgressSubmission group(String parentId, int memberCount) =>
+    DownloadProgressSubmission(
+      group: true,
+      topLevelCount: memberCount,
+      result: CreateTaskBatchResult(
+        taskIds: List.generate(memberCount, (i) => '$parentId-$i'),
+        parentId: parentId,
+      ),
+    );
 
 void main() {
+  late _Config config;
   late ProviderContainer container;
   late _Windows windows;
-  late _Tasks tasks;
-  late _Runtime runtime;
-  late Completer<TasksState> firstSnapshot;
-  final old = _task('old', captureSession: 'previous-session');
 
-  TaskRecord captured(String id, {TaskStatus status = TaskStatus.downloading, List<TaskRecord> members = const []}) =>
-      _task(id, captureSession: windows.captureSession, status: status, members: members);
-
-  Future<void> finishStartup([List<TaskRecord>? initialTasks]) async {
-    firstSnapshot.complete(TasksState(tasks: initialTasks ?? [old]));
-    await container.read(tasksControllerProvider.future);
-  }
-
-  setUp(() async {
+  setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    firstSnapshot = Completer<TasksState>();
+    config = _Config();
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(
+        GopeedMethods.getConfig,
+        (_) =>
+            DownloaderConfig()
+              ..extra.showDownloadProgressWindow = config.enabled,
+      );
     container = ProviderContainer(
       overrides: [
-        appRuntimeControllerProvider.overrideWith(_Runtime.new),
-        tasksControllerProvider.overrideWith(() => _Tasks(firstSnapshot.future)),
+        appCapabilitiesProvider.overrideWithValue(
+          AppCapabilities(LocalCapabilityInvoker(registry)),
+        ),
         downloadProgressWindowControllerProvider.overrideWith(_Windows.new),
       ],
     );
-    await container.read(appRuntimeControllerProvider.future);
-    windows = container.read(downloadProgressWindowControllerProvider.notifier) as _Windows;
-    tasks = container.read(tasksControllerProvider.notifier) as _Tasks;
-    runtime = container.read(appRuntimeControllerProvider.notifier) as _Runtime;
+    windows = container.read(
+      downloadProgressWindowControllerProvider.notifier,
+    ) as _Windows;
   });
 
   tearDown(() {
@@ -48,107 +58,108 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
-  test('opens a cold-start capture in the first snapshot only once', () async {
-    final initialTasks = [old, _task('legacy', captureSession: 'true'), _task('manual'), captured('cold')];
-    await finishStartup(initialTasks);
-    expect(windows.opened, ['cold']);
-    tasks.emit(initialTasks);
-    expect(windows.opened, ['cold']);
+  test('a single standalone task opens its task ID once', () async {
+    await windows.submissionSucceeded([single('task-1')]);
+    expect(windows.opened, ['task-1']);
   });
 
-  test('ignores previous captures and opens each new task once, including fast completions', () async {
-    await finishStartup();
-    expect(windows.opened, isEmpty);
-    tasks.emit([old, captured('new'), captured('fast', status: TaskStatus.completed)]);
-    expect(windows.opened, ['new', 'fast']);
-    tasks.emit([captured('new', status: TaskStatus.paused)]);
-    tasks.emit([old, captured('new')]);
-    expect(windows.opened, ['new', 'fast']);
-  });
+  test(
+    'a single group opens its parent ID regardless of member count',
+    () async {
+      await windows.submissionSucceeded([group('parent-1', 3)]);
+      expect(windows.opened, ['parent-1']);
+    },
+  );
 
-  test('the saved off setting applies from startup and enabling does not backfill captures', () async {
-    runtime.enable(false);
-    await finishStartup([old, captured('disabled')]);
-    expect(windows.opened, isEmpty);
-    runtime.enable(true);
-    tasks.emit([old, captured('disabled'), captured('enabled')]);
-    expect(windows.opened, ['enabled']);
-  });
-
-  test('a group opens one window and refresh failures do not reset deduplication', () async {
-    await finishStartup();
-    tasks.emit([
-      old,
-      captured('group', members: [captured('member-1'), captured('member-2')]),
+  test('multiple independent tasks, groups or a mix open nothing', () async {
+    await windows.submissionSucceeded([single('a'), single('b')]);
+    await windows.submissionSucceeded([group('g1', 2), group('g2', 2)]);
+    await windows.submissionSucceeded([group('g1', 2), single('a')]);
+    final hundred = List.generate(100, (i) => 'task-$i');
+    await windows.submissionSucceeded([
+      DownloadProgressSubmission(
+        group: false,
+        topLevelCount: hundred.length,
+        result: CreateTaskBatchResult(taskIds: hundred),
+      ),
     ]);
-    expect(windows.opened, ['group']);
-    tasks.fail();
-    tasks.emit([old, captured('group'), captured('member-1'), captured('next')]);
-    expect(windows.opened, ['group', 'next']);
+    expect(windows.opened, isEmpty);
   });
 
-  test('main app tasks never open automatically', () async {
-    await finishStartup();
-    tasks.emit([_task('manual'), captured('browser')]);
-    expect(windows.opened, ['browser']);
+  test('separate single submissions each open their own window', () async {
+    await windows.submissionSucceeded([single('first')]);
+    await windows.submissionSucceeded([single('second')]);
+    expect(windows.opened, ['first', 'second']);
   });
 
-  for (final platform in [TargetPlatform.linux, TargetPlatform.android]) {
-    test('$platform does not open progress windows even with automatic opening enabled', () async {
-      await finishStartup();
-      runtime.enable(true);
+  test('partial results or incomplete task IDs never open a window', () async {
+    await windows.submissionSucceeded([
+      DownloadProgressSubmission(group: true, topLevelCount: 2),
+      single('only-success'),
+    ]);
+    await windows.submissionSucceeded([
+      DownloadProgressSubmission(
+        group: true,
+        topLevelCount: 2,
+        result: CreateTaskBatchResult(taskIds: ['a', 'b']),
+      ),
+    ]);
+    await windows.submissionSucceeded([
+      DownloadProgressSubmission(
+        group: false,
+        topLevelCount: 1,
+        result: CreateTaskBatchResult(taskIds: const []),
+      ),
+    ]);
+    await windows.submissionSucceeded([
+      DownloadProgressSubmission(
+        group: false,
+        topLevelCount: 1,
+        result: CreateTaskBatchResult(taskIds: const ['a', 'b']),
+      ),
+    ]);
+    expect(windows.opened, isEmpty);
+  });
+
+  test('the saved off setting suppresses opening', () async {
+    config.enabled = false;
+    await windows.submissionSucceeded([single('disabled')]);
+    expect(windows.opened, isEmpty);
+  });
+
+  for (final platform in [
+    TargetPlatform.linux,
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  ]) {
+    test('$platform does not open progress windows', () async {
       debugDefaultTargetPlatformOverride = platform;
-      container.invalidate(downloadProgressWindowControllerProvider);
-      windows = container.read(downloadProgressWindowControllerProvider.notifier) as _Windows;
-      tasks.emit([captured('browser')]);
+      await windows.submissionSucceeded([single('manual')]);
       expect(windows.opened, isEmpty);
     });
   }
+
+  test(
+    'opening is best effort and does not fail a successful submission',
+    () async {
+      windows.failOpen = true;
+      await windows.submissionSucceeded([single('task-1')]);
+      expect(windows.opened, isEmpty);
+    },
+  );
+}
+
+class _Config {
+  bool enabled = true;
 }
 
 class _Windows extends DownloadProgressWindowController {
   final opened = <String>[];
-  @override
-  Future<void> openWindow(String taskId) async => opened.add(taskId);
-}
-
-class _Tasks extends TasksController {
-  _Tasks(this.initial);
-
-  final Future<TasksState> initial;
+  bool failOpen = false;
 
   @override
-  Future<TasksState> build() => initial;
-  void emit(List<TaskRecord> tasks) => state = AsyncData(TasksState(tasks: tasks));
-  void fail() => state = AsyncError(StateError('offline'), StackTrace.current);
+  Future<void> openWindow(String taskId) async {
+    if (failOpen) throw StateError('window unavailable');
+    opened.add(taskId);
+  }
 }
-
-class _Runtime extends AppRuntimeController {
-  @override
-  Future<AppRuntimeState> build() async => AppRuntimeState(
-    startConfig: StartConfig(),
-    apiServerState: ApiServerState.fromJson({}),
-    downloaderConfig: DownloaderConfig(),
-  );
-
-  void enable(bool enabled) => replaceDownloaderConfig(DownloaderConfig()..extra.showDownloadProgressWindow = enabled);
-}
-
-TaskRecord _task(
-  String id, {
-  TaskStatus status = TaskStatus.downloading,
-  String? captureSession,
-  List<TaskRecord> members = const [],
-}) => TaskRecord(
-  id: id,
-  browserCaptureSession: captureSession,
-  name: id,
-  status: status,
-  downloaded: '0 B',
-  url: 'https://example.com/$id',
-  storagePath: '/downloads/$id',
-  files: const [],
-  uploading: false,
-  isGroup: members.isNotEmpty,
-  members: members,
-);
