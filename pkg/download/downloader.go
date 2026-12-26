@@ -666,6 +666,7 @@ func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err 
 		}
 	}()
 	ensureRequestRawURL(req)
+	d.applyHTTPHeaderRules(req)
 	p := newFilePreview(d)
 	defer func() {
 		if p.id == "" {
@@ -807,6 +808,7 @@ func (d *Downloader) createDirect(req *base.Request, opts *base.Options, groupID
 	}
 
 	ensureRequestRawURL(req)
+	d.applyHTTPHeaderRules(req)
 	var fetcher fetcher.Fetcher
 	fetcher, err = d.buildFetcher(req.URL)
 	if err != nil {
@@ -2017,6 +2019,10 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)
 	}
 	if err := next.GithubMirror.Validate(); err != nil {
+		d.configLock.Unlock()
+		return err
+	}
+	if err := next.ValidateHTTPHeaderRules(); err != nil {
 		d.configLock.Unlock()
 		return err
 	}

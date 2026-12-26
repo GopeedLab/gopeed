@@ -46,6 +46,7 @@ class LocalAppCapabilities {
       AppRouter.showDownloadingTasks();
       return const RpcUnit();
     });
+    registry.bind(NavigationMethods.openDownloadProgress, AppRouter.openDownloadProgress);
     capabilities = AppCapabilities(LocalCapabilityInvoker(registry));
   }
 

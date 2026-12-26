@@ -17,6 +17,11 @@ DownloaderConfig _$DownloaderConfigFromJson(Map<String, dynamic> json) =>
                 ?.map((e) => DownloadCategory.fromJson(e as Map<String, dynamic>))
                 .toList() ??
             const [],
+        httpHeaderRules:
+            (json['httpHeaderRules'] as List<dynamic>?)
+                ?.map((e) => HttpHeaderRule.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
         autoCategorize: json['autoCategorize'] as bool? ?? false,
       )
       ..protocolConfig = ProtocolConfig.fromJson(json['protocolConfig'] as Map<String, dynamic>?)
@@ -44,7 +49,18 @@ Map<String, dynamic> _$DownloaderConfigToJson(DownloaderConfig instance) => <Str
   'autoStartTasks': instance.autoStartTasks,
   'autoDeleteMissingFileTasks': instance.autoDeleteMissingFileTasks,
   'categories': instance.categories.map((e) => e.toJson()).toList(),
+  'httpHeaderRules': instance.httpHeaderRules.map((e) => e.toJson()).toList(),
   'autoCategorize': instance.autoCategorize,
+};
+
+HttpHeaderRule _$HttpHeaderRuleFromJson(Map<String, dynamic> json) => HttpHeaderRule(
+  pattern: json['pattern'] as String? ?? '',
+  headers: (json['headers'] as Map<String, dynamic>?)?.map((k, e) => MapEntry(k, e as String)) ?? const {},
+);
+
+Map<String, dynamic> _$HttpHeaderRuleToJson(HttpHeaderRule instance) => <String, dynamic>{
+  'pattern': instance.pattern,
+  'headers': instance.headers,
 };
 
 ApiServerConfig _$ApiServerConfigFromJson(Map<String, dynamic> json) => ApiServerConfig(

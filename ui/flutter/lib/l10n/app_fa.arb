@@ -60,6 +60,8 @@
   "autoTorrentEnable": "ایجاد خودکار وظایف BT از فایل‌های .torrent",
   "autoTorrentDeleteAfterDownload": "حذف فایل .torrent پس از ایجاد وظیفه BT",
   "autoDeleteMissingFileTasks": "حذف خودکار وظایف با فایل‌های گم شده",
+  "autoCloseWhenAllTasksDone": "خروج پس از پایان همه دانلودها",
+  "autoCloseWhenAllTasksDoneDescription": "فقط برای این نشست اعمال می‌شود. با راه‌اندازی مجدد Gopeed این کلید بازنشانی می‌شود.",
   "items": "{count} آیتم",
   "subscribeTracker": "پشتیبانی مشترک",
   "subscribeFail": "شکست خورده، لطفا شبکه را چک کنید یا دوباره امتحان کنید",

@@ -21,24 +21,36 @@ Future<bool> showResolveDownloadsDialog(
   required List<PendingDownload> sources,
   required GopeedService service,
   ValueChanged<List<PendingDownload>>? onBatchCreated,
+  FutureOr<void> Function(List<DownloadSubmission>)? onSubmissionCompleted,
 }) async {
   final dialog = showAppDialog<bool>(
     context: context,
     barrierDismissable: false,
     // A dialog can run in its own desktop window or outside the page Scaffold.
     builder: (_) => DrawerOverlay(
-      child: _ResolveDownloadsDialog(sources: sources, service: service, onBatchCreated: onBatchCreated),
+      child: _ResolveDownloadsDialog(
+        sources: sources,
+        service: service,
+        onBatchCreated: onBatchCreated,
+        onSubmissionCompleted: onSubmissionCompleted,
+      ),
     ),
   );
   return await dialog.future == true;
 }
 
 class _ResolveDownloadsDialog extends StatefulWidget {
-  const _ResolveDownloadsDialog({required this.sources, required this.service, required this.onBatchCreated});
+  const _ResolveDownloadsDialog({
+    required this.sources,
+    required this.service,
+    required this.onBatchCreated,
+    required this.onSubmissionCompleted,
+  });
 
   final List<PendingDownload> sources;
   final GopeedService service;
   final ValueChanged<List<PendingDownload>>? onBatchCreated;
+  final FutureOr<void> Function(List<DownloadSubmission>)? onSubmissionCompleted;
 
   @override
   State<_ResolveDownloadsDialog> createState() => _ResolveDownloadsDialogState();
@@ -52,6 +64,8 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   bool _cancelled = false;
   bool _submitting = false;
   String? _errorText;
+  List<DownloadSubmission>? _plan;
+
   @override
   void initState() {
     super.initState();
@@ -124,8 +138,11 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
       final name = _renameController.text.trim();
       widget.sources.single.options.name = name == _originalFileName ? '' : name;
     }
-    final batches = planDownloads(widget.sources);
-    if (batches.isEmpty) return;
+    final plan = _plan ??= planDownloads(widget.sources);
+    if (plan.isEmpty) return;
+    for (final batch in plan) {
+      batch.refreshRequest();
+    }
     setState(() {
       _submitting = true;
       _errorText = null;
@@ -133,15 +150,21 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
         source.createError = null;
       }
     });
-    for (final batch in batches) {
+    for (final batch in plan.where((batch) => !batch.created)) {
       await batch.submit(widget.service);
       if (!mounted) return;
-      if (batch.sources.every((source) => source.created)) {
+      if (batch.created) {
         widget.onBatchCreated?.call(batch.sources);
       }
     }
     final errors = widget.sources.map((source) => source.createError).whereType<String>().toSet();
     if (errors.isEmpty) {
+      try {
+        await widget.onSubmissionCompleted?.call(plan);
+      } catch (error) {
+        debugPrint('Unable to open download progress window: $error');
+      }
+      if (!mounted) return;
       await closeOverlay(context, true);
     } else {
       setState(() {
