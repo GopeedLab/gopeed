@@ -1,0 +1,3 @@
+goja: typeof Intl = undefined
+ekuma: typeof Intl = undefined
+ekuma-intl: typeof Intl = object

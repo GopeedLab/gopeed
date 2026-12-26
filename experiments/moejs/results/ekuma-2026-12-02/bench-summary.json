@@ -1,0 +1,178 @@
+{
+  "BenchmarkBufferedTransport/bilibili/goja": {
+    "samples": 5,
+    "ns_median": 21367856.0,
+    "ns_min": 20036854.0,
+    "ns_max": 22623996.0,
+    "bytes_median": 8214445.0,
+    "allocs_median": 141016.0
+  },
+  "BenchmarkBufferedTransport/bilibili/moejs": {
+    "samples": 5,
+    "ns_median": 3473102.0,
+    "ns_min": 3288729.0,
+    "ns_max": 3602431.0,
+    "bytes_median": 1296216.0,
+    "allocs_median": 10818.0
+  },
+  "BenchmarkBufferedTransport/bilibili/ekuma": {
+    "samples": 5,
+    "ns_median": 5778878.0,
+    "ns_min": 5455587.0,
+    "ns_max": 5947748.0,
+    "bytes_median": 1692286.0,
+    "allocs_median": 16194.0
+  },
+  "BenchmarkBufferedTransport/youtube/goja": {
+    "samples": 5,
+    "ns_median": 2781058.0,
+    "ns_min": 2447858.0,
+    "ns_max": 3078209.0,
+    "bytes_median": 1081214.0,
+    "allocs_median": 21757.0
+  },
+  "BenchmarkBufferedTransport/youtube/moejs": {
+    "samples": 5,
+    "ns_median": 283065.0,
+    "ns_min": 277286.0,
+    "ns_max": 294954.0,
+    "bytes_median": 154837.0,
+    "allocs_median": 1298.0
+  },
+  "BenchmarkBufferedTransport/youtube/ekuma": {
+    "samples": 5,
+    "ns_median": 656414.0,
+    "ns_min": 626726.0,
+    "ns_max": 672221.0,
+    "bytes_median": 218740.0,
+    "allocs_median": 2337.0
+  },
+  "BenchmarkBufferedTransport/twitter/goja": {
+    "samples": 5,
+    "ns_median": 3217311.0,
+    "ns_min": 3127813.0,
+    "ns_max": 3451905.0,
+    "bytes_median": 1559321.0,
+    "allocs_median": 30275.0
+  },
+  "BenchmarkBufferedTransport/twitter/moejs": {
+    "samples": 5,
+    "ns_median": 487599.0,
+    "ns_min": 474000.0,
+    "ns_max": 494565.0,
+    "bytes_median": 243983.0,
+    "allocs_median": 2633.0
+  },
+  "BenchmarkBufferedTransport/twitter/ekuma": {
+    "samples": 5,
+    "ns_median": 995038.0,
+    "ns_min": 983955.0,
+    "ns_max": 1032130.0,
+    "bytes_median": 319904.0,
+    "allocs_median": 3631.0
+  },
+  "BenchmarkBareRuntime/goja": {
+    "samples": 5,
+    "ns_median": 2502.0,
+    "ns_min": 2353.0,
+    "ns_max": 2510.0,
+    "bytes_median": 5216.0,
+    "allocs_median": 50.0
+  },
+  "BenchmarkBareRuntime/moejs-mutable": {
+    "samples": 5,
+    "ns_median": 45207.0,
+    "ns_min": 43385.0,
+    "ns_max": 45627.0,
+    "bytes_median": 106052.0,
+    "allocs_median": 145.0
+  },
+  "BenchmarkBareRuntime/moejs-shared": {
+    "samples": 5,
+    "ns_median": 3727.0,
+    "ns_min": 3697.0,
+    "ns_max": 3790.0,
+    "bytes_median": 5307.0,
+    "allocs_median": 42.0
+  },
+  "BenchmarkBareRuntime/ekuma": {
+    "samples": 5,
+    "ns_median": 17805.0,
+    "ns_min": 17345.0,
+    "ns_max": 17821.0,
+    "bytes_median": 60360.0,
+    "allocs_median": 72.0
+  },
+  "BenchmarkCompileBundle/bilibili/goja": {
+    "samples": 5,
+    "ns_median": 79538573.0,
+    "ns_min": 76641760.0,
+    "ns_max": 81917073.0,
+    "bytes_median": 56822448.0,
+    "allocs_median": 976496.0
+  },
+  "BenchmarkCompileBundle/bilibili/moejs": {
+    "samples": 5,
+    "ns_median": 82103812.0,
+    "ns_min": 80750219.0,
+    "ns_max": 83022812.0,
+    "bytes_median": 51851626.0,
+    "allocs_median": 663371.0
+  },
+  "BenchmarkCompileBundle/bilibili/ekuma": {
+    "samples": 5,
+    "ns_median": 39347769.0,
+    "ns_min": 38297635.0,
+    "ns_max": 39609588.0,
+    "bytes_median": 24354879.0,
+    "allocs_median": 92215.0
+  },
+  "BenchmarkCompileBundle/youtube/goja": {
+    "samples": 5,
+    "ns_median": 198326604.0,
+    "ns_min": 194502333.0,
+    "ns_max": 207068708.0,
+    "bytes_median": 126980032.0,
+    "allocs_median": 2206720.0
+  },
+  "BenchmarkCompileBundle/youtube/moejs": {
+    "samples": 5,
+    "ns_median": 195110125.0,
+    "ns_min": 188287854.0,
+    "ns_max": 205103250.0,
+    "bytes_median": 134002880.0,
+    "allocs_median": 1487452.0
+  },
+  "BenchmarkCompileBundle/youtube/ekuma": {
+    "samples": 5,
+    "ns_median": 88156010.0,
+    "ns_min": 86390990.0,
+    "ns_max": 88703125.0,
+    "bytes_median": 64546360.0,
+    "allocs_median": 261640.0
+  },
+  "BenchmarkCompileBundle/twitter/goja": {
+    "samples": 5,
+    "ns_median": 5122689.0,
+    "ns_min": 4985171.0,
+    "ns_max": 5153361.0,
+    "bytes_median": 4083548.0,
+    "allocs_median": 73529.0
+  },
+  "BenchmarkCompileBundle/twitter/moejs": {
+    "samples": 5,
+    "ns_median": 5043806.0,
+    "ns_min": 4916887.0,
+    "ns_max": 5108585.0,
+    "bytes_median": 3748794.0,
+    "allocs_median": 48001.0
+  },
+  "BenchmarkCompileBundle/twitter/ekuma": {
+    "samples": 5,
+    "ns_median": 2830541.0,
+    "ns_min": 2543732.0,
+    "ns_max": 2880715.0,
+    "bytes_median": 1730049.0,
+    "allocs_median": 8243.0
+  }
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "extension": "bilibili",
+    "engine": "goja",
+    "samples": 5,
+    "ns_per_op": 81875979.0
+  },
+  {
+    "extension": "bilibili",
+    "engine": "moejs",
+    "samples": 5,
+    "ns_per_op": 82465469.0
+  },
+  {
+    "extension": "bilibili",
+    "engine": "ekuma",
+    "samples": 5,
+    "ns_per_op": 39076412.0
+  },
+  {
+    "extension": "youtube",
+    "engine": "goja",
+    "samples": 5,
+    "ns_per_op": 203669958.0
+  },
+  {
+    "extension": "youtube",
+    "engine": "moejs",
+    "samples": 5,
+    "ns_per_op": 195327396.0
+  },
+  {
+    "extension": "youtube",
+    "engine": "ekuma",
+    "samples": 5,
+    "ns_per_op": 85441896.0
+  },
+  {
+    "extension": "twitter",
+    "engine": "goja",
+    "samples": 5,
+    "ns_per_op": 5126142.0
+  },
+  {
+    "extension": "twitter",
+    "engine": "moejs",
+    "samples": 5,
+    "ns_per_op": 4959121.0
+  },
+  {
+    "extension": "twitter",
+    "engine": "ekuma",
+    "samples": 5,
+    "ns_per_op": 2767771.0
+  }
+]

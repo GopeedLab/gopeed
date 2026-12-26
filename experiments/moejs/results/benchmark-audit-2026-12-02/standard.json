@@ -1,0 +1,7559 @@
+[
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 27,
+    "ns_per_op": 10753816.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78168064,
+    "iterations": 147,
+    "ns_per_op": 2029065.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78086144,
+    "iterations": 193,
+    "ns_per_op": 1542097.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 79,
+    "ns_per_op": 3906881.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79183872,
+    "iterations": 100,
+    "ns_per_op": 2516066.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 16,
+    "ns_per_op": 17692365.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 122,
+    "ns_per_op": 2328442.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80429056,
+    "iterations": 9,
+    "ns_per_op": 32947917.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79101952,
+    "iterations": 73,
+    "ns_per_op": 3931219.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80494592,
+    "iterations": 1,
+    "ns_per_op": 594526208.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 4,
+    "ns_per_op": 72241583.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 6,
+    "ns_per_op": 44246549.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 82051072,
+    "iterations": 18,
+    "ns_per_op": 19264444.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79724544,
+    "iterations": 27,
+    "ns_per_op": 11674576.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 88555520,
+    "iterations": 2,
+    "ns_per_op": 173703896.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84230144,
+    "iterations": 100,
+    "ns_per_op": 2774449.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99074048,
+    "iterations": 12,
+    "ns_per_op": 22273288.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 83099648,
+    "iterations": 100,
+    "ns_per_op": 3016608.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 122748928,
+    "iterations": 1,
+    "ns_per_op": 436745875.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 101367808,
+    "iterations": 5,
+    "ns_per_op": 50051583.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81182720,
+    "iterations": 7,
+    "ns_per_op": 39551089.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 100794368,
+    "iterations": 9,
+    "ns_per_op": 29027917.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 100466688,
+    "iterations": 18,
+    "ns_per_op": 15933963.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 101564416,
+    "iterations": 1,
+    "ns_per_op": 301244583.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 155877376,
+    "iterations": 330,
+    "ns_per_op": 1243926.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 868777984,
+    "iterations": 57,
+    "ns_per_op": 4915160.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 191430656,
+    "iterations": 236,
+    "ns_per_op": 1307564.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 85835776,
+    "iterations": 1,
+    "ns_per_op": 499254833.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78708736,
+    "iterations": 8,
+    "ns_per_op": 31394359.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79200256,
+    "iterations": 9,
+    "ns_per_op": 28643218.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 147,
+    "ns_per_op": 2031336.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 200,
+    "ns_per_op": 1544286.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78299136,
+    "iterations": 26,
+    "ns_per_op": 10941250.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79790080,
+    "iterations": 123,
+    "ns_per_op": 2383816.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79560704,
+    "iterations": 18,
+    "ns_per_op": 17762535.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79757312,
+    "iterations": 74,
+    "ns_per_op": 4101549.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80576512,
+    "iterations": 9,
+    "ns_per_op": 31137847.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79314944,
+    "iterations": 76,
+    "ns_per_op": 3844835.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79347712,
+    "iterations": 122,
+    "ns_per_op": 2429665.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78970880,
+    "iterations": 4,
+    "ns_per_op": 71882104.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79216640,
+    "iterations": 6,
+    "ns_per_op": 44324410.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80642048,
+    "iterations": 1,
+    "ns_per_op": 623458709.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 83623936,
+    "iterations": 27,
+    "ns_per_op": 13352849.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 83066880,
+    "iterations": 2,
+    "ns_per_op": 164324334.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80592896,
+    "iterations": 16,
+    "ns_per_op": 19451638.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 83804160,
+    "iterations": 13,
+    "ns_per_op": 20008535.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 101662720,
+    "iterations": 100,
+    "ns_per_op": 2952943.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 83247104,
+    "iterations": 100,
+    "ns_per_op": 2802915.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 90832896,
+    "iterations": 5,
+    "ns_per_op": 51322058.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84918272,
+    "iterations": 7,
+    "ns_per_op": 39996619.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 121520128,
+    "iterations": 1,
+    "ns_per_op": 456905750.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80232448,
+    "iterations": 18,
+    "ns_per_op": 15412268.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 103006208,
+    "iterations": 1,
+    "ns_per_op": 307539667.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 97812480,
+    "iterations": 9,
+    "ns_per_op": 29407782.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 829505536,
+    "iterations": 52,
+    "ns_per_op": 5194801.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 188219392,
+    "iterations": 237,
+    "ns_per_op": 1372559.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 154877952,
+    "iterations": 321,
+    "ns_per_op": 1236248.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 8,
+    "ns_per_op": 32440136.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 9,
+    "ns_per_op": 28622264.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84312064,
+    "iterations": 1,
+    "ns_per_op": 505374667.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78774272,
+    "iterations": 198,
+    "ns_per_op": 1501909.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 26,
+    "ns_per_op": 10920569.0
+  },
+  {
+    "suite": "V8",
+    "case": "Richards",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98861056,
+    "iterations": 147,
+    "ns_per_op": 2041276.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79134720,
+    "iterations": 16,
+    "ns_per_op": 16909576.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79380480,
+    "iterations": 73,
+    "ns_per_op": 4064220.0
+  },
+  {
+    "suite": "V8",
+    "case": "DeltaBlue",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99745792,
+    "iterations": 100,
+    "ns_per_op": 2529058.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79593472,
+    "iterations": 73,
+    "ns_per_op": 3927537.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99975168,
+    "iterations": 123,
+    "ns_per_op": 2339569.0
+  },
+  {
+    "suite": "V8",
+    "case": "Encrypt",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80707584,
+    "iterations": 9,
+    "ns_per_op": 32792042.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 6,
+    "ns_per_op": 44314930.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100876288,
+    "iterations": 1,
+    "ns_per_op": 588494791.0
+  },
+  {
+    "suite": "V8",
+    "case": "Decrypt",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99811328,
+    "iterations": 3,
+    "ns_per_op": 86707417.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 83312640,
+    "iterations": 2,
+    "ns_per_op": 166456146.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100581376,
+    "iterations": 16,
+    "ns_per_op": 18435867.0
+  },
+  {
+    "suite": "V8",
+    "case": "RayTrace",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79806464,
+    "iterations": 28,
+    "ns_per_op": 12080423.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 101924864,
+    "iterations": 100,
+    "ns_per_op": 3076372.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85082112,
+    "iterations": 100,
+    "ns_per_op": 2835269.0
+  },
+  {
+    "suite": "V8",
+    "case": "Earley",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100728832,
+    "iterations": 13,
+    "ns_per_op": 22129599.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 87605248,
+    "iterations": 7,
+    "ns_per_op": 41576065.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 116637696,
+    "iterations": 1,
+    "ns_per_op": 428353000.0
+  },
+  {
+    "suite": "V8",
+    "case": "Boyer",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 94683136,
+    "iterations": 5,
+    "ns_per_op": 51458533.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 102563840,
+    "iterations": 1,
+    "ns_per_op": 300387792.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 105086976,
+    "iterations": 9,
+    "ns_per_op": 29872602.0
+  },
+  {
+    "suite": "V8",
+    "case": "RegExp",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79953920,
+    "iterations": 18,
+    "ns_per_op": 15396058.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 191332352,
+    "iterations": 235,
+    "ns_per_op": 1309367.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 153632768,
+    "iterations": 314,
+    "ns_per_op": 1268870.0
+  },
+  {
+    "suite": "V8",
+    "case": "Splay",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 806354944,
+    "iterations": 57,
+    "ns_per_op": 4852904.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 9,
+    "ns_per_op": 28634028.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 83886080,
+    "iterations": 1,
+    "ns_per_op": 502921709.0
+  },
+  {
+    "suite": "V8",
+    "case": "NavierStokes",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78888960,
+    "iterations": 8,
+    "ns_per_op": 32077797.0
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 2471319,
+    "ns_per_op": 54.62
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 21464984,
+    "ns_per_op": 5.475
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 30898632,
+    "ns_per_op": 3.806
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 22351395,
+    "ns_per_op": 5.363
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 32174462,
+    "ns_per_op": 3.667
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78872576,
+    "iterations": 2455020,
+    "ns_per_op": 52.74
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78036992,
+    "iterations": 32174454,
+    "ns_per_op": 3.653
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 1903819,
+    "ns_per_op": 62.62
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 22497360,
+    "ns_per_op": 5.327
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78757888,
+    "iterations": 2029935,
+    "ns_per_op": 58.72
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78348288,
+    "iterations": 21914137,
+    "ns_per_op": 5.388
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78168064,
+    "iterations": 32638255,
+    "ns_per_op": 3.67
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 2772261,
+    "ns_per_op": 43.21
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78282752,
+    "iterations": 2617196,
+    "ns_per_op": 45.15
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78938112,
+    "iterations": 825546,
+    "ns_per_op": 146.3
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79544320,
+    "iterations": 70915,
+    "ns_per_op": 1871.0
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "goja",
+    "round": 1,
+    "status": "failed",
+    "peak_rss_bytes": 0,
+    "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79495168,
+    "iterations": 44683,
+    "ns_per_op": 2699.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99418112,
+    "iterations": 514212,
+    "ns_per_op": 269.2
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 5484982,
+    "ns_per_op": 21.96
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99008512,
+    "iterations": 6615867,
+    "ns_per_op": 18.11
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 9851440,
+    "ns_per_op": 12.33
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 10355466,
+    "ns_per_op": 11.62
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78086144,
+    "iterations": 666204,
+    "ns_per_op": 179.4
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78626816,
+    "iterations": 5775234,
+    "ns_per_op": 20.71
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 359284,
+    "ns_per_op": 331.8
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 3370387,
+    "ns_per_op": 35.54
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79233024,
+    "iterations": 44748,
+    "ns_per_op": 3249.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 82116608,
+    "iterations": 189810,
+    "ns_per_op": 724.5
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84164608,
+    "iterations": 409771,
+    "ns_per_op": 361.4
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91914240,
+    "iterations": 593508,
+    "ns_per_op": 249.9
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 90783744,
+    "iterations": 898678,
+    "ns_per_op": 182.9
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80019456,
+    "iterations": 25932,
+    "ns_per_op": 5105.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 253938,
+    "ns_per_op": 610.9
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79691776,
+    "iterations": 16484,
+    "ns_per_op": 7611.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79691776,
+    "iterations": 95133,
+    "ns_per_op": 1378.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79069184,
+    "iterations": 246528,
+    "ns_per_op": 505.2
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 2414518,
+    "ns_per_op": 58.19
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78708736,
+    "iterations": 2737701,
+    "ns_per_op": 43.81
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78266368,
+    "iterations": 3751968,
+    "ns_per_op": 32.15
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 4025809,
+    "ns_per_op": 29.63
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 422516,
+    "ns_per_op": 286.3
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 2562393,
+    "ns_per_op": 46.84
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78938112,
+    "iterations": 172262,
+    "ns_per_op": 713.5
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 98942976,
+    "iterations": 1229865,
+    "ns_per_op": 97.42
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 872,
+    "ns_per_op": 144046.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81854464,
+    "iterations": 4705,
+    "ns_per_op": 27954.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80986112,
+    "iterations": 12942,
+    "ns_per_op": 9217.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 92389376,
+    "iterations": 46713,
+    "ns_per_op": 2541.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 92372992,
+    "iterations": 188925,
+    "ns_per_op": 632.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 90980352,
+    "iterations": 2092,
+    "ns_per_op": 61701.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 7731834,
+    "ns_per_op": 16.01
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 516036,
+    "ns_per_op": 244.9
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78184448,
+    "iterations": 5828967,
+    "ns_per_op": 20.66
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79659008,
+    "iterations": 840,
+    "ns_per_op": 160480.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79134720,
+    "iterations": 1514,
+    "ns_per_op": 80202.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81379328,
+    "iterations": 13216,
+    "ns_per_op": 8835.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79036416,
+    "iterations": 1514,
+    "ns_per_op": 79584.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91127808,
+    "iterations": 6338,
+    "ns_per_op": 20789.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79544320,
+    "iterations": 786,
+    "ns_per_op": 164453.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81313792,
+    "iterations": 10000,
+    "ns_per_op": 12747.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 1077,
+    "ns_per_op": 116884.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78970880,
+    "iterations": 7827,
+    "ns_per_op": 17306.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79527936,
+    "iterations": 1314,
+    "ns_per_op": 109750.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99713024,
+    "iterations": 3378,
+    "ns_per_op": 38646.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79511552,
+    "iterations": 14220,
+    "ns_per_op": 8819.0
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 1000000,
+    "ns_per_op": 101.0
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99074048,
+    "iterations": 1699605,
+    "ns_per_op": 71.37
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78790656,
+    "iterations": 241640,
+    "ns_per_op": 529.7
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 3456440,
+    "ns_per_op": 33.79
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 264148,
+    "ns_per_op": 489.9
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78594048,
+    "iterations": 1000000,
+    "ns_per_op": 113.4
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81559552,
+    "iterations": 25975,
+    "ns_per_op": 4789.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78217216,
+    "iterations": 482970,
+    "ns_per_op": 255.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 671970,
+    "ns_per_op": 177.3
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78741504,
+    "iterations": 449486,
+    "ns_per_op": 255.2
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 98566144,
+    "iterations": 635480,
+    "ns_per_op": 184.7
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80510976,
+    "iterations": 26952,
+    "ns_per_op": 4750.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 6906043,
+    "ns_per_op": 17.42
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78249984,
+    "iterations": 573088,
+    "ns_per_op": 211.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78348288,
+    "iterations": 5455216,
+    "ns_per_op": 21.91
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80412672,
+    "iterations": 438088,
+    "ns_per_op": 305.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 6238802,
+    "ns_per_op": 19.27
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78200832,
+    "iterations": 10971846,
+    "ns_per_op": 10.77
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 6235695,
+    "ns_per_op": 19.31
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 98910208,
+    "iterations": 11159632,
+    "ns_per_op": 10.58
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79069184,
+    "iterations": 256656,
+    "ns_per_op": 495.0
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 1000000,
+    "ns_per_op": 110.8
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81494016,
+    "iterations": 43792,
+    "ns_per_op": 2766.0
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 854522,
+    "ns_per_op": 164.9
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 85966848,
+    "iterations": 33956,
+    "ns_per_op": 3519.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79233024,
+    "iterations": 959679,
+    "ns_per_op": 151.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80855040,
+    "iterations": 1000000,
+    "ns_per_op": 142.4
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79544320,
+    "iterations": 992076,
+    "ns_per_op": 136.1
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 1000000,
+    "ns_per_op": 123.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80838656,
+    "iterations": 31425,
+    "ns_per_op": 3736.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 3013276,
+    "ns_per_op": 39.84
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 316953,
+    "ns_per_op": 374.7
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 1432938,
+    "ns_per_op": 83.47
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 379056,
+    "ns_per_op": 318.0
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 1509806,
+    "ns_per_op": 78.96
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 3458869,
+    "ns_per_op": 34.63
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 1397133,
+    "ns_per_op": 82.22
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 3496711,
+    "ns_per_op": 34.01
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 374838,
+    "ns_per_op": 313.4
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 20808,
+    "ns_per_op": 5766.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 1202,
+    "ns_per_op": 109536.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78659584,
+    "iterations": 12936,
+    "ns_per_op": 9438.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79200256,
+    "iterations": 769,
+    "ns_per_op": 170448.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 10000,
+    "ns_per_op": 11498.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 13303,
+    "ns_per_op": 9004.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 1070,
+    "ns_per_op": 118708.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79495168,
+    "iterations": 1112,
+    "ns_per_op": 117688.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 219,
+    "ns_per_op": 543382.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79101952,
+    "iterations": 1612,
+    "ns_per_op": 84505.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 380,
+    "ns_per_op": 364388.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 1394,
+    "ns_per_op": 92892.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79495168,
+    "iterations": 182,
+    "ns_per_op": 624233.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 753,
+    "ns_per_op": 174397.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99762176,
+    "iterations": 1192,
+    "ns_per_op": 111902.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79134720,
+    "iterations": 1021,
+    "ns_per_op": 132029.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 818,
+    "ns_per_op": 163089.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99663872,
+    "iterations": 211,
+    "ns_per_op": 553748.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81526784,
+    "iterations": 1880,
+    "ns_per_op": 72746.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99287040,
+    "iterations": 626,
+    "ns_per_op": 275458.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79151104,
+    "iterations": 247,
+    "ns_per_op": 1152046.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84819968,
+    "iterations": 128,
+    "ns_per_op": 908548.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 87883776,
+    "iterations": 630,
+    "ns_per_op": 194538.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81805312,
+    "iterations": 958,
+    "ns_per_op": 161906.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78807040,
+    "iterations": 117950,
+    "ns_per_op": 1028.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99123200,
+    "iterations": 167089,
+    "ns_per_op": 707.9
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 13724,
+    "ns_per_op": 8641.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78938112,
+    "iterations": 68403,
+    "ns_per_op": 1772.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 4470,
+    "ns_per_op": 29922.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 30333,
+    "ns_per_op": 4054.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79970304,
+    "iterations": 3253,
+    "ns_per_op": 40993.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 123928,
+    "ns_per_op": 966.5
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78299136,
+    "iterations": 127340,
+    "ns_per_op": 959.4
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78757888,
+    "iterations": 4069,
+    "ns_per_op": 28937.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 7017,
+    "ns_per_op": 17292.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78643200,
+    "iterations": 896,
+    "ns_per_op": 135168.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 100171776,
+    "iterations": 987,
+    "ns_per_op": 132088.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 87900160,
+    "iterations": 100,
+    "ns_per_op": 1072343.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 86278144,
+    "iterations": 535,
+    "ns_per_op": 242899.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 83836928,
+    "iterations": 88,
+    "ns_per_op": 1677709.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 86278144,
+    "iterations": 450,
+    "ns_per_op": 283885.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 984,
+    "ns_per_op": 132693.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79708160,
+    "iterations": 344,
+    "ns_per_op": 353053.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79609856,
+    "iterations": 889,
+    "ns_per_op": 146293.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 100483072,
+    "iterations": 100,
+    "ns_per_op": 1067887.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99074048,
+    "iterations": 6644410,
+    "ns_per_op": 17.93
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79364096,
+    "iterations": 305203,
+    "ns_per_op": 420.3
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 98975744,
+    "iterations": 5830702,
+    "ns_per_op": 20.64
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91832320,
+    "iterations": 607,
+    "ns_per_op": 192600.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91078656,
+    "iterations": 3902,
+    "ns_per_op": 36122.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78938112,
+    "iterations": 13719,
+    "ns_per_op": 9382.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91045888,
+    "iterations": 3945,
+    "ns_per_op": 36548.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99860480,
+    "iterations": 12974,
+    "ns_per_op": 9558.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91422720,
+    "iterations": 601,
+    "ns_per_op": 194281.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79659008,
+    "iterations": 10000,
+    "ns_per_op": 10819.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 92028928,
+    "iterations": 469,
+    "ns_per_op": 238274.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 90816512,
+    "iterations": 3801,
+    "ns_per_op": 37128.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 92323840,
+    "iterations": 646,
+    "ns_per_op": 195122.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 83836928,
+    "iterations": 4009,
+    "ns_per_op": 35009.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79364096,
+    "iterations": 13257,
+    "ns_per_op": 9237.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 90439680,
+    "iterations": 4814,
+    "ns_per_op": 31495.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79085568,
+    "iterations": 12079,
+    "ns_per_op": 9803.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 91947008,
+    "iterations": 603,
+    "ns_per_op": 193568.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 83656704,
+    "iterations": 5505,
+    "ns_per_op": 39165.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 89423872,
+    "iterations": 633,
+    "ns_per_op": 204550.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80986112,
+    "iterations": 3652,
+    "ns_per_op": 39328.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 93241344,
+    "iterations": 2,
+    "ns_per_op": 89800146.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 89980928,
+    "iterations": 169,
+    "ns_per_op": 676779.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 97337344,
+    "iterations": 488,
+    "ns_per_op": 246084.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 89063424,
+    "iterations": 200,
+    "ns_per_op": 607418.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 88571904,
+    "iterations": 463,
+    "ns_per_op": 265909.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 93208576,
+    "iterations": 2,
+    "ns_per_op": 90799604.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 87031808,
+    "iterations": 430351,
+    "ns_per_op": 300.6
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 85704704,
+    "iterations": 53169,
+    "ns_per_op": 2259.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84557824,
+    "iterations": 57121,
+    "ns_per_op": 2063.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79970304,
+    "iterations": 68233,
+    "ns_per_op": 1871.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79380480,
+    "iterations": 184593,
+    "ns_per_op": 657.6
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84000768,
+    "iterations": 401953,
+    "ns_per_op": 316.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 90439680,
+    "iterations": 82036,
+    "ns_per_op": 1674.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 527424,
+    "ns_per_op": 224.4
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 145204,
+    "ns_per_op": 870.3
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 2651352,
+    "ns_per_op": 46.79
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 452652,
+    "ns_per_op": 296.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79511552,
+    "iterations": 1255461,
+    "ns_per_op": 99.5
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78954496,
+    "iterations": 272910,
+    "ns_per_op": 439.5
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79167488,
+    "iterations": 1000000,
+    "ns_per_op": 135.4
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 1921696,
+    "ns_per_op": 63.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81281024,
+    "iterations": 431156,
+    "ns_per_op": 301.1
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 759172,
+    "ns_per_op": 170.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 207462,
+    "ns_per_op": 618.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79544320,
+    "iterations": 723199,
+    "ns_per_op": 184.1
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99352576,
+    "iterations": 215028,
+    "ns_per_op": 625.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 81362944,
+    "iterations": 417142,
+    "ns_per_op": 340.6
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99532800,
+    "iterations": 68450,
+    "ns_per_op": 2014.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79986688,
+    "iterations": 266473,
+    "ns_per_op": 557.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80969728,
+    "iterations": 486272,
+    "ns_per_op": 256.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 82427904,
+    "iterations": 62245,
+    "ns_per_op": 1935.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79593472,
+    "iterations": 482629,
+    "ns_per_op": 261.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78987264,
+    "iterations": 170488,
+    "ns_per_op": 767.9
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80986112,
+    "iterations": 466993,
+    "ns_per_op": 261.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 99581952,
+    "iterations": 177828,
+    "ns_per_op": 739.5
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 84983808,
+    "iterations": 64844,
+    "ns_per_op": 1964.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79200256,
+    "iterations": 833356,
+    "ns_per_op": 151.4
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78348288,
+    "iterations": 1991714,
+    "ns_per_op": 60.32
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 14220044,
+    "ns_per_op": 8.31
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78675968,
+    "iterations": 1994467,
+    "ns_per_op": 58.63
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 8654652,
+    "ns_per_op": 13.61
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79183872,
+    "iterations": 645956,
+    "ns_per_op": 197.2
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78643200,
+    "iterations": 10000,
+    "ns_per_op": 10094.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79740928,
+    "iterations": 478,
+    "ns_per_op": 251352.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 82018304,
+    "iterations": 981,
+    "ns_per_op": 140934.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 82411520,
+    "iterations": 477,
+    "ns_per_op": 262420.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 79609856,
+    "iterations": 993,
+    "ns_per_op": 136483.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 98910208,
+    "iterations": 4002,
+    "ns_per_op": 29234.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "moejs",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 80625664,
+    "iterations": 753,
+    "ns_per_op": 154696.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "ekuma",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 2011,
+    "ns_per_op": 59496.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "goja",
+    "round": 1,
+    "status": "ok",
+    "peak_rss_bytes": 85245952,
+    "iterations": 475,
+    "ns_per_op": 284917.0
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 98811904,
+    "iterations": 22103517,
+    "ns_per_op": 5.468
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 30817629,
+    "ns_per_op": 3.809
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78823424,
+    "iterations": 2459142,
+    "ns_per_op": 52.05
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 33614226,
+    "ns_per_op": 3.671
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 2454637,
+    "ns_per_op": 51.2
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99074048,
+    "iterations": 22007244,
+    "ns_per_op": 5.388
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 1894329,
+    "ns_per_op": 62.83
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78446592,
+    "iterations": 22478750,
+    "ns_per_op": 5.326
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78151680,
+    "iterations": 32048431,
+    "ns_per_op": 3.662
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78200832,
+    "iterations": 21867717,
+    "ns_per_op": 5.389
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 33164443,
+    "ns_per_op": 3.674
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 2031129,
+    "ns_per_op": 56.32
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78069760,
+    "iterations": 2636224,
+    "ns_per_op": 45.25
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 817437,
+    "ns_per_op": 147.6
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 2779015,
+    "ns_per_op": 43.0
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "goja",
+    "round": 2,
+    "status": "failed",
+    "peak_rss_bytes": 0,
+    "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79724544,
+    "iterations": 45042,
+    "ns_per_op": 2667.0
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79396864,
+    "iterations": 70290,
+    "ns_per_op": 1828.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 5450725,
+    "ns_per_op": 21.91
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78807040,
+    "iterations": 6610492,
+    "ns_per_op": 18.08
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 485436,
+    "ns_per_op": 246.6
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78790656,
+    "iterations": 9616604,
+    "ns_per_op": 12.48
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 631578,
+    "ns_per_op": 180.3
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78626816,
+    "iterations": 9767281,
+    "ns_per_op": 12.33
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 351128,
+    "ns_per_op": 332.6
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78741504,
+    "iterations": 3373878,
+    "ns_per_op": 35.49
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 5633978,
+    "ns_per_op": 20.85
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99958784,
+    "iterations": 179486,
+    "ns_per_op": 718.8
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 85491712,
+    "iterations": 416118,
+    "ns_per_op": 365.4
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79314944,
+    "iterations": 38182,
+    "ns_per_op": 3392.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 89620480,
+    "iterations": 972348,
+    "ns_per_op": 174.5
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80527360,
+    "iterations": 23791,
+    "ns_per_op": 5135.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 91979776,
+    "iterations": 556671,
+    "ns_per_op": 253.6
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79937536,
+    "iterations": 18193,
+    "ns_per_op": 7189.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81739776,
+    "iterations": 92100,
+    "ns_per_op": 1404.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79069184,
+    "iterations": 265738,
+    "ns_per_op": 621.5
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 2322795,
+    "ns_per_op": 52.04
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 2748799,
+    "ns_per_op": 43.81
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78807040,
+    "iterations": 245348,
+    "ns_per_op": 512.7
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78233600,
+    "iterations": 4028106,
+    "ns_per_op": 29.61
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 428730,
+    "ns_per_op": 278.3
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 3747740,
+    "ns_per_op": 32.16
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78725120,
+    "iterations": 168217,
+    "ns_per_op": 715.3
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 98713600,
+    "iterations": 1235685,
+    "ns_per_op": 97.47
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78725120,
+    "iterations": 2574088,
+    "ns_per_op": 46.85
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99581952,
+    "iterations": 4785,
+    "ns_per_op": 28613.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79986688,
+    "iterations": 12964,
+    "ns_per_op": 9204.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99565568,
+    "iterations": 843,
+    "ns_per_op": 150484.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 92798976,
+    "iterations": 174522,
+    "ns_per_op": 629.3
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 83984384,
+    "iterations": 2109,
+    "ns_per_op": 58189.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 92127232,
+    "iterations": 47157,
+    "ns_per_op": 2526.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78446592,
+    "iterations": 507926,
+    "ns_per_op": 238.9
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78643200,
+    "iterations": 5834493,
+    "ns_per_op": 20.64
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 7440532,
+    "ns_per_op": 16.27
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78790656,
+    "iterations": 1608,
+    "ns_per_op": 79983.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99958784,
+    "iterations": 13298,
+    "ns_per_op": 8857.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99893248,
+    "iterations": 831,
+    "ns_per_op": 157207.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 82313216,
+    "iterations": 6315,
+    "ns_per_op": 20476.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79085568,
+    "iterations": 806,
+    "ns_per_op": 161107.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 1534,
+    "ns_per_op": 81607.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 1111,
+    "ns_per_op": 114048.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 8262,
+    "ns_per_op": 17954.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81297408,
+    "iterations": 10000,
+    "ns_per_op": 13482.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79642624,
+    "iterations": 3583,
+    "ns_per_op": 34714.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79183872,
+    "iterations": 14481,
+    "ns_per_op": 8509.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 1272,
+    "ns_per_op": 110242.0
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 1709653,
+    "ns_per_op": 69.5
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78643200,
+    "iterations": 243268,
+    "ns_per_op": 576.6
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 1202773,
+    "ns_per_op": 100.4
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79396864,
+    "iterations": 257518,
+    "ns_per_op": 500.9
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79101952,
+    "iterations": 1000000,
+    "ns_per_op": 113.4
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 3397708,
+    "ns_per_op": 35.25
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 512865,
+    "ns_per_op": 252.8
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 632563,
+    "ns_per_op": 185.8
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81575936,
+    "iterations": 26104,
+    "ns_per_op": 4957.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78282752,
+    "iterations": 630513,
+    "ns_per_op": 186.1
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 82427904,
+    "iterations": 27202,
+    "ns_per_op": 4592.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78741504,
+    "iterations": 487045,
+    "ns_per_op": 249.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78282752,
+    "iterations": 563931,
+    "ns_per_op": 216.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 5482580,
+    "ns_per_op": 21.96
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78299136,
+    "iterations": 6882888,
+    "ns_per_op": 17.43
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79003648,
+    "iterations": 6214999,
+    "ns_per_op": 19.25
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 11417878,
+    "ns_per_op": 10.72
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80068608,
+    "iterations": 463939,
+    "ns_per_op": 307.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 11310040,
+    "ns_per_op": 10.59
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78741504,
+    "iterations": 314313,
+    "ns_per_op": 413.8
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 6496758,
+    "ns_per_op": 18.48
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 85278720,
+    "iterations": 41325,
+    "ns_per_op": 3060.0
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 857448,
+    "ns_per_op": 162.0
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79134720,
+    "iterations": 1000000,
+    "ns_per_op": 113.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99729408,
+    "iterations": 970676,
+    "ns_per_op": 145.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79593472,
+    "iterations": 1000000,
+    "ns_per_op": 128.2
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 87113728,
+    "iterations": 37572,
+    "ns_per_op": 3485.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79069184,
+    "iterations": 1000000,
+    "ns_per_op": 132.3
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 86769664,
+    "iterations": 31695,
+    "ns_per_op": 3679.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 948459,
+    "ns_per_op": 151.6
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 329108,
+    "ns_per_op": 377.5
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 1444262,
+    "ns_per_op": 83.47
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78446592,
+    "iterations": 3012312,
+    "ns_per_op": 39.92
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78200832,
+    "iterations": 1502812,
+    "ns_per_op": 79.26
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78807040,
+    "iterations": 3630258,
+    "ns_per_op": 33.04
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 396349,
+    "ns_per_op": 314.4
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 3530190,
+    "ns_per_op": 34.09
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78888960,
+    "iterations": 383948,
+    "ns_per_op": 313.0
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78446592,
+    "iterations": 1369166,
+    "ns_per_op": 88.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79101952,
+    "iterations": 1230,
+    "ns_per_op": 96909.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 12397,
+    "ns_per_op": 9689.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 20799,
+    "ns_per_op": 5769.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 10000,
+    "ns_per_op": 11491.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 13324,
+    "ns_per_op": 9008.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79085568,
+    "iterations": 804,
+    "ns_per_op": 159765.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 1087,
+    "ns_per_op": 124165.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 230,
+    "ns_per_op": 545609.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99581952,
+    "iterations": 1083,
+    "ns_per_op": 118689.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 385,
+    "ns_per_op": 351550.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79200256,
+    "iterations": 1395,
+    "ns_per_op": 94670.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80969728,
+    "iterations": 1706,
+    "ns_per_op": 85593.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 752,
+    "ns_per_op": 172007.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99729408,
+    "iterations": 1154,
+    "ns_per_op": 118937.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 212,
+    "ns_per_op": 590188.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 771,
+    "ns_per_op": 178185.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79298560,
+    "iterations": 202,
+    "ns_per_op": 585395.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99991552,
+    "iterations": 1044,
+    "ns_per_op": 131412.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78839808,
+    "iterations": 620,
+    "ns_per_op": 265209.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79003648,
+    "iterations": 246,
+    "ns_per_op": 1148639.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79609856,
+    "iterations": 1894,
+    "ns_per_op": 68619.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 85393408,
+    "iterations": 714,
+    "ns_per_op": 186251.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81346560,
+    "iterations": 981,
+    "ns_per_op": 161414.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79593472,
+    "iterations": 140,
+    "ns_per_op": 927691.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 77987840,
+    "iterations": 170022,
+    "ns_per_op": 709.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78872576,
+    "iterations": 13333,
+    "ns_per_op": 8952.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 117771,
+    "ns_per_op": 1029.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80019456,
+    "iterations": 4113,
+    "ns_per_op": 34110.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78905344,
+    "iterations": 29701,
+    "ns_per_op": 4236.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78675968,
+    "iterations": 66769,
+    "ns_per_op": 1790.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78348288,
+    "iterations": 119382,
+    "ns_per_op": 1012.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 98598912,
+    "iterations": 126666,
+    "ns_per_op": 959.2
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 89964544,
+    "iterations": 3566,
+    "ns_per_op": 40524.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78299136,
+    "iterations": 6750,
+    "ns_per_op": 17385.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78675968,
+    "iterations": 897,
+    "ns_per_op": 134956.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99090432,
+    "iterations": 4068,
+    "ns_per_op": 28958.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80281600,
+    "iterations": 100,
+    "ns_per_op": 1081235.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 87031808,
+    "iterations": 561,
+    "ns_per_op": 224001.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81199104,
+    "iterations": 1009,
+    "ns_per_op": 131706.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84656128,
+    "iterations": 465,
+    "ns_per_op": 289855.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 85737472,
+    "iterations": 1003,
+    "ns_per_op": 136374.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81821696,
+    "iterations": 82,
+    "ns_per_op": 1665931.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81887232,
+    "iterations": 897,
+    "ns_per_op": 149494.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 100794368,
+    "iterations": 100,
+    "ns_per_op": 1119914.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79904768,
+    "iterations": 350,
+    "ns_per_op": 351496.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 303595,
+    "ns_per_op": 409.4
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78708736,
+    "iterations": 5824522,
+    "ns_per_op": 20.6
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78151680,
+    "iterations": 6695229,
+    "ns_per_op": 17.92
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84475904,
+    "iterations": 3868,
+    "ns_per_op": 35587.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79429632,
+    "iterations": 13093,
+    "ns_per_op": 9718.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 92160000,
+    "iterations": 616,
+    "ns_per_op": 195858.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 12973,
+    "ns_per_op": 10369.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 91914240,
+    "iterations": 646,
+    "ns_per_op": 184426.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 88637440,
+    "iterations": 3939,
+    "ns_per_op": 36677.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 91963392,
+    "iterations": 470,
+    "ns_per_op": 237844.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84377600,
+    "iterations": 3871,
+    "ns_per_op": 35225.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79151104,
+    "iterations": 10000,
+    "ns_per_op": 10848.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 90521600,
+    "iterations": 4106,
+    "ns_per_op": 34918.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79183872,
+    "iterations": 12684,
+    "ns_per_op": 10238.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 91701248,
+    "iterations": 604,
+    "ns_per_op": 196089.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78888960,
+    "iterations": 12328,
+    "ns_per_op": 9874.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 100515840,
+    "iterations": 643,
+    "ns_per_op": 193905.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 87310336,
+    "iterations": 4833,
+    "ns_per_op": 31411.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 89325568,
+    "iterations": 567,
+    "ns_per_op": 207980.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81674240,
+    "iterations": 3640,
+    "ns_per_op": 38344.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 82542592,
+    "iterations": 5148,
+    "ns_per_op": 35661.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 84639744,
+    "iterations": 174,
+    "ns_per_op": 670455.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 92766208,
+    "iterations": 456,
+    "ns_per_op": 259402.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 93454336,
+    "iterations": 2,
+    "ns_per_op": 89927730.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99614720,
+    "iterations": 476,
+    "ns_per_op": 268333.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 93257728,
+    "iterations": 2,
+    "ns_per_op": 91505250.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 90357760,
+    "iterations": 200,
+    "ns_per_op": 613608.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 85770240,
+    "iterations": 54836,
+    "ns_per_op": 2437.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 92078080,
+    "iterations": 57573,
+    "ns_per_op": 2087.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 86802432,
+    "iterations": 432120,
+    "ns_per_op": 303.3
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79216640,
+    "iterations": 185875,
+    "ns_per_op": 645.3
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99958784,
+    "iterations": 400354,
+    "ns_per_op": 311.8
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79839232,
+    "iterations": 72190,
+    "ns_per_op": 2073.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 537834,
+    "ns_per_op": 223.7
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99811328,
+    "iterations": 145351,
+    "ns_per_op": 926.9
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 86982656,
+    "iterations": 77178,
+    "ns_per_op": 1708.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79380480,
+    "iterations": 459212,
+    "ns_per_op": 315.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79167488,
+    "iterations": 1268412,
+    "ns_per_op": 98.82
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 98631680,
+    "iterations": 2657860,
+    "ns_per_op": 46.86
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 1000000,
+    "ns_per_op": 131.6
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78135296,
+    "iterations": 1920429,
+    "ns_per_op": 63.12
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 289126,
+    "ns_per_op": 443.2
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79364096,
+    "iterations": 779325,
+    "ns_per_op": 170.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79298560,
+    "iterations": 205425,
+    "ns_per_op": 609.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81362944,
+    "iterations": 403728,
+    "ns_per_op": 311.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 216321,
+    "ns_per_op": 596.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 99631104,
+    "iterations": 400633,
+    "ns_per_op": 323.2
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79347712,
+    "iterations": 675896,
+    "ns_per_op": 183.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 100253696,
+    "iterations": 265842,
+    "ns_per_op": 546.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80838656,
+    "iterations": 509004,
+    "ns_per_op": 264.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 67656,
+    "ns_per_op": 2047.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80773120,
+    "iterations": 534619,
+    "ns_per_op": 255.1
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78905344,
+    "iterations": 168478,
+    "ns_per_op": 752.9
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80232448,
+    "iterations": 62096,
+    "ns_per_op": 1967.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 177328,
+    "ns_per_op": 735.5
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 82460672,
+    "iterations": 59858,
+    "ns_per_op": 1973.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79773696,
+    "iterations": 463528,
+    "ns_per_op": 266.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78708736,
+    "iterations": 1993442,
+    "ns_per_op": 60.07
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 14317956,
+    "ns_per_op": 8.31
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79462400,
+    "iterations": 892053,
+    "ns_per_op": 141.4
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78233600,
+    "iterations": 9207837,
+    "ns_per_op": 13.03
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78905344,
+    "iterations": 675436,
+    "ns_per_op": 203.9
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 1990963,
+    "ns_per_op": 60.06
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79626240,
+    "iterations": 530,
+    "ns_per_op": 263283.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81838080,
+    "iterations": 916,
+    "ns_per_op": 144573.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 12373,
+    "ns_per_op": 10139.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 100089856,
+    "iterations": 978,
+    "ns_per_op": 141131.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 3994,
+    "ns_per_op": 29283.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 81248256,
+    "iterations": 498,
+    "ns_per_op": 255179.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "ekuma",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 79151104,
+    "iterations": 1975,
+    "ns_per_op": 62028.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "goja",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 80625664,
+    "iterations": 493,
+    "ns_per_op": 274143.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "moejs",
+    "round": 2,
+    "status": "ok",
+    "peak_rss_bytes": 89423872,
+    "iterations": 766,
+    "ns_per_op": 159186.0
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78675968,
+    "iterations": 31098822,
+    "ns_per_op": 3.805
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78823424,
+    "iterations": 2460373,
+    "ns_per_op": 49.87
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_loop",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78249984,
+    "iterations": 22374316,
+    "ns_per_op": 5.289
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78790656,
+    "iterations": 2453882,
+    "ns_per_op": 54.21
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98746368,
+    "iterations": 22077422,
+    "ns_per_op": 5.383
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 31919137,
+    "ns_per_op": 3.66
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 21566732,
+    "ns_per_op": 5.535
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78184448,
+    "iterations": 33277869,
+    "ns_per_op": 3.507
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_down_loop2",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 1898230,
+    "ns_per_op": 62.85
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 33177040,
+    "ns_per_op": 3.67
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78430208,
+    "iterations": 2038610,
+    "ns_per_op": 58.78
+  },
+  {
+    "suite": "Micro",
+    "case": "empty_do_loop",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 21885328,
+    "ns_per_op": 5.39
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78594048,
+    "iterations": 848830,
+    "ns_per_op": 144.5
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 77955072,
+    "iterations": 2796585,
+    "ns_per_op": 43.05
+  },
+  {
+    "suite": "Micro",
+    "case": "date_now",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 2670355,
+    "ns_per_op": 45.26
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79200256,
+    "iterations": 44997,
+    "ns_per_op": 2736.0
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79577088,
+    "iterations": 71454,
+    "ns_per_op": 1797.0
+  },
+  {
+    "suite": "Micro",
+    "case": "date_parse",
+    "engine": "goja",
+    "round": 3,
+    "status": "failed",
+    "peak_rss_bytes": 0,
+    "error": "--- FAIL: BenchmarkStandardMicro/date_parse\n    standard_bench_test.go:141: TypeError: Object has no member 'toGMTString' at date_parse (<eval>:216:38(52))\n--- FAIL: BenchmarkStandardMicro\nFAIL\n"
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 6633361,
+    "ns_per_op": 18.32
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78659584,
+    "iterations": 485386,
+    "ns_per_op": 263.3
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 5455062,
+    "ns_per_op": 21.92
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 686106,
+    "ns_per_op": 180.3
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 9590121,
+    "ns_per_op": 12.34
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_write",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 9925694,
+    "ns_per_op": 12.13
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 3373233,
+    "ns_per_op": 35.54
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 5754819,
+    "ns_per_op": 20.8
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_update",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 380358,
+    "ns_per_op": 316.8
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82264064,
+    "iterations": 404300,
+    "ns_per_op": 358.6
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82788352,
+    "iterations": 38364,
+    "ns_per_op": 3548.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_create",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 86982656,
+    "iterations": 199197,
+    "ns_per_op": 711.3
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81035264,
+    "iterations": 23991,
+    "ns_per_op": 5395.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92291072,
+    "iterations": 608442,
+    "ns_per_op": 244.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_clone",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 89407488,
+    "iterations": 974782,
+    "ns_per_op": 181.7
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 92774,
+    "ns_per_op": 1330.0
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80363520,
+    "iterations": 259209,
+    "ns_per_op": 674.2
+  },
+  {
+    "suite": "Micro",
+    "case": "prop_delete",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79773696,
+    "iterations": 16896,
+    "ns_per_op": 7472.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 2859216,
+    "ns_per_op": 43.93
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78938112,
+    "iterations": 247372,
+    "ns_per_op": 496.6
+  },
+  {
+    "suite": "Micro",
+    "case": "array_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 2290987,
+    "ns_per_op": 54.28
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 395848,
+    "ns_per_op": 307.7
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 3749101,
+    "ns_per_op": 31.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_write",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78135296,
+    "iterations": 4049562,
+    "ns_per_op": 29.67
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98828288,
+    "iterations": 1212162,
+    "ns_per_op": 97.58
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78299136,
+    "iterations": 2566389,
+    "ns_per_op": 46.68
+  },
+  {
+    "suite": "Micro",
+    "case": "array_update",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78659584,
+    "iterations": 162744,
+    "ns_per_op": 714.3
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85655552,
+    "iterations": 13576,
+    "ns_per_op": 8720.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 876,
+    "ns_per_op": 146450.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_prop_create",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 4396,
+    "ns_per_op": 28183.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 90980352,
+    "iterations": 2126,
+    "ns_per_op": 62042.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92389376,
+    "iterations": 46040,
+    "ns_per_op": 2522.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_slice",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92553216,
+    "iterations": 202122,
+    "ns_per_op": 605.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 5831505,
+    "ns_per_op": 20.68
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 7420404,
+    "ns_per_op": 16.22
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 514818,
+    "ns_per_op": 236.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79724544,
+    "iterations": 13342,
+    "ns_per_op": 8543.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79708160,
+    "iterations": 846,
+    "ns_per_op": 150230.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_length_decr",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 1530,
+    "ns_per_op": 79016.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78970880,
+    "iterations": 801,
+    "ns_per_op": 159044.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 1584,
+    "ns_per_op": 81696.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_hole_length_decr",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 90423296,
+    "iterations": 6404,
+    "ns_per_op": 19677.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 8026,
+    "ns_per_op": 17216.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99745792,
+    "iterations": 10000,
+    "ns_per_op": 12939.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_push",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79085568,
+    "iterations": 1105,
+    "ns_per_op": 112263.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79364096,
+    "iterations": 14396,
+    "ns_per_op": 8779.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79446016,
+    "iterations": 1360,
+    "ns_per_op": 105864.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_pop",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 3349,
+    "ns_per_op": 35598.0
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79036416,
+    "iterations": 247328,
+    "ns_per_op": 525.2
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 1202841,
+    "ns_per_op": 100.3
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78774272,
+    "iterations": 1695386,
+    "ns_per_op": 69.93
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78757888,
+    "iterations": 1000000,
+    "ns_per_op": 112.8
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99221504,
+    "iterations": 3404415,
+    "ns_per_op": 35.37
+  },
+  {
+    "suite": "Micro",
+    "case": "typed_array_write",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79233024,
+    "iterations": 268005,
+    "ns_per_op": 518.3
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 655752,
+    "ns_per_op": 184.6
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81051648,
+    "iterations": 26043,
+    "ns_per_op": 4595.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78315520,
+    "iterations": 447086,
+    "ns_per_op": 254.4
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80445440,
+    "iterations": 26923,
+    "ns_per_op": 4798.0
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 499210,
+    "ns_per_op": 252.5
+  },
+  {
+    "suite": "Micro",
+    "case": "arguments_strict_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78675968,
+    "iterations": 635593,
+    "ns_per_op": 186.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78168064,
+    "iterations": 5709232,
+    "ns_per_op": 21.04
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78954496,
+    "iterations": 6915446,
+    "ns_per_op": 17.47
+  },
+  {
+    "suite": "Micro",
+    "case": "global_read",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78086144,
+    "iterations": 556027,
+    "ns_per_op": 216.8
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78282752,
+    "iterations": 10913140,
+    "ns_per_op": 10.92
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80068608,
+    "iterations": 448968,
+    "ns_per_op": 311.3
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98762752,
+    "iterations": 6496171,
+    "ns_per_op": 18.89
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79282176,
+    "iterations": 336778,
+    "ns_per_op": 391.8
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98893824,
+    "iterations": 6234129,
+    "ns_per_op": 19.27
+  },
+  {
+    "suite": "Micro",
+    "case": "global_write_strict",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 11340501,
+    "ns_per_op": 10.61
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 834540,
+    "ns_per_op": 162.6
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80609280,
+    "iterations": 1000000,
+    "ns_per_op": 122.1
+  },
+  {
+    "suite": "Micro",
+    "case": "local_destruct",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100286464,
+    "iterations": 41598,
+    "ns_per_op": 3022.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79265792,
+    "iterations": 1000000,
+    "ns_per_op": 129.2
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 87162880,
+    "iterations": 34006,
+    "ns_per_op": 3461.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99909632,
+    "iterations": 1000000,
+    "ns_per_op": 144.3
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 84885504,
+    "iterations": 31464,
+    "ns_per_op": 3663.0
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 962695,
+    "ns_per_op": 148.4
+  },
+  {
+    "suite": "Micro",
+    "case": "global_destruct_strict",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 1000000,
+    "ns_per_op": 128.4
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78528512,
+    "iterations": 1428926,
+    "ns_per_op": 83.64
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78544896,
+    "iterations": 3138772,
+    "ns_per_op": 38.24
+  },
+  {
+    "suite": "Micro",
+    "case": "global_func_call",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 317746,
+    "ns_per_op": 374.2
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 3481974,
+    "ns_per_op": 34.47
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 371722,
+    "ns_per_op": 316.4
+  },
+  {
+    "suite": "Micro",
+    "case": "func_call",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78692352,
+    "iterations": 1518847,
+    "ns_per_op": 77.96
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 402043,
+    "ns_per_op": 314.1
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78249984,
+    "iterations": 1363546,
+    "ns_per_op": 87.87
+  },
+  {
+    "suite": "Micro",
+    "case": "func_closure_call",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 98746368,
+    "iterations": 3524910,
+    "ns_per_op": 34.02
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78364672,
+    "iterations": 12412,
+    "ns_per_op": 9654.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78610432,
+    "iterations": 21709,
+    "ns_per_op": 5533.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_arith",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78921728,
+    "iterations": 1221,
+    "ns_per_op": 110289.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78266368,
+    "iterations": 13339,
+    "ns_per_op": 8995.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 766,
+    "ns_per_op": 167205.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_arith",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 10000,
+    "ns_per_op": 11474.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99713024,
+    "iterations": 244,
+    "ns_per_op": 539204.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 1093,
+    "ns_per_op": 119521.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_string",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79167488,
+    "iterations": 1114,
+    "ns_per_op": 113608.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78905344,
+    "iterations": 1400,
+    "ns_per_op": 94131.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80052224,
+    "iterations": 1726,
+    "ns_per_op": 84677.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_int",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78807040,
+    "iterations": 399,
+    "ns_per_op": 358433.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79151104,
+    "iterations": 1248,
+    "ns_per_op": 108400.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79511552,
+    "iterations": 207,
+    "ns_per_op": 575095.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_set_bigint",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79560704,
+    "iterations": 758,
+    "ns_per_op": 171960.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79495168,
+    "iterations": 213,
+    "ns_per_op": 572742.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79216640,
+    "iterations": 1004,
+    "ns_per_op": 135284.0
+  },
+  {
+    "suite": "Micro",
+    "case": "map_delete",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 817,
+    "ns_per_op": 155466.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 248,
+    "ns_per_op": 1155803.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81543168,
+    "iterations": 1868,
+    "ns_per_op": 71581.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_set",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81330176,
+    "iterations": 664,
+    "ns_per_op": 257966.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81772544,
+    "iterations": 963,
+    "ns_per_op": 160102.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82657280,
+    "iterations": 135,
+    "ns_per_op": 922325.0
+  },
+  {
+    "suite": "Micro",
+    "case": "weak_map_delete",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85671936,
+    "iterations": 663,
+    "ns_per_op": 181648.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78479360,
+    "iterations": 13281,
+    "ns_per_op": 8851.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99139584,
+    "iterations": 121713,
+    "ns_per_op": 1028.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78462976,
+    "iterations": 165640,
+    "ns_per_op": 709.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78626816,
+    "iterations": 29437,
+    "ns_per_op": 4297.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99041280,
+    "iterations": 66806,
+    "ns_per_op": 1804.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_in",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80920576,
+    "iterations": 4627,
+    "ns_per_op": 29698.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78331904,
+    "iterations": 126687,
+    "ns_per_op": 962.1
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100024320,
+    "iterations": 3385,
+    "ns_per_op": 42234.0
+  },
+  {
+    "suite": "Micro",
+    "case": "array_for_of",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78561280,
+    "iterations": 120824,
+    "ns_per_op": 1012.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78790656,
+    "iterations": 882,
+    "ns_per_op": 134954.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78446592,
+    "iterations": 4238,
+    "ns_per_op": 27749.0
+  },
+  {
+    "suite": "Micro",
+    "case": "math_min",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78151680,
+    "iterations": 6708,
+    "ns_per_op": 17285.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81526784,
+    "iterations": 544,
+    "ns_per_op": 239321.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85426176,
+    "iterations": 1000,
+    "ns_per_op": 130715.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_ascii",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 87588864,
+    "iterations": 100,
+    "ns_per_op": 1093391.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85606400,
+    "iterations": 1059,
+    "ns_per_op": 131351.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81117184,
+    "iterations": 86,
+    "ns_per_op": 1629121.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_utf16",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 87572480,
+    "iterations": 450,
+    "ns_per_op": 287909.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 100958208,
+    "iterations": 100,
+    "ns_per_op": 1105504.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79790080,
+    "iterations": 340,
+    "ns_per_op": 370605.0
+  },
+  {
+    "suite": "Micro",
+    "case": "regexp_replace",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79822848,
+    "iterations": 908,
+    "ns_per_op": 140341.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78839808,
+    "iterations": 5826480,
+    "ns_per_op": 20.66
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78249984,
+    "iterations": 6418756,
+    "ns_per_op": 18.7
+  },
+  {
+    "suite": "Micro",
+    "case": "string_length",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79314944,
+    "iterations": 318249,
+    "ns_per_op": 409.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79020032,
+    "iterations": 13137,
+    "ns_per_op": 9858.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91766784,
+    "iterations": 690,
+    "ns_per_op": 187162.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 90275840,
+    "iterations": 4095,
+    "ns_per_op": 36960.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91832320,
+    "iterations": 602,
+    "ns_per_op": 193837.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 88227840,
+    "iterations": 3765,
+    "ns_per_op": 36075.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build1x",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79216640,
+    "iterations": 13164,
+    "ns_per_op": 9583.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 90324992,
+    "iterations": 3880,
+    "ns_per_op": 36285.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99893248,
+    "iterations": 10000,
+    "ns_per_op": 10873.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2c",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92192768,
+    "iterations": 466,
+    "ns_per_op": 237885.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78987264,
+    "iterations": 12564,
+    "ns_per_op": 9623.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92307456,
+    "iterations": 603,
+    "ns_per_op": 196010.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build2",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91389952,
+    "iterations": 4070,
+    "ns_per_op": 38041.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91750400,
+    "iterations": 607,
+    "ns_per_op": 192430.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 90423296,
+    "iterations": 4848,
+    "ns_per_op": 30643.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build3",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 12270,
+    "ns_per_op": 10009.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 84361216,
+    "iterations": 3571,
+    "ns_per_op": 38989.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82608128,
+    "iterations": 5649,
+    "ns_per_op": 37173.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build4",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 89227264,
+    "iterations": 571,
+    "ns_per_op": 207011.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 92962816,
+    "iterations": 457,
+    "ns_per_op": 255731.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 93569024,
+    "iterations": 2,
+    "ns_per_op": 90466104.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large1",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 88014848,
+    "iterations": 176,
+    "ns_per_op": 697371.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 93732864,
+    "iterations": 2,
+    "ns_per_op": 90540646.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91799552,
+    "iterations": 196,
+    "ns_per_op": 619973.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_build_large2",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99516416,
+    "iterations": 468,
+    "ns_per_op": 272035.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 91340800,
+    "iterations": 57313,
+    "ns_per_op": 2049.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 86720512,
+    "iterations": 405627,
+    "ns_per_op": 305.1
+  },
+  {
+    "suite": "Micro",
+    "case": "string_concat",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82345984,
+    "iterations": 55166,
+    "ns_per_op": 2420.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 86327296,
+    "iterations": 402424,
+    "ns_per_op": 317.8
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80035840,
+    "iterations": 67650,
+    "ns_per_op": 1987.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_array_join",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79118336,
+    "iterations": 176875,
+    "ns_per_op": 653.4
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79085568,
+    "iterations": 144441,
+    "ns_per_op": 914.6
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82296832,
+    "iterations": 78345,
+    "ns_per_op": 1658.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_template",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78348288,
+    "iterations": 521218,
+    "ns_per_op": 223.8
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81690624,
+    "iterations": 1000000,
+    "ns_per_op": 100.0
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78282752,
+    "iterations": 2649757,
+    "ns_per_op": 46.75
+  },
+  {
+    "suite": "Micro",
+    "case": "int_to_string",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79511552,
+    "iterations": 444842,
+    "ns_per_op": 295.9
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78249984,
+    "iterations": 1917607,
+    "ns_per_op": 63.29
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78839808,
+    "iterations": 275835,
+    "ns_per_op": 439.8
+  },
+  {
+    "suite": "Micro",
+    "case": "int_toString",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79101952,
+    "iterations": 1000000,
+    "ns_per_op": 134.9
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99778560,
+    "iterations": 205305,
+    "ns_per_op": 605.5
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81494016,
+    "iterations": 431622,
+    "ns_per_op": 301.7
+  },
+  {
+    "suite": "Micro",
+    "case": "float_to_string",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79052800,
+    "iterations": 803773,
+    "ns_per_op": 170.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79478784,
+    "iterations": 394158,
+    "ns_per_op": 343.4
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99680256,
+    "iterations": 727566,
+    "ns_per_op": 182.5
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toString",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79249408,
+    "iterations": 213876,
+    "ns_per_op": 575.9
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99876864,
+    "iterations": 507094,
+    "ns_per_op": 247.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79331328,
+    "iterations": 68491,
+    "ns_per_op": 2057.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toFixed",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80953344,
+    "iterations": 263682,
+    "ns_per_op": 565.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79036416,
+    "iterations": 170558,
+    "ns_per_op": 747.2
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82264064,
+    "iterations": 63594,
+    "ns_per_op": 1985.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toPrecision",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 80773120,
+    "iterations": 507658,
+    "ns_per_op": 255.3
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82444288,
+    "iterations": 60946,
+    "ns_per_op": 2022.0
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81051648,
+    "iterations": 486798,
+    "ns_per_op": 261.8
+  },
+  {
+    "suite": "Micro",
+    "case": "float_toExponential",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 99794944,
+    "iterations": 172371,
+    "ns_per_op": 718.7
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78381056,
+    "iterations": 14170786,
+    "ns_per_op": 8.26
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79314944,
+    "iterations": 885716,
+    "ns_per_op": 145.0
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_int",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78512128,
+    "iterations": 1997970,
+    "ns_per_op": 60.04
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79380480,
+    "iterations": 678285,
+    "ns_per_op": 198.6
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78397440,
+    "iterations": 1997827,
+    "ns_per_op": 60.04
+  },
+  {
+    "suite": "Micro",
+    "case": "string_to_float",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78495744,
+    "iterations": 9183789,
+    "ns_per_op": 13.04
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 82427904,
+    "iterations": 928,
+    "ns_per_op": 147840.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78577664,
+    "iterations": 10000,
+    "ns_per_op": 10122.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint32_arith",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 79233024,
+    "iterations": 475,
+    "ns_per_op": 250937.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78413824,
+    "iterations": 4158,
+    "ns_per_op": 29227.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81100800,
+    "iterations": 543,
+    "ns_per_op": 256055.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint64_arith",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 81461248,
+    "iterations": 984,
+    "ns_per_op": 136770.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "goja",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85196800,
+    "iterations": 476,
+    "ns_per_op": 276824.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "moejs",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 85901312,
+    "iterations": 750,
+    "ns_per_op": 159637.0
+  },
+  {
+    "suite": "Micro",
+    "case": "bigint256_arith",
+    "engine": "ekuma",
+    "round": 3,
+    "status": "ok",
+    "peak_rss_bytes": 78626816,
+    "iterations": 1976,
+    "ns_per_op": 62094.0
+  }
+]

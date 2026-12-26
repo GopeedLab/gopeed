@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-02",
+  "platform": "macOS-14.6.1-arm64-arm-64bit",
+  "go": "go version go1.27.4 darwin/arm64",
+  "engines": {
+    "goja": "v0.0.0-20260106131823-651366fbe6e3",
+    "moejs": "v0.1.1",
+    "ekuma": "v0.3.0"
+  },
+  "baseline_production_commit": "be0a395447d788419e83acdfd693e48a1a1706bf",
+  "configuration": {
+    "GOMAXPROCS": 1,
+    "GOGC": 100,
+    "GOMEMLIMIT": "off",
+    "pgo": "off",
+    "moejs.MutableIntrinsics": true
+  },
+  "extension_resource_samples": 225,
+  "resource_groups": 45,
+  "repeats": 5,
+  "standard_runs": 756,
+  "standard_rounds": 3,
+  "standard_failed_runs": 3,
+  "standard_failure": "project-pinned goja / date_parse / missing Date.prototype.toGMTString in all three rounds",
+  "measurement_notes": [
+    "cold means a fresh event runtime, not OS process startup; one-time globals primed before timing",
+    "cached compiles extension bundle outside timing, creates host/runtime and evaluates bundle per operation",
+    "warm compiles call expression before timing and reuses initialized bundle/runtime",
+    "standard programs/setup excluded; one tiny driver parse included per batched loop, following upstream",
+    "final compatibility/race/live/size checks ran after all CPU measurement, not concurrently"
+  ]
+}

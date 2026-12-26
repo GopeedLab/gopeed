@@ -1,0 +1,4 @@
+=== RUN   TestEkumaCallbackCancellation
+--- PASS: TestEkumaCallbackCancellation (0.04s)
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	0.742s
