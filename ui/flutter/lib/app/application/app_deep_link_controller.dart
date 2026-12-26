@@ -140,13 +140,19 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
       return uri.toString();
     }
     if (uri.scheme == 'file') {
-      return Util.isWindows() ? Uri.decodeFull(uri.path.substring(1)) : uri.path;
+      return fileUriToTaskPath(uri);
     }
     if (uri.scheme == 'content' && Util.isAndroid()) {
       return ContentUriResolver.copyToCache(uri);
     }
     throw ArgumentError.value(uri, 'uri', 'Unsupported task URI scheme');
   }
+}
+
+/// Returns the plain path the backend opens, as [Uri.path] is percent-encoded.
+String fileUriToTaskPath(Uri uri) {
+  final path = Uri.decodeFull(uri.path);
+  return Util.isWindows() ? path.substring(1) : path;
 }
 
 /// Picks the actionable URI from content received through the platform share UI.
