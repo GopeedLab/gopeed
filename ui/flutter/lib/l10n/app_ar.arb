@@ -61,6 +61,8 @@
   "autoTorrentEnable": "إنشاء مهام تورنت تلقائياً من ملفات .torrent",
   "autoTorrentDeleteAfterDownload": "حذف ملف .torrent بعد إنشاء مهمة التورنت",
   "autoDeleteMissingFileTasks": "حذف المهام ذات الملفات المفقودة تلقائياً",
+  "autoCloseWhenAllTasksDone": "إنهاء التطبيق عند اكتمال جميع التنزيلات",
+  "autoCloseWhenAllTasksDoneDescription": "ينطبق على هذه الجلسة فقط. يُعاد تعيين هذا المفتاح عند إعادة تشغيل Gopeed.",
   "items": "{count, plural, =0{لا توجد عناصر} =1{عنصر واحد} =2{عنصران} few{{count} عناصر} many{{count} عنصرًا} other{{count} عنصر}}",
   "subscribeTracker": "الاشتراك في متتبعات التورنت",
   "subscribeFail": "فشل الاشتراك، يرجى التحقق من الشبكة أو المحاولة لاحقاً",

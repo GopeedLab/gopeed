@@ -97,6 +97,8 @@ jobs:
           flutter pub get
           flutter gen-l10n
           flutter test test/api/downloader_config_test.dart
+          flutter test --no-pub test/app/application/app_auto_shutdown_controller_test.dart
+          flutter test --no-pub test/features/settings/presentation/pages/auto_quit_session_setting_test.dart
   test-flutter-task-context-menu:
     name: Test task context menus and text inputs
     runs-on: ubuntu-latest
