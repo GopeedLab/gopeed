@@ -1846,8 +1846,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     CreateTask? submitted;
     final opened = <String>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
@@ -1899,7 +1897,7 @@ void main() {
     expect(submitted?.req?.labels, {'source': 'browser-extension'});
     expect(opened, ['created-task']);
     expect(tester.takeException(), isNull);
-  });
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
 
 Future<void> _pumpCreateRoute(WidgetTester tester, CapabilityRegistry registry, {CreateTask? initialTask}) async {
