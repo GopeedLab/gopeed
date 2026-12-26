@@ -127,6 +127,48 @@ func TestExtractArchive_NonArchive(t *testing.T) {
 	}
 }
 
+func TestExtractArchive_DotDotPrefixedNames(t *testing.T) {
+	tempDir := t.TempDir()
+	zipPath := filepath.Join(tempDir, "test.zip")
+	destDir := filepath.Join(tempDir, "extracted")
+
+	zipFile, err := os.Create(zipPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := zip.NewWriter(zipFile)
+	for _, name := range []string{"...And Justice for All.txt", "..hidden/a.txt", "../evil.txt", "a/../../evil2.txt"} {
+		f, err := w.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte("data")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := zipFile.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := extractArchive(zipPath, destDir, "", nil); err != nil {
+		t.Fatalf("extractArchive failed: %v", err)
+	}
+
+	for _, name := range []string{"...And Justice for All.txt", filepath.Join("..hidden", "a.txt")} {
+		if _, err := os.Stat(filepath.Join(destDir, name)); err != nil {
+			t.Errorf("expected %q to be extracted: %v", name, err)
+		}
+	}
+	for _, name := range []string{"evil.txt", "evil2.txt"} {
+		if _, err := os.Stat(filepath.Join(tempDir, name)); !os.IsNotExist(err) {
+			t.Errorf("entry %q escaped the destination directory", name)
+		}
+	}
+}
+
 // createTestZip creates a test zip file with sample content
 func createTestZip(path string) error {
 	zipFile, err := os.Create(path)
