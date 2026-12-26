@@ -1665,7 +1665,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   String _signature(DownloaderConfig config) {
-    return config.toJson().toString();
+    // The API card saves on its own, and that must not reset text typed in the
+    // other settings.
+    return (config.toJson()..remove('api')).toString();
   }
 
   String _startSignature(StartConfig config) {
