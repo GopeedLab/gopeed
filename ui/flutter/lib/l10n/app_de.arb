@@ -60,6 +60,8 @@
   "autoTorrentEnable": "BT-Aufgaben automatisch aus .torrent-Dateien erstellen",
   "autoTorrentDeleteAfterDownload": ".torrent-Datei nach BT-Aufgabenerstellung löschen",
   "autoDeleteMissingFileTasks": "Fehlende Dateiaufgaben automatisch löschen",
+  "autoCloseWhenAllTasksDone": "Beenden, wenn alle Downloads abgeschlossen sind",
+  "autoCloseWhenAllTasksDoneDescription": "Gilt nur für diese Sitzung. Der Schalter wird beim Neustart von Gopeed zurückgesetzt.",
   "items": "{count} Artikel",
   "subscribeTracker": "Abonnement-Tracker",
   "subscribeFail": "Anmeldung fehlgeschlagen. Bitte überprüfen Sie das Netzwerk oder versuchen Sie es später erneut",

@@ -63,6 +63,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       ref.watch(appPlatformControllerProvider);
       ref.watch(appDeepLinkControllerProvider);
       ref.watch(appNotificationControllerProvider);
+      ref.watch(appAutoShutdownControllerProvider);
     }
     // Keep the nested Navigator mounted even while the runtime is starting.
     return widget.child;
