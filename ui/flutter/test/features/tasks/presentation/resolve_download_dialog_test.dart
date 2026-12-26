@@ -11,6 +11,7 @@ import 'package:gopeed/api/model/resolve_result.dart';
 import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/capabilities/capability_rpc.dart';
 import 'package:gopeed/core/capabilities/gopeed_capability.dart';
+import 'package:gopeed/features/tasks/application/download_progress_submission.dart';
 import 'package:gopeed/features/tasks/application/pending_download.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/resolve_download_dialog.dart';
 import 'package:gopeed/features/tasks/presentation/widgets/resolve_file_tree.dart';
@@ -35,6 +36,7 @@ Future<void> open(
   List<PendingDownload> sources,
   CapabilityRegistry registry, {
   ValueChanged<bool>? onClose,
+  FutureOr<void> Function(List<DownloadSubmission>)? onSubmissionCompleted,
   double width = 900,
 }) async {
   tester.view.physicalSize = Size(width, 800);
@@ -52,6 +54,7 @@ Future<void> open(
               context,
               sources: sources,
               service: GopeedService(LocalCapabilityInvoker(registry)),
+              onSubmissionCompleted: onSubmissionCompleted,
             );
             onClose?.call(result);
           },
@@ -105,6 +108,39 @@ void main() {
       expect(submitted?.reqs?.single.opts?.name, initialName.isEmpty ? 'meeting-notes.pdf' : 'meeting-notes.txt');
     });
   }
+
+  testWidgets('rename after a failed create is resubmitted on retry', (tester) async {
+    final source = PendingDownload(
+      id: 'report',
+      request: Request(url: 'https://example.com/download'),
+      options: Options(),
+    );
+    final batches = <CreateTaskBatch>[];
+    var fail = true;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.resolve, (_) => resolved('first.pdf'))
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        batches.add(batch);
+        if (fail) throw StateError('temporary failure');
+        return CreateTaskBatchResult(taskIds: ['task']);
+      });
+    await open(tester, [source], registry);
+
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(source.created, isFalse);
+    expect(batches.single.reqs!.single.opts!.name, isEmpty);
+
+    fail = false;
+    await tester.enterText(find.byKey(const ValueKey('resolve-rename-input')), 'second.pdf');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(source.created, isTrue);
+    expect(batches, hasLength(2));
+    expect(batches.last.reqs!.single.opts!.name, 'second.pdf');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('cancel releases a ready preview resource', (tester) async {
     final released = <String>[];
@@ -457,6 +493,58 @@ void main() {
     expect(closed, isTrue);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('partial failure retry keeps the full submission plan for progress decisions', (tester) async {
+    final groupSource = pending('group')
+      ..result = ResolveResult(
+        res: Resource(
+          name: 'bundle',
+          files: [FileInfo(name: 'a.txt'), FileInfo(name: 'b.txt')],
+        ),
+      )
+      ..selected.addAll([0, 1]);
+    final singleSource = pending('single')
+      ..result = ResolveResult(
+        id: 'single-rid',
+        res: Resource(files: [FileInfo(name: 'single.txt')]),
+      )
+      ..selected.add(0);
+    var failSingle = true;
+    final submittedGroups = <bool>[];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.createTaskBatch, (batch) {
+        submittedGroups.add(batch.group);
+        if (!batch.group && failSingle) throw StateError('partial failure');
+        return CreateTaskBatchResult(
+          taskIds: batch.group ? ['member-a', 'member-b'] : ['single-task'],
+          parentId: batch.group ? 'group-parent' : null,
+        );
+      });
+    List<DownloadSubmission>? completed;
+    await open(
+      tester,
+      [groupSource, singleSource],
+      registry,
+      onSubmissionCompleted: (plan) => completed = plan,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(completed, isNull);
+    expect(groupSource.created, isTrue);
+    expect(singleSource.created, isFalse);
+
+    failSingle = false;
+    await tester.tap(find.byKey(const ValueKey('resolve-create-button')));
+    await tester.pumpAndSettle();
+    expect(submittedGroups, [true, false, false]);
+    expect(completed, hasLength(2));
+    expect(completed!.every((batch) => batch.result != null), isTrue);
+    expect(
+      downloadProgressTargetForSubmission([for (final batch in completed!) batch.progressSubmission]),
+      isNull,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }
 
 bool typeFilterActive(WidgetTester tester, String filter) {
@@ -473,4 +561,6 @@ bool typeFilterActive(WidgetTester tester, String filter) {
               .decoration
           as BoxDecoration;
   return decoration.color != null;
+
+
 }

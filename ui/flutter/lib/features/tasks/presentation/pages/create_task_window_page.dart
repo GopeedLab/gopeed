@@ -39,6 +39,8 @@ import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../util/util.dart';
+import '../../application/download_progress_submission.dart';
+import '../../application/download_progress_window_controller.dart';
 import '../../application/pending_create_task.dart';
 import '../../application/pending_download.dart';
 import '../../application/task_list_navigation.dart';
@@ -54,6 +56,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
     this.windowController,
     this.initialTask,
     this.browserPanel,
+    this.source = CreateTaskSource.manual,
     this.onClose,
     this.modal = false,
   });
@@ -61,6 +64,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
   final multi_window.WindowController? windowController;
   final CreateTask? initialTask;
   final BrowserPanel? browserPanel;
+  final CreateTaskSource source;
   final ValueChanged<bool>? onClose;
   final bool modal;
 
@@ -151,10 +155,14 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   String _fileDataUri = '';
   bool _programmaticUrlChange = false;
   String _lastUrlText = '';
+  late CreateTaskSource _source;
+
+  CreateTaskSource get source => _source;
 
   @override
   void initState() {
     super.initState();
+    _source = widget.source;
     _browserPanel = widget.browserPanel;
     _navigation = ref.read(appCapabilitiesProvider).navigation;
     _urlController.addListener(_handleUrlChanged);
@@ -163,7 +171,10 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       if (!mounted) return;
       final pending = ref.read(pendingCreateTaskProvider);
       final task = widget.initialTask ?? pending?.task;
-      if (widget.initialTask == null) _browserPanel = pending?.panel;
+      if (widget.initialTask == null) {
+        _browserPanel = pending?.panel;
+        if (pending != null) _source = pending.source;
+      }
       _applyInitialTask(task);
       if (widget.initialTask == null) {
         ref.read(pendingCreateTaskProvider.notifier).clear();
@@ -176,6 +187,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
           ref.read(pendingCreateTaskProvider.notifier).clear();
           unawaited(_closeBrowserPanel());
           _browserPanel = next.panel;
+          _source = next.source;
           _applyInitialTask(next.task);
         });
       }
@@ -945,6 +957,14 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     }
   }
 
+  Future<void> _openProgressForSubmission(List<DownloadProgressSubmission> submissions) async {
+    try {
+      await ref.read(downloadProgressWindowControllerProvider.notifier).submissionSucceeded(submissions);
+    } catch (error) {
+      debugPrint('Unable to open download progress window: $error');
+    }
+  }
+
   Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
     unawaited(_saveRecentDownloadDirectory());
@@ -1115,11 +1135,13 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       ];
       final service = ref.read(gopeedServiceProvider);
       if (_directDownload) {
-        await service.createTaskBatch(
-          CreateTaskBatch(
-            reqs: [for (final source in sources) CreateTaskBatchItem(req: source.request, opts: source.options)],
-          ),
+        final batch = CreateTaskBatch(
+          reqs: [for (final source in sources) CreateTaskBatchItem(req: source.request, opts: source.options)],
         );
+        final result = await service.createTaskBatch(batch);
+        await _openProgressForSubmission([
+          DownloadProgressSubmission(group: false, topLevelCount: batch.reqs?.length ?? 0, result: result),
+        ]);
         await _finishCreation(session);
         return;
       }
@@ -1134,6 +1156,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
             _completedSubmissionCounts.update(source.request.url, (count) => count + 1, ifAbsent: () => 1);
           }
         },
+        onSubmissionCompleted: (plan) =>
+            _openProgressForSubmission([for (final batch in plan) batch.progressSubmission]),
       );
       if (!mounted || session != _createSession || !created) return;
       await _finishCreation(session);

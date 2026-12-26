@@ -3,7 +3,7 @@
   "cancelDownload": "Cancel Download",
   "downloadProgressWindow": "Download progress window",
   "downloadProgressTitle": "Download progress",
-  "downloadProgressWindowDescription": "Automatically open a progress window only for downloads captured from the browser. Closing it keeps the download running.",
+  "downloadProgressWindowDescription": "Automatically open a progress window for downloads started from Gopeed or captured from the browser. Closing it keeps the download running.",
   "@@locale": "en",
   "label": "English",
   "error": "Error",
@@ -61,6 +61,8 @@
   "autoTorrentEnable": "Auto create BT tasks from .torrent files",
   "autoTorrentDeleteAfterDownload": "Delete .torrent file after BT task creation",
   "autoDeleteMissingFileTasks": "Auto delete missing file tasks",
+  "autoCloseWhenAllTasksDone": "Quit when all downloads finish",
+  "autoCloseWhenAllTasksDoneDescription": "Applies only to this session. The switch resets when you restart Gopeed.",
   "items": "{count} items",
   "@items": {
     "placeholders": {

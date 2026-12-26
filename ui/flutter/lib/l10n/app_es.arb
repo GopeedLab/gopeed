@@ -61,6 +61,8 @@
   "autoTorrentEnable": "Crear automáticamente tareas BT desde archivos .torrent",
   "autoTorrentDeleteAfterDownload": "Eliminar archivo .torrent después de crear tarea BT",
   "autoDeleteMissingFileTasks": "Eliminar automáticamente tareas con archivos faltantes",
+  "autoCloseWhenAllTasksDone": "Cerrar cuando terminen todas las descargas",
+  "autoCloseWhenAllTasksDoneDescription": "Se aplica solo a esta sesión. El interruptor se restablece al reiniciar Gopeed.",
   "items": "{count} elementos",
   "subscribeTracker": "Suscribirse al Tracker",
   "subscribeFail": "Suscripción fallida, por favor verifica la red o intenta más tarde",

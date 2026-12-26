@@ -3,6 +3,7 @@ import 'capability_rpc.dart';
 abstract final class NavigationMethods {
   static const panelEvent = RpcMethod<Map<String, dynamic>, bool>('navigation.createPanel.event');
   static const showDownloadingTasks = RpcMethod<RpcUnit, RpcUnit>('navigation.tasks.downloading');
+  static const openDownloadProgress = RpcMethod<String, bool>('navigation.downloadProgress.open');
 }
 
 class AppNavigationService {
@@ -18,4 +19,7 @@ class AppNavigationService {
   Future<void> showDownloadingTasks() async {
     await _invoker.invoke(NavigationMethods.showDownloadingTasks, const RpcUnit());
   }
+
+  Future<bool> openDownloadProgress(String taskId) =>
+      _invoker.invoke(NavigationMethods.openDownloadProgress, taskId);
 }

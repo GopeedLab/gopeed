@@ -60,6 +60,8 @@
   "autoTorrentEnable": ".torrent ファイルから BT タスクを自動作成",
   "autoTorrentDeleteAfterDownload": "BT タスク作成後に .torrent ファイルを削除",
   "autoDeleteMissingFileTasks": "ファイルが存在しないタスクを自動削除",
+  "autoCloseWhenAllTasksDone": "すべてのダウンロード完了後にアプリを終了",
+  "autoCloseWhenAllTasksDoneDescription": "このセッションにのみ適用されます。Gopeed を再起動すると、このスイッチはリセットされます。",
   "items": "{count} 件",
   "subscribeTracker": "トラッカーを購読",
   "subscribeFail": "購読に失敗しました。ネットワークを確認して、もう一度お試しください",
