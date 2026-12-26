@@ -221,6 +221,22 @@ func TestResolveURLQueryNotInherited(t *testing.T) {
 	}
 }
 
+func TestResolveURLColonInFirstSegment(t *testing.T) {
+	base := mustURL(t, "https://cdn.example.com/live/index.m3u8")
+	tests := map[string]string{
+		"10:00:00.ts":                    "https://cdn.example.com/live/10:00:00.ts",
+		"2024-01-01T10:00:00.ts?token=1": "https://cdn.example.com/live/2024-01-01T10:00:00.ts?token=1",
+		"10:00/seg-1.ts":                 "https://cdn.example.com/live/10:00/seg-1.ts",
+		"/rec/10:00:00.ts":               "https://cdn.example.com/rec/10:00:00.ts",
+		"https://other.example.com/1.ts": "https://other.example.com/1.ts",
+	}
+	for ref, want := range tests {
+		if got := resolveURL(base, ref); got != want {
+			t.Errorf("resolveURL(%q) = %s, want %s", ref, got, want)
+		}
+	}
+}
+
 func TestDeriveOutputName(t *testing.T) {
 	media := &Media{}
 	if got := DeriveOutputName("https://cdn.example.com/ts2/a/index-v1-a1.m3u8", media); got != "index-v1-a1.ts" {
