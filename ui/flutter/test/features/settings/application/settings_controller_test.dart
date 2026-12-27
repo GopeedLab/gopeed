@@ -70,6 +70,37 @@ void main() {
     expect(saved?.extra.deviceId, 'existing-client');
   });
 
+  test('settings save keeps the API config saved after the page was loaded', () async {
+    var backend = DownloaderConfig();
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
+      ..bind(GopeedMethods.putConfig, (config) {
+        backend = DownloaderConfig.fromJson(config.toJson());
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final loaded = await container.read(settingsControllerProvider.future);
+    final draft = DownloaderConfig.fromJson(loaded.config.toJson());
+
+    // Starting the API server writes its config without going through the page.
+    backend.api
+      ..enable = true
+      ..mcpEnable = true
+      ..address = '127.0.0.1:4321'
+      ..token = 'secret';
+    draft.githubMirror.enabled = !draft.githubMirror.enabled;
+    await container.read(settingsControllerProvider.notifier).save(draft);
+
+    expect(backend.githubMirror.enabled, draft.githubMirror.enabled);
+    expect(backend.api.enable, isTrue);
+    expect(backend.api.mcpEnable, isTrue);
+    expect(backend.api.address, '127.0.0.1:4321');
+    expect(backend.api.token, 'secret');
+    final state = container.read(settingsControllerProvider).requireValue;
+    expect(state.config.api.token, 'secret');
+  });
+
   test('protocol edits use a single full PUT and reload backend-owned tracker results', () async {
     final backend = DownloaderConfig();
     final puts = <DownloaderConfig>[];
