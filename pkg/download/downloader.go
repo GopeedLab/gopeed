@@ -313,7 +313,9 @@ func (d *Downloader) Setup() error {
 				if uploader, ok := task.fetcher.(fetcher.Uploader); ok {
 					if err := uploader.Upload(); err != nil {
 						d.Logger.Error().Err(err).Msgf("task upload failed, task id: %s", task.ID)
+						return
 					}
+					go d.watch(task, task.fetcher)
 				}
 			}()
 		}
@@ -2172,6 +2174,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}
 	watcher := &taskWatcher{fetcher: f, done: make(chan struct{})}
 	d.watchedTasks.Store(task.ID, watcher)
+	uploading := task.Uploading
 	task.lock.Unlock()
 	defer func() {
 		d.watchedTasks.CompareAndDelete(task.ID, watcher)
@@ -2179,7 +2182,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}()
 
 	// wait task upload done
-	if task.Uploading {
+	if uploading {
 		if uploader, ok := f.(fetcher.Uploader); ok {
 			go func() {
 				err := uploader.WaitUpload()
