@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -2202,6 +2203,28 @@ func TestDetermineFirstPartPath(t *testing.T) {
 					dir, tt.baseName, tt.pattern, result, expected)
 			}
 		})
+	}
+}
+
+// Volume numbers are three digits wide once a RAR set reaches 100 parts
+func TestRarThreeDigitParts(t *testing.T) {
+	tempDir := t.TempDir()
+	var parts []string
+	for i := 1; i <= 101; i++ {
+		part := filepath.Join(tempDir, fmt.Sprintf("archive.part%03d.rar", i))
+		if err := os.WriteFile(part, []byte("test"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		parts = append(parts, part)
+	}
+
+	info := getArchivePartInfo(parts[100])
+	if info.FirstPartPath != parts[0] {
+		t.Errorf("FirstPartPath = %q, want %q", info.FirstPartPath, parts[0])
+	}
+	files := NewDownloader(nil).collectMultiPartFiles(parts[0])
+	if !slices.Equal(files, parts) {
+		t.Errorf("collectMultiPartFiles() = %d files, want %d", len(files), len(parts))
 	}
 }
 

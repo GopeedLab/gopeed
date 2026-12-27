@@ -410,10 +410,12 @@ func determineFirstPartPath(dir, baseName, pattern string) string {
 		// 7z multi-part: first part is .7z.001
 		return filepath.Join(dir, baseName+".001")
 	case strings.Contains(pattern, `.part`):
-		// RAR new style: first part is .part01.rar or .part1.rar
-		// Try both single and double digit formats
-		if _, err := os.Stat(filepath.Join(dir, baseName+".part1.rar")); err == nil {
-			return filepath.Join(dir, baseName+".part1.rar")
+		// RAR new style: first part is .part1.rar, .part01.rar or .part001.rar,
+		// padded to the width of the volume count
+		for _, suffix := range []string{".part1.rar", ".part001.rar"} {
+			if _, err := os.Stat(filepath.Join(dir, baseName+suffix)); err == nil {
+				return filepath.Join(dir, baseName+suffix)
+			}
 		}
 		return filepath.Join(dir, baseName+".part01.rar")
 	case strings.Contains(pattern, `.r(`):

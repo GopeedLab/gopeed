@@ -3403,11 +3403,14 @@ func (d *Downloader) collectRarNewStyleFiles(dir, baseName string) []string {
 	for {
 		singleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%d.rar", partNum))
 		doubleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%02d.rar", partNum))
+		tripleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%03d.rar", partNum))
 
 		if _, err := os.Stat(singleDigitPath); err == nil {
 			files = append(files, singleDigitPath)
 		} else if _, err := os.Stat(doubleDigitPath); err == nil {
 			files = append(files, doubleDigitPath)
+		} else if _, err := os.Stat(tripleDigitPath); err == nil {
+			files = append(files, tripleDigitPath)
 		} else {
 			break
 		}
