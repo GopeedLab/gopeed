@@ -662,7 +662,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       onChanged: (value) => _mutateConfig((next) {
                         next.protocolConfig.http.maxRetries = value
                             ? HttpConfig.unlimitedMaxRetries
-                            : HttpConfig.defaultMaxRetries;
+                            : _boundedInt(
+                                _httpMaxRetriesController,
+                                fallback: HttpConfig.defaultMaxRetries,
+                                min: 0,
+                                max: 100,
+                              );
                       }),
                     ),
                   ),
