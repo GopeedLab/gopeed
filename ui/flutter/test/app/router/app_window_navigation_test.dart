@@ -329,6 +329,38 @@ void main() {
     variant: TargetPlatformVariant({TargetPlatform.macOS}),
   );
 
+  testWidgets(
+    'create task source round-trips through the route and forwarded requests',
+    (tester) async {
+      await mount(tester);
+      await AppRouter.openCreateTask(
+        createTask: CreateTask(req: Request(url: 'https://example.com/first.zip')),
+        source: CreateTaskSource.clipboard,
+      );
+      await tester.pumpAndSettle();
+      final page = find.byType(CreateTaskWindowPage);
+      expect(tester.widget<CreateTaskWindowPage>(page).source, CreateTaskSource.clipboard);
+      final state = tester.state(page);
+      expect((state as dynamic).source, CreateTaskSource.clipboard);
+
+      await AppRouter.openCreateTask(
+        createTask: CreateTask(req: Request(url: 'https://example.com/second.zip')),
+        source: CreateTaskSource.deepLink,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.state(page), same(state));
+      expect((state as dynamic).source, CreateTaskSource.deepLink);
+      expect(
+        tester.widget<AppTextField>(find.byKey(const ValueKey('create-task-url-input'))).controller!.text,
+        'https://example.com/second.zip',
+      );
+      await tester.tap(find.byKey(const ValueKey('create-task-cancel-button')));
+      await tester.pumpAndSettle();
+      await unmount(tester);
+    },
+    variant: TargetPlatformVariant({TargetPlatform.macOS}),
+  );
+
   testWidgets('cancel returns to the section underneath the modal', (tester) async {
     await mount(tester);
     final router = GoRouter.of(AppRouter.rootNavigatorKey.currentContext!);

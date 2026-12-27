@@ -39,11 +39,30 @@ void main() {
     ).toRaw();
     final decoded = jsonDecode(raw) as Map<String, dynamic>;
 
-    expect(decoded.keys, containsAll(<String>['type', 'createTask']));
-    expect(decoded.keys, hasLength(2));
+    expect(decoded.keys, containsAll(<String>['type', 'createTask', 'source']));
+    expect(decoded.keys, hasLength(3));
+    expect(decoded['source'], 'manual');
     expect(decoded, isNot(contains('apiToken')));
     expect(decoded, isNot(contains('theme')));
     expect(decoded, isNot(contains('createHistory')));
+  });
+
+  test('create-task payload round-trips every source and falls back to manual', () {
+    for (final source in CreateTaskSource.values) {
+      final payload = AppWindowPayload.createTask(
+        createTask: {
+          'req': {'url': 'https://example.com/file.zip'},
+        },
+        source: source,
+      );
+      final decoded = AppWindowPayload.fromRaw(payload.toRaw());
+      expect(decoded.type, AppWindowType.createTask);
+      expect(decoded.source, source);
+    }
+    expect(AppWindowPayload.fromRaw(AppWindowPayload.createTask().toRaw()).source, CreateTaskSource.manual);
+    for (final raw in [jsonEncode({'type': 'create_task'}), jsonEncode({'type': 'create_task', 'source': 'unknown'})]) {
+      expect(AppWindowPayload.fromRaw(raw).source, CreateTaskSource.manual);
+    }
   });
 
   test('create-task payload preserves nested browser request parameters', () {

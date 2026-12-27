@@ -60,6 +60,8 @@
   "autoTorrentEnable": "Tự động tạo nhiệm vụ BT từ file .torrent",
   "autoTorrentDeleteAfterDownload": "Xóa file .torrent sau khi tạo nhiệm vụ BT",
   "autoDeleteMissingFileTasks": "Tự động xóa tác vụ có tệp bị thiếu",
+  "autoCloseWhenAllTasksDone": "Thoát khi tất cả lượt tải xuống hoàn tất",
+  "autoCloseWhenAllTasksDoneDescription": "Chỉ áp dụng cho phiên này. Công tắc sẽ được đặt lại khi bạn khởi động lại Gopeed.",
   "items": "{count} mục",
   "subscribeTracker": "Theo dõi Tracker",
   "subscribeFail": "Theo dõi thất bại, vui lòng kiểm tra kết nối mạng hoặc thử lại sau",

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../api/model/downloader_config.dart';
 import '../../../../app/application/app_appearance_controller.dart';
+import '../../../../app/application/app_auto_shutdown_controller.dart';
 import '../../../../app/application/app_platform_controller.dart';
 import '../../../../app/application/app_runtime_controller.dart';
 import '../../../../app/application/location_keep_alive.dart';
@@ -40,6 +41,7 @@ import '../../../home/presentation/widgets/primary_rail.dart';
 import '../../application/settings_controller.dart';
 import '../widgets/app_update_dialog.dart';
 import '../widgets/download_categories_setting.dart';
+import '../widgets/http_header_rules_setting.dart';
 import '../widgets/mcp_agent_setup.dart';
 import '../widgets/settings_language_select.dart';
 import '../widgets/settings_startup_window_select.dart';
@@ -575,6 +577,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       onChanged: (value) => _mutateConfig((next) => next.autoDeleteMissingFileTasks = value),
                     ),
                   ),
+                  if (Util.isDesktop())
+                    SettingsItem(
+                      key: const ValueKey('auto-close-when-all-tasks-done'),
+                      title: context.l10n.autoCloseWhenAllTasksDone,
+                      subtitle: context.l10n.autoCloseWhenAllTasksDoneDescription,
+                      child: shad.Switch(
+                        key: const ValueKey('auto-close-when-all-tasks-done-switch'),
+                        value: ref.watch(autoShutdownSessionProvider),
+                        onChanged: (value) => ref.read(autoShutdownSessionProvider.notifier).setEnabled(value),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -589,6 +602,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     child: _TextSettingControl(
                       fieldKey: const ValueKey('http-user-agent-input'),
                       controller: _httpUserAgentController,
+                    ),
+                  ),
+                  SettingsItem(
+                    title: context.l10n.httpHeaderRules,
+                    subtitle: context.l10n.httpHeaderRulesDescription,
+                    child: HttpHeaderRulesControl(
+                      rules: config.httpHeaderRules,
+                      onChanged: (rules) => _mutateConfig((next) => next.httpHeaderRules = rules),
                     ),
                   ),
                   SettingsItem(

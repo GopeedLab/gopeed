@@ -60,6 +60,8 @@
   "autoTorrentEnable": "Buat tugas BT secara otomatis dari file .torrent",
   "autoTorrentDeleteAfterDownload": "Hapus file .torrent setelah membuat tugas BT",
   "autoDeleteMissingFileTasks": "Otomatis hapus tugas dengan file yang hilang",
+  "autoCloseWhenAllTasksDone": "Keluar saat semua unduhan selesai",
+  "autoCloseWhenAllTasksDoneDescription": "Hanya berlaku untuk sesi ini. Sakelar ini akan direset saat Anda memulai ulang Gopeed.",
   "items": "{count} item",
   "subscribeTracker": "Berlangganan Tracker",
   "subscribeFail": "Berlangganan gagal, periksa jaringan atau coba lagi nanti",

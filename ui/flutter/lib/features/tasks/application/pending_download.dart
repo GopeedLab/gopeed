@@ -12,6 +12,7 @@ import '../../../api/model/resolve_result.dart';
 import '../../../api/model/resolve_task.dart';
 import '../../../core/capabilities/gopeed_capability.dart';
 import 'download_options.dart';
+import 'download_progress_submission.dart';
 
 /// IDs identify sources within one preview and are never sent as group IDs.
 class PendingDownload {
@@ -252,7 +253,6 @@ class PendingDownload {
     ];
     final skipAutoCategorize = options.skipAutoCategorize || resourceName.isNotEmpty || files.length > 1;
     final httpUrl = RegExp(r'^https?:', caseSensitive: false);
-    final captureSession = request.labels?[Request.browserCaptureLabel];
     return indexes.map((index) {
       final file = files[index];
       final member = Options.fromJson(options.toJson());
@@ -267,9 +267,6 @@ class PendingDownload {
       final req = Request.fromJson((file.req ?? request).toJson());
       if (selection != null || _configured.contains(index)) {
         (req.extension ??= RequestExtension()).options = selection?.values ?? {};
-      }
-      if (captureSession != null) {
-        req.labels = {...?req.labels, Request.browserCaptureLabel: captureSession};
       }
       member.size = file.size > 0 && httpUrl.hasMatch(req.url) ? file.size : 0;
       if (RegExp(r'^(ftps?|ftpes):', caseSensitive: false).hasMatch(req.url)) {
@@ -292,14 +289,42 @@ class DownloadSubmission {
   DownloadSubmission({required this.sources, required this.request});
 
   final List<PendingDownload> sources;
-  final CreateTaskBatch request;
+  CreateTaskBatch request;
+  CreateTaskBatchResult? result;
+
+  bool get created => sources.every((source) => source.created);
+
+  DownloadProgressSubmission get progressSubmission => DownloadProgressSubmission(
+    group: request.group,
+    topLevelCount: request.reqs?.length ?? 0,
+    result: result,
+  );
+
+  /// Rebuilds the request from the current form while keeping the initial
+  /// batch/single decision and results that were already created.
+  void refreshRequest() {
+    if (created) return;
+    final group = request.group;
+    if (group) {
+      final source = sources.single;
+      request = CreateTaskBatch(
+        group: true,
+        groupName: source.options.name.isNotEmpty ? source.options.name : source.result!.res.name.trim(),
+        opts: source.options,
+        reqs: source.creationItems(),
+      );
+    } else {
+      request = CreateTaskBatch(reqs: [for (final source in sources) ...source.creationItems()]);
+    }
+  }
 
   Future<void> submit(GopeedService service) async {
+    result = null;
     for (final source in sources) {
       source.createError = null;
     }
     try {
-      await service.createTaskBatch(request);
+      result = await service.createTaskBatch(request);
       for (final source in sources) {
         source.created = true;
         await source._releasePreview(service);

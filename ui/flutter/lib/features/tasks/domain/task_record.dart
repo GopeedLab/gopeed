@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as path;
 
 import '../../../api/model/resource.dart' as api_resource;
-import '../../../api/model/request.dart';
 import '../../../api/model/task.dart' as api_task;
 import '../../../core/icons/gopeed_icons.dart';
 import '../../../core/utils/byte_size_formatter.dart';
@@ -106,7 +105,6 @@ class TaskRecord {
     this.updatedAt,
     this.remainingSeconds,
     this.waiting = false,
-    this.browserCaptureSession,
   }) : assert(!uploading || uploadSpeed != null);
 
   final String id;
@@ -133,7 +131,6 @@ class TaskRecord {
   final DateTime? updatedAt;
   final int? remainingSeconds;
   final bool waiting;
-  final String? browserCaptureSession;
   final List<TaskFileNode> files;
   final bool uploading;
   final bool isFolder;
@@ -179,7 +176,6 @@ class TaskRecord {
 
     return TaskRecord(
       id: task.id,
-      browserCaptureSession: task.meta.req.labels?[Request.browserCaptureLabel],
       name: fileName,
       status: status,
       error: task.error,
@@ -337,7 +333,6 @@ TaskRecord _groupRecord(api_task.TaskGroup group, List<TaskRecord> members) {
   final downloadDuration = doneAt != null && doneAt.isAfter(createdAt) ? doneAt.difference(createdAt) : null;
   return TaskRecord(
     id: group.id,
-    browserCaptureSession: members.map((task) => task.browserCaptureSession).nonNulls.firstOrNull,
     name: group.name,
     status: status,
     downloaded: _formatBytes(downloaded),
