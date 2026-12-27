@@ -393,7 +393,12 @@ func parseByteRange(value string, defaultOffset int64) *ByteRange {
 func resolveURL(baseURL *url.URL, ref string) string {
 	refURL, err := url.Parse(ref)
 	if err != nil {
-		return ref
+		// url.Parse rejects a relative path whose first segment has a colon,
+		// such as "10:00:00.ts". A leading "./" makes it unambiguous
+		// (RFC 3986 section 4.2).
+		if refURL, err = url.Parse("./" + ref); err != nil {
+			return ref
+		}
 	}
 	return baseURL.ResolveReference(refURL).String()
 }
