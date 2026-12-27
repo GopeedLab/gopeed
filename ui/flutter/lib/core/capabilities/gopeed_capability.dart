@@ -32,7 +32,7 @@ abstract final class GopeedMethods {
   static const deleteTask = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.delete');
   static const deleteTasks = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.deleteBatch');
   static const getConfig = RpcMethod<RpcUnit, DownloaderConfig>('gopeed.config.get');
-  static const putConfig = RpcMethod<DownloaderConfig, RpcUnit>('gopeed.config.put');
+  static const patchConfig = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.config.patch');
   static const installExtension = RpcMethod<InstallExtension, String>('gopeed.extension.install');
   static const getExtensions = RpcMethod<RpcUnit, List<Extension>>('gopeed.extension.list');
   static const updateExtensionSettings = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.extension.updateSettings');
@@ -96,7 +96,7 @@ class GopeedService {
 
   Future<DownloaderConfig> getConfig() => _invoker.invoke(GopeedMethods.getConfig, const RpcUnit());
 
-  Future<void> putConfig(DownloaderConfig config) async => _invoker.invoke(GopeedMethods.putConfig, config);
+  Future<void> patchConfig(Map<String, dynamic> config) async => _invoker.invoke(GopeedMethods.patchConfig, config);
 
   Future<String> installExtension(InstallExtension request) => _invoker.invoke(GopeedMethods.installExtension, request);
 

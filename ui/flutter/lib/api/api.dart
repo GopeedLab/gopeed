@@ -168,6 +168,10 @@ Future<void> putConfig(DownloaderConfig config) {
   return _parse<void>(() => _request('api/v1/config', method: 'PUT', data: config.toJson()), null);
 }
 
+Future<void> patchConfig(Map<String, dynamic> patch) {
+  return _parse<void>(() => _request('api/v1/config', method: 'PATCH', data: patch), null);
+}
+
 Future<String> installExtension(InstallExtension installExtension) {
   return _parse<String>(
     () => _request('api/v1/extensions', method: 'POST', data: installExtension.toJson()),
