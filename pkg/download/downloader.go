@@ -2008,12 +2008,22 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 	if v == nil {
 		return errors.New("config is nil")
 	}
-	next := util.DeepClone(v)
+	return d.updateConfig(func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		return util.DeepClone(v), nil
+	})
+}
+
+func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error)) error {
 	changedProtocols := []string{}
 	d.configLock.Lock()
 	if d.closed.Load() {
 		d.configLock.Unlock()
 		return errors.New("downloader is closed")
+	}
+	next, err := build(d.cfg.DownloaderStoreConfig)
+	if err != nil {
+		d.configLock.Unlock()
+		return err
 	}
 	if next.GithubMirror == nil {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)

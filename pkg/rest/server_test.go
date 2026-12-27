@@ -1581,3 +1581,19 @@ func TestLegacyExtensionHandlersMaskPasswordSettings(t *testing.T) {
 		}
 	})
 }
+
+func TestPatchConfigAcrossNativeAndHTTP(t *testing.T) {
+	doTest(func() {
+		const path = "/api/v1/config"
+		httpRequestCheckOk[any](http.MethodPatch, path, map[string]any{"downloadDir": "/chosen"})
+		var result model.Result[json.RawMessage]
+		if err := json.Unmarshal([]byte(Dispatch(http.MethodPatch, path, "", `{"maxRunning":17}`)), &result); err != nil || result.Code != model.CodeOk {
+			t.Fatalf("native PATCH failed: %v %+v", err, result)
+		}
+		httpRequestCheckOk[any](http.MethodPatch, path, map[string]any{"githubMirror": map[string]any{"enabled": false}})
+		cfg := httpRequestCheckOk[*base.DownloaderStoreConfig](http.MethodGet, path, nil)
+		if cfg.DownloadDir != "/chosen" || cfg.MaxRunning != 17 || cfg.GithubMirror.Enabled {
+			t.Fatal(cfg)
+		}
+	})
+}

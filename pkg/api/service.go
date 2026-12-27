@@ -72,6 +72,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPost, "/api/v1/mirrors/{provider}/candidates", service.mirrorCandidates),
 		newRoute(http.MethodGet, "/api/v1/config", service.getConfig),
 		newRoute(http.MethodPut, "/api/v1/config", service.putConfig),
+		newRoute(http.MethodPatch, "/api/v1/config", service.patchConfig),
 		newRoute(http.MethodPost, "/api/v1/extensions", service.installExtension),
 		newRoute(http.MethodGet, "/api/v1/extensions", service.getExtensions),
 		newRoute(http.MethodGet, "/api/v1/extensions/{identity}", service.getExtension),
@@ -382,6 +383,13 @@ func (s *Service) putConfig(ctx *Context) *Response {
 		return response
 	}
 	if err := s.Downloader.PutConfig(&config); err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
+}
+
+func (s *Service) patchConfig(ctx *Context) *Response {
+	if err := s.Downloader.PatchConfig(ctx.Body); err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newNilResponse()
