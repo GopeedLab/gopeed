@@ -62,6 +62,8 @@ class SettingsController extends AsyncNotifier<SettingsState> {
         latest.protocolConfig.bt.disableDht,
         latest.protocolConfig.bt.disablePex,
       );
+      // The API card saves its own config, so this draft can hold an older one.
+      config.api = latest.api;
       config.extra
         ..windowState = latest.extra.windowState
         ..bookmarks = latest.extra.bookmarks
