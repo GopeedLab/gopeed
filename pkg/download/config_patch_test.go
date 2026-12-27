@@ -98,3 +98,26 @@ func TestPatchConfigConcurrentWriters(t *testing.T) {
 		t.Fatalf("lost update: %+v %+v", cfg.API, cfg.Extra)
 	}
 }
+
+func TestInitServerConfigDoesNotReplaceLaterWrites(t *testing.T) {
+	d := protocolConfigDownloader(t, nil, &btProtocol.FetcherManager{})
+	d.cfg.FirstLoad = true
+	defaults := &base.DownloaderStoreConfig{MaxRunning: 12}
+	if err := d.InitServerConfig(defaults, "/fallback"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ := d.GetConfig()
+	if cfg.DownloadDir != "/fallback" || len(cfg.Categories) == 0 || cfg.MaxRunning != 12 || defaults.DownloadDir != "" {
+		t.Fatal(cfg)
+	}
+	if err := d.PatchConfig([]byte(`{"downloadDir":"/chosen","api":{"token":"new"},"maxRunning":3}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.InitServerConfig(defaults, "/fallback"); err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = d.GetConfig()
+	if cfg.DownloadDir != "/chosen" || cfg.API.Token != "new" || cfg.MaxRunning != 3 {
+		t.Fatal(cfg)
+	}
+}

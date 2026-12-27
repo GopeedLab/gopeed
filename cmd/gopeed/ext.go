@@ -33,10 +33,9 @@ func newDownloader(cmd commandOptions, coreLogs, extensionLogs io.Writer) (*down
 		return nil, err
 	}
 	if cmd.proxy != nil {
-		config, err := d.GetConfig()
+		patch, err := json.Marshal(map[string]any{"proxy": cmd.proxy})
 		if err == nil {
-			config.Proxy = cmd.proxy
-			err = d.PutConfig(config)
+			err = d.PatchConfig(patch)
 		}
 		if err != nil {
 			d.Close()

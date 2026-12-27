@@ -155,6 +155,51 @@ void main() {
     expect(backend.protocolConfig.bt.customTrackers, isEmpty);
   });
 
+  test('a background reload cannot rebase a pending edit onto another window’s directory', () async {
+    var backend = DownloaderConfig(downloadDir: '/old');
+    final refreshStarted = Completer<void>();
+    final releaseRefresh = Completer<void>();
+    final saveStarted = Completer<void>();
+    final releaseSave = Completer<void>();
+    var reads = 0;
+    final patches = <Map<String, dynamic>>[];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) async {
+        final read = ++reads;
+        if (read == 2) {
+          refreshStarted.complete();
+          await releaseRefresh.future;
+        } else if (read == 3) {
+          saveStarted.complete();
+          await releaseSave.future;
+        }
+        return DownloaderConfig.fromJson(backend.toJson());
+      })
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        patches.add(patch);
+        backend = applyConfigPatch(backend, patch);
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final draft = (await container.read(settingsControllerProvider.future)).config;
+    final controller = container.read(settingsControllerProvider.notifier);
+    backend.downloadDir = '/other-window';
+    final refresh = controller.reload(showLoading: false);
+    await refreshStarted.future;
+    final save = controller.save(draft..maxRunning = 12);
+    await saveStarted.future;
+    releaseRefresh.complete();
+    await refresh;
+    releaseSave.complete();
+    await save;
+
+    expect(patches, [
+      {'maxRunning': 12},
+    ]);
+    expect(backend.downloadDir, '/other-window');
+  });
+
   test('protocol edits use a single PATCH and reload backend-owned tracker results', () async {
     final backend = DownloaderConfig();
     final puts = <DownloaderConfig>[];

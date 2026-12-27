@@ -62,7 +62,12 @@ class SettingsController extends AsyncNotifier<SettingsState> {
 
   Future<void> reload({bool showLoading = true}) async {
     if (showLoading) state = const AsyncValue.loading();
+    // A tracker refresh must never change the baseline of a queued editor save.
+    final revision = _saveRevision;
+    await _saveTail;
+    if (!ref.mounted || revision != _saveRevision) return;
     final config = await ref.read(gopeedServiceProvider).getConfig();
+    if (!ref.mounted || revision != _saveRevision) return;
     _baseline = _editable(config);
     state = AsyncValue.data(SettingsState(config: config));
   }

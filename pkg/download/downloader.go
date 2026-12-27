@@ -2013,6 +2013,24 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 	})
 }
 
+// InitServerConfig applies startup defaults only while the store is still fresh.
+// A write that completed after the server checked IsFirstLoad takes precedence.
+func (d *Downloader) InitServerConfig(defaults *base.DownloaderStoreConfig, fallbackDir string) error {
+	return d.updateConfig(func(current *base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		if !current.FirstLoad {
+			return nil, nil
+		}
+		next := util.DeepClone(current)
+		if defaults != nil {
+			next = util.DeepClone(defaults).Merge(next)
+		}
+		if next.DownloadDir == "" {
+			next.DownloadDir = fallbackDir
+		}
+		return next.Init(), nil
+	})
+}
+
 func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error)) error {
 	changedProtocols := []string{}
 	d.configLock.Lock()
@@ -2021,7 +2039,7 @@ func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base
 		return errors.New("downloader is closed")
 	}
 	next, err := build(d.cfg.DownloaderStoreConfig)
-	if err != nil {
+	if err != nil || next == nil {
 		d.configLock.Unlock()
 		return err
 	}
