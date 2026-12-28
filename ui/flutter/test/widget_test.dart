@@ -2294,6 +2294,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mcp-agent-claude-code')));
     await tester.pumpAndSettle();
     expect(find.textContaining('claude mcp add --transport http'), findsOneWidget);
+    final atomCodeButton = find.byKey(const ValueKey('mcp-agent-atomcode'));
+    await tester.ensureVisible(atomCodeButton);
+    await tester.tap(atomCodeButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bearer ••••••••'), findsOneWidget);
+    await tester.tap(copySnippet);
+    await tester.pump();
+    expect(
+      clipboardText,
+      'atomcode mcp add --transport http --scope user gopeed http://192.168.1.20:4321/mcp \\\n'
+      "  --header 'Authorization: Bearer token'",
+    );
     await tester.tap(find.byKey(const ValueKey('close-mcp-agent-setup')));
     await tester.pumpAndSettle();
 
@@ -2548,6 +2560,7 @@ void main() {
     expect(find.byKey(const ValueKey('mcp-agent-zcode')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-deepseek-harness')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-pi')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mcp-agent-atomcode')), findsOneWidget);
     expect(find.byTooltip('DeepSeek Harness'), findsOneWidget);
     expect(find.text('Codex · MCP'), findsOneWidget);
     expect(find.text('Cursor'), findsNothing);
