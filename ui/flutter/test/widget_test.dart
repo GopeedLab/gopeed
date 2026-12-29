@@ -1820,6 +1820,9 @@ void main() {
       find.descendant(of: httpBlock, matching: find.textContaining('Each connection retries on its own.')),
       findsOneWidget,
     );
+    expect(find.text('Keep retrying'), findsOneWidget);
+    final retryDescription = find.text('Automatically retry even if all connections fail.');
+    expect(retryDescription, findsOneWidget);
     expect(tester.widget<AppTextField>(maxRetries).controller!.text, '5');
 
     await tester.ensureVisible(maxRetries);
@@ -1837,6 +1840,8 @@ void main() {
     expect(http().toJson(), isNot(contains('unlimitedRetries')));
     expect(http().toJson(), isNot(contains('maxRetryDelaySeconds')));
     expect(maxRetries, findsNothing);
+    expect(retryDescription, findsOneWidget);
+    expect(find.textContaining('Each connection retries on its own.'), findsNothing);
 
     final connections = find.byKey(const ValueKey('http-connections-input'));
     await tester.ensureVisible(connections);
