@@ -60,6 +60,7 @@ void main() {
               ],
             },
             {'name': 'enabled', 'title': 'Enabled', 'type': 'boolean', 'value': false},
+            {'name': 'token', 'title': 'Token', 'type': 'password', 'value': extensionPasswordMask},
           ],
         });
         tester.view.physicalSize = Size(width, 720);
@@ -107,6 +108,8 @@ void main() {
         final dropdowns = find.byType(shad.Select<List<Object>>);
 
         await open(extension);
+        final password = find.byWidgetPredicate((widget) => widget is EditableText && widget.obscureText);
+        expect(tester.widget<EditableText>(password).controller.text, isEmpty);
         expect(dropdowns, findsNWidgets(2));
         expect(find.text('English'), findsNothing);
         await tapItem(dropdowns.first);
@@ -125,6 +128,7 @@ void main() {
           'tracks': [0, 2],
           'quality': 720,
           'enabled': false,
+          'token': extensionPasswordMask,
         });
         for (final setting in extension.settings!) {
           setting.value = submitted![setting.name];
@@ -137,7 +141,9 @@ void main() {
         await tapItem(find.text('Main').last);
         await tapItem(find.text('Commentary').last);
         await closeList();
+        await tester.enterText(password, ' replacement ');
         await tapItem(find.text('Save'));
+        expect(submitted!['token'], ' replacement ');
         expect(submitted!['tracks'], isEmpty);
         expect(submitted!['languages'], ['en', 'zh']);
         expect(tester.takeException(), isNull);

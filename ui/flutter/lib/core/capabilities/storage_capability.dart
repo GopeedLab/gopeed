@@ -7,6 +7,8 @@ abstract final class StorageMethods {
   static const saveCreateHistory = RpcMethod<List<String>, RpcUnit>('storage.createHistory.save');
   static const removeCreateHistory = RpcMethod<String, RpcUnit>('storage.createHistory.remove');
   static const clearCreateHistory = RpcMethod<RpcUnit, RpcUnit>('storage.createHistory.clear');
+  static const getRecentDownloadDirectories = RpcMethod<RpcUnit, List<String>>('storage.recentDownloadDirectories.get');
+  static const saveRecentDownloadDirectory = RpcMethod<String, RpcUnit>('storage.recentDownloadDirectories.save');
 }
 
 class AppStorageService {
@@ -33,5 +35,16 @@ class AppStorageService {
 
   Future<void> clearCreateHistory() async {
     await _invoker.invoke(StorageMethods.clearCreateHistory, const RpcUnit());
+  }
+
+  Future<List<String>> getRecentDownloadDirectories() =>
+      _invoker.invoke(StorageMethods.getRecentDownloadDirectories, const RpcUnit());
+
+  /// Records [directory] as the most recently used download directory. Empty
+  /// values are ignored.
+  Future<void> saveRecentDownloadDirectory(String directory) async {
+    final value = directory.trim();
+    if (value.isEmpty) return;
+    await _invoker.invoke(StorageMethods.saveRecentDownloadDirectory, value);
   }
 }

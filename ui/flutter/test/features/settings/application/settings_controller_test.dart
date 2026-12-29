@@ -11,6 +11,8 @@ import 'package:gopeed/core/common/start_config.dart';
 import 'package:gopeed/core/common/api_server_state.dart';
 import 'package:gopeed/features/settings/application/settings_controller.dart';
 
+import '../../../config_patch_backend.dart';
+
 void main() {
   test('settings reload backend config after the page releases its provider', () async {
     var backendDirectory = 'D:/Initial';
@@ -48,7 +50,8 @@ void main() {
     DownloaderConfig? saved;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
-      ..bind(GopeedMethods.putConfig, (config) {
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        final config = applyConfigPatch(backend, patch);
         saved = DownloaderConfig.fromJson(config.toJson());
         return const RpcUnit();
       });
@@ -70,14 +73,142 @@ void main() {
     expect(saved?.extra.deviceId, 'existing-client');
   });
 
-  test('protocol edits use a single full PUT and reload backend-owned tracker results', () async {
+  test('settings save keeps the API config saved after the page was loaded', () async {
+    var backend = DownloaderConfig();
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        final config = applyConfigPatch(backend, patch);
+        backend = DownloaderConfig.fromJson(config.toJson());
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final loaded = await container.read(settingsControllerProvider.future);
+    final draft = DownloaderConfig.fromJson(loaded.config.toJson());
+
+    // Starting the API server writes its config without going through the page.
+    backend.api
+      ..enable = true
+      ..mcpEnable = true
+      ..address = '127.0.0.1:4321'
+      ..token = 'secret';
+    backend.downloadDir = '/from-create-window';
+    backend.maxRunning = 17;
+    draft.githubMirror.enabled = !draft.githubMirror.enabled;
+    await container.read(settingsControllerProvider.notifier).save(draft);
+
+    expect(backend.downloadDir, '/from-create-window');
+    expect(backend.maxRunning, 17);
+    expect(backend.githubMirror.enabled, draft.githubMirror.enabled);
+    expect(backend.api.enable, isTrue);
+    expect(backend.api.mcpEnable, isTrue);
+    expect(backend.api.address, '127.0.0.1:4321');
+    expect(backend.api.token, 'secret');
+    final state = container.read(settingsControllerProvider).requireValue;
+    expect(state.config.api.token, 'secret');
+  });
+
+  test('stale editor sends only changed fields across interleaved window writes', () async {
+    var backend = DownloaderConfig(downloadDir: '/old')
+      ..proxy.pwd = 'password'
+      ..protocolConfig.bt.customTrackers = ['udp://old.example:80/announce'];
+    final patches = <Map<String, dynamic>>[];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        // The other window writes after the editor's GET but before its PATCH.
+        backend
+          ..downloadDir = '/window-${patches.length}'
+          ..extra.windowState = WindowStateConfig(width: 1234, height: 800)
+          ..api.token = 'new'
+          ..proxy.usr = 'other';
+        patches.add(patch);
+        backend = applyConfigPatch(backend, patch);
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final draft = (await container.read(settingsControllerProvider.future)).config;
+    final controller = container.read(settingsControllerProvider.notifier);
+    draft.proxy.pwd = '';
+    await controller.save(draft);
+    draft.protocolConfig.bt.customTrackers.clear();
+    await controller.save(draft);
+    await controller.save(draft);
+
+    expect(patches, [
+      {
+        'proxy': {'pwd': ''},
+      },
+      {
+        'protocolConfig': {
+          'bt': {'customTrackers': []},
+        },
+      },
+    ]);
+    expect(backend.downloadDir, '/window-1');
+    expect(backend.extra.windowState.width, 1234);
+    expect(backend.api.token, 'new');
+    expect(backend.proxy.usr, 'other');
+    expect(backend.proxy.pwd, isEmpty);
+    expect(backend.protocolConfig.bt.customTrackers, isEmpty);
+  });
+
+  test('a background reload cannot rebase a pending edit onto another window’s directory', () async {
+    var backend = DownloaderConfig(downloadDir: '/old');
+    final refreshStarted = Completer<void>();
+    final releaseRefresh = Completer<void>();
+    final saveStarted = Completer<void>();
+    final releaseSave = Completer<void>();
+    var reads = 0;
+    final patches = <Map<String, dynamic>>[];
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.getConfig, (_) async {
+        final read = ++reads;
+        if (read == 2) {
+          refreshStarted.complete();
+          await releaseRefresh.future;
+        } else if (read == 3) {
+          saveStarted.complete();
+          await releaseSave.future;
+        }
+        return DownloaderConfig.fromJson(backend.toJson());
+      })
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        patches.add(patch);
+        backend = applyConfigPatch(backend, patch);
+        return const RpcUnit();
+      });
+    final container = _settingsContainer(registry);
+    addTearDown(container.dispose);
+    final draft = (await container.read(settingsControllerProvider.future)).config;
+    final controller = container.read(settingsControllerProvider.notifier);
+    backend.downloadDir = '/other-window';
+    final refresh = controller.reload(showLoading: false);
+    await refreshStarted.future;
+    final save = controller.save(draft..maxRunning = 12);
+    await saveStarted.future;
+    releaseRefresh.complete();
+    await refresh;
+    releaseSave.complete();
+    await save;
+
+    expect(patches, [
+      {'maxRunning': 12},
+    ]);
+    expect(backend.downloadDir, '/other-window');
+  });
+
+  test('protocol edits use a single PATCH and reload backend-owned tracker results', () async {
     final backend = DownloaderConfig();
     final puts = <DownloaderConfig>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
-      ..bind(GopeedMethods.putConfig, (config) {
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        final config = applyConfigPatch(backend, patch);
         puts.add(config);
-        // Simulate the backend retaining its read-only results on a full PUT.
+        // Simulate the backend retaining its read-only results on PATCH.
         backend.protocolConfig.bt.listenPort = config.protocolConfig.bt.listenPort;
         return const RpcUnit();
       });
@@ -105,7 +236,8 @@ void main() {
       var failNextSave = false;
       final registry = CapabilityRegistry(createAppCapabilityCodecs())
         ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
-        ..bind(GopeedMethods.putConfig, (config) {
+        ..bind(GopeedMethods.patchConfig, (patch) {
+          final config = applyConfigPatch(backend, patch);
           if (failNextSave) {
             failNextSave = false;
             throw StateError('offline');
@@ -136,14 +268,24 @@ void main() {
     });
   }
 
-  test('rapid full config saves run in order and keep the latest user edits', () async {
+  test('rapid config saves run in order and keep the latest user edits', () async {
     final backend = DownloaderConfig();
     final entered = Completer<void>();
     final release = Completer<void>();
     final puts = <DownloaderConfig>[];
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
-      ..bind(GopeedMethods.putConfig, (config) async {
+      ..bind(GopeedMethods.patchConfig, (patch) async {
+        final config = applyConfigPatch(backend, patch);
+        if (puts.isNotEmpty) {
+          expect(patch, {
+            'protocolConfig': {
+              'bt': {
+                'customTrackers': ['udp://custom.example:80/announce'],
+              },
+            },
+          });
+        }
         puts.add(DownloaderConfig.fromJson(config.toJson()));
         if (puts.length == 1) {
           entered.complete();
@@ -180,7 +322,8 @@ void main() {
     var attempts = 0;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(backend.toJson()))
-      ..bind(GopeedMethods.putConfig, (config) {
+      ..bind(GopeedMethods.patchConfig, (patch) {
+        final config = applyConfigPatch(backend, patch);
         if (++attempts == 1) throw StateError('offline');
         backend.protocolConfig = config.protocolConfig;
         return const RpcUnit();

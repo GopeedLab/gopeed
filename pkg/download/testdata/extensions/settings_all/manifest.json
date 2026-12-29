@@ -61,6 +61,22 @@
       "name": "booleanValued",
       "title": "boolean valued test",
       "type": "boolean"
+    },
+    {
+      "name": "password",
+      "title": "password null test",
+      "type": "password"
+    },
+    {
+      "name": "passwordDefault",
+      "title": "password default test",
+      "type": "password",
+      "value": "secret-default"
+    },
+    {
+      "name": "passwordValued",
+      "title": "password valued test",
+      "type": "password"
     }
   ]
 }

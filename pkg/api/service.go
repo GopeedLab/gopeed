@@ -61,6 +61,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPut, "/api/v1/tasks/pause", service.pauseTasks),
 		newRoute(http.MethodPut, "/api/v1/tasks/{id}/continue", service.continueTask),
 		newRoute(http.MethodPut, "/api/v1/tasks/continue", service.continueTasks),
+		newRoute(http.MethodPut, "/api/v1/tasks/{id}/finish", service.finishTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks/{id}", service.deleteTask),
 		newRoute(http.MethodDelete, "/api/v1/tasks", service.deleteTasks),
 		newRoute(http.MethodGet, "/api/v1/tasks/{id}", service.getTask),
@@ -71,6 +72,7 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodPost, "/api/v1/mirrors/{provider}/candidates", service.mirrorCandidates),
 		newRoute(http.MethodGet, "/api/v1/config", service.getConfig),
 		newRoute(http.MethodPut, "/api/v1/config", service.putConfig),
+		newRoute(http.MethodPatch, "/api/v1/config", service.patchConfig),
 		newRoute(http.MethodPost, "/api/v1/extensions", service.installExtension),
 		newRoute(http.MethodGet, "/api/v1/extensions", service.getExtensions),
 		newRoute(http.MethodGet, "/api/v1/extensions/{identity}", service.getExtension),
@@ -246,6 +248,20 @@ func (s *Service) continueTasks(ctx *Context) *Response {
 	return applyFilterAction(taskFilterFromQuery(ctx.Query), s.Downloader.Continue)
 }
 
+func (s *Service) finishTask(ctx *Context) *Response {
+	taskID := ctx.PathParam("id")
+	if taskID == "" {
+		return invalidIDResponse()
+	}
+	if err := s.Downloader.FinishTask(taskID); err != nil {
+		if errors.Is(err, download.ErrTaskNotFound) {
+			return taskNotFoundResponse()
+		}
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
+}
+
 func (s *Service) applyTaskAction(ctx *Context, action func(*download.TaskFilter) error) *Response {
 	taskID := ctx.PathParam("id")
 	if taskID == "" {
@@ -372,6 +388,13 @@ func (s *Service) putConfig(ctx *Context) *Response {
 	return newNilResponse()
 }
 
+func (s *Service) patchConfig(ctx *Context) *Response {
+	if err := s.Downloader.PatchConfig(ctx.Body); err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newNilResponse()
+}
+
 func (s *Service) installExtension(ctx *Context) *Response {
 	var request restmodel.InstallExtension
 	if response := decodeRequest(ctx.Body, &request); response != nil {
@@ -393,7 +416,7 @@ func (s *Service) installExtension(ctx *Context) *Response {
 }
 
 func (s *Service) getExtensions(_ *Context) *Response {
-	return newOKResponse(s.Downloader.GetExtensions())
+	return newOKResponse(restmodel.MaskExtensionsPasswordSettings(s.Downloader.GetExtensions()))
 }
 
 func (s *Service) getExtension(ctx *Context) *Response {
@@ -405,7 +428,7 @@ func (s *Service) getExtension(ctx *Context) *Response {
 	if err != nil {
 		return newErrorResponse(err.Error())
 	}
-	return newOKResponse(extension)
+	return newOKResponse(restmodel.MaskExtensionPasswordSettings(extension))
 }
 
 func (s *Service) updateExtensionSettings(ctx *Context) *Response {
@@ -414,7 +437,11 @@ func (s *Service) updateExtensionSettings(ctx *Context) *Response {
 	if response := decodeRequest(ctx.Body, &request); response != nil {
 		return response
 	}
-	if err := s.Downloader.UpdateExtensionSettings(identity, request.Settings); err != nil {
+	extension, err := s.Downloader.GetExtension(identity)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	if err := s.Downloader.UpdateExtensionSettings(identity, restmodel.FilterMaskedExtensionSettings(extension, request.Settings)); err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newNilResponse()

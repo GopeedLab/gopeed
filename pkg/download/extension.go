@@ -727,7 +727,11 @@ func (e *Extension) update(newExt *Extension) error {
 	e.Settings = make([]*Setting, 0, len(newExt.Settings))
 	for _, definition := range newExt.Settings {
 		setting := *definition
-		if old := previous[setting.Name]; old != nil && old.Type == setting.Type {
+		old := previous[setting.Name]
+		if old != nil && old.Type == SettingTypeString && setting.Type == SettingTypePassword && !old.Multiple {
+			// Keep existing credentials when an extension starts masking a string field.
+			setting.Value = old.Value
+		} else if old != nil && old.Type == setting.Type {
 			if setting.Multiple {
 				setting.Value = mergeMultiSetting(old, &setting)
 			} else if !old.Multiple {
@@ -798,9 +802,10 @@ type Setting = base.Setting
 type Option = base.Option
 
 const (
-	SettingTypeString  = base.SettingTypeString
-	SettingTypeNumber  = base.SettingTypeNumber
-	SettingTypeBoolean = base.SettingTypeBoolean
+	SettingTypeString   = base.SettingTypeString
+	SettingTypeNumber   = base.SettingTypeNumber
+	SettingTypeBoolean  = base.SettingTypeBoolean
+	SettingTypePassword = base.SettingTypePassword
 )
 
 // Instance inject to js context when extension script is activated
@@ -1007,7 +1012,7 @@ func tryParse(val any, settingType SettingType) any {
 		return nil
 	}
 	switch settingType {
-	case SettingTypeString:
+	case SettingTypeString, SettingTypePassword:
 		return fmt.Sprint(val)
 	case SettingTypeNumber:
 		vv, err := strconv.ParseFloat(fmt.Sprint(val), 64)

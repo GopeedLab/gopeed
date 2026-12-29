@@ -87,14 +87,16 @@ void main() {
     expect(released, isTrue);
   });
 
-  test('browser capture label reaches resolved member requests', () {
-    final captured = source('browser');
-    captured.request.labels = {Request.browserCaptureLabel: 'session-id'};
-    expect(
-      captured.creationItems().map((item) => item.req!.labels?[Request.browserCaptureLabel]),
-      everyElement('session-id'),
-    );
-    expect(source('manual').creationItems().every((item) => item.req!.labels == null), isTrue);
+  test('resolved members clone requests and preserve unrelated request labels', () {
+    final pending = source('manual');
+    pending.request.labels = const {'source': 'browser-extension'};
+    pending.files[0].req = Request(url: 'https://example.com/manual/0', labels: const {'mediaKind': 'video'});
+    pending.files[1].req = null;
+    final items = pending.creationItems();
+    expect(items, hasLength(2));
+    expect(items.first.req!.labels, const {'mediaKind': 'video'});
+    expect(items.last.req!.labels, const {'source': 'browser-extension'});
+    expect(identical(items.last.req, pending.request), isFalse);
   });
 
   test('one named extension group and all independent sources produce exactly two batches', () {

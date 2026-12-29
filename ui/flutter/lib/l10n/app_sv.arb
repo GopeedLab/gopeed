@@ -1,4 +1,6 @@
 {
+  "autoCloseWhenAllTasksDone": "Avsluta när alla hämtningar är klara",
+  "autoCloseWhenAllTasksDoneDescription": "Gäller endast för den här sessionen. Reglaget återställs när du startar om Gopeed.",
   "unableOpenDownloadProgressWindow": "Det gick inte att öppna förloppsfönstret för hämtningen",
   "cancelDownload": "Avbryt hämtningen",
   "downloadProgressWindow": "Förloppsfönster för hämtningar",

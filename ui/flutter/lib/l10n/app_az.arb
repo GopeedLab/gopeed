@@ -60,6 +60,8 @@
   "autoTorrentEnable": ".torrent fayllarından avtomatik BT tapşırığı yarat",
   "autoTorrentDeleteAfterDownload": "BT tapşırığı yaradıldıqdan sonra .torrent faylını sil",
   "autoDeleteMissingFileTasks": "Faylı tapılmayan tapşırıqları avtomatik sil",
+  "autoCloseWhenAllTasksDone": "Bütün yükləmələr bitdikdə proqramdan çıx",
+  "autoCloseWhenAllTasksDoneDescription": "Yalnız bu seans üçün keçərlidir. Gopeed yenidən başladıldıqda bu keçid sıfırlanır.",
   "items": "{count} element",
   "@items": {
     "placeholders": {

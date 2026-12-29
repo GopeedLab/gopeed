@@ -1,45 +1,29 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
-import '../../../app/application/app_runtime_controller.dart';
-import '../../../app/router/app_router.dart';
+import '../../../core/capabilities/app_capabilities.dart';
 import '../../../core/window/app_window_chrome.dart';
-import 'tasks_controller.dart';
+import 'download_progress_submission.dart';
 
-final downloadProgressWindowControllerProvider = NotifierProvider<DownloadProgressWindowController, void>(
-  DownloadProgressWindowController.new,
-);
+final downloadProgressWindowControllerProvider =
+    NotifierProvider<DownloadProgressWindowController, void>(
+      DownloadProgressWindowController.new,
+    );
 
-/// Observes the main window's task list, including tasks created by external clients.
+/// Opens the download progress window from the result of a user submission.
 class DownloadProgressWindowController extends Notifier<void> {
-  // Captures from this run can already be present in the first task snapshot.
-  final String captureSession = const Uuid().v4();
-
   @override
-  void build() {
-    if (!AppWindowChrome.supportsChildWindows) return;
-    final seen = <String>{};
-    ref.listen(tasksControllerProvider, (_, next) {
-      final tasks = next.value;
-      if (tasks == null || next.isLoading || next.hasError || tasks.lastError != null) return;
-      final newTasks = tasks.tasks
-          .where((task) => task.browserCaptureSession == captureSession && !seen.contains(task.id))
-          .toList();
-      seen.addAll(tasks.allTasks.where((task) => task.browserCaptureSession == captureSession).map((task) => task.id));
-      final enabled = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.extra.showDownloadProgressWindow;
-      if (enabled == true) {
-        for (final task in newTasks) {
-          unawaited(_open(task.id));
-        }
-      }
-    }, fireImmediately: true);
-  }
+  void build() {}
 
-  Future<void> _open(String taskId) async {
+  Future<void> submissionSucceeded(
+    List<DownloadProgressSubmission> submissions,
+  ) async {
     try {
+      if (!AppWindowChrome.supportsChildWindows) return;
+      final taskId = downloadProgressTargetForSubmission(submissions);
+      if (taskId == null) return;
+      final config = await ref.read(gopeedServiceProvider).getConfig();
+      if (config.extra.showDownloadProgressWindow != true) return;
       await openWindow(taskId);
     } catch (error) {
       debugPrint('Unable to open download progress window: $error');
@@ -48,6 +32,9 @@ class DownloadProgressWindowController extends Notifier<void> {
 
   @visibleForTesting
   Future<void> openWindow(String taskId) async {
-    await AppRouter.openDownloadProgress(taskId);
+    await ref
+        .read(appCapabilitiesProvider)
+        .navigation
+        .openDownloadProgress(taskId);
   }
 }

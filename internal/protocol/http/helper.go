@@ -380,11 +380,11 @@ func decodeFilenameParam(filename string) string {
 	// HTML-encode special characters in filenames
 	filename = unescapeHTMLEntities(filename)
 
-	// Handle RFC 2047 encoded word (=?charset?encoding?text?=)
+	// Handle RFC 2047 encoded words (=?charset?encoding?text?=)
 	if strings.HasPrefix(filename, "=?") {
 		decoder := new(mime.WordDecoder)
-		normalizedFilename := strings.Replace(filename, "UTF8", "UTF-8", 1)
-		if decoded, err := decoder.Decode(normalizedFilename); err == nil {
+		normalizedFilename := strings.ReplaceAll(filename, "=?UTF8?", "=?UTF-8?")
+		if decoded, err := decoder.DecodeHeader(normalizedFilename); err == nil && decoded != normalizedFilename {
 			return decoded
 		}
 	}

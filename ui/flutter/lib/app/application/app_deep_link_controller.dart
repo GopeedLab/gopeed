@@ -12,6 +12,7 @@ import '../../api/model/create_task.dart';
 import '../../api/model/install_extension.dart';
 import '../../api/model/request.dart';
 import '../../core/entry/app_startup_options.dart';
+import '../../core/window/app_window_payload.dart';
 import '../../core/utils/content_uri_resolver.dart';
 import '../../features/extensions/application/pending_extension_install.dart';
 import '../../util/util.dart';
@@ -114,7 +115,8 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
     await _go('/');
   }
 
-  Future<void> _openCreate(CreateTask? createTask) => AppRouter.openCreateTask(createTask: createTask);
+  Future<void> _openCreate(CreateTask? createTask) =>
+      AppRouter.openCreateTask(createTask: createTask, source: CreateTaskSource.deepLink);
 
   Future<void> _go(String route) async {
     if (Util.isDesktop()) {
@@ -138,13 +140,19 @@ class AppDeepLinkController extends AsyncNotifier<AppDeepLinkState> {
       return uri.toString();
     }
     if (uri.scheme == 'file') {
-      return Util.isWindows() ? Uri.decodeFull(uri.path.substring(1)) : uri.path;
+      return fileUriToTaskPath(uri);
     }
     if (uri.scheme == 'content' && Util.isAndroid()) {
       return ContentUriResolver.copyToCache(uri);
     }
     throw ArgumentError.value(uri, 'uri', 'Unsupported task URI scheme');
   }
+}
+
+/// Returns the plain path the backend opens, as [Uri.path] is percent-encoded.
+String fileUriToTaskPath(Uri uri) {
+  final path = Uri.decodeFull(uri.path);
+  return Util.isWindows() ? path.substring(1) : path;
 }
 
 /// Picks the actionable URI from content received through the platform share UI.

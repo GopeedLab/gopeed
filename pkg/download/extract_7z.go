@@ -4,7 +4,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/bodgit/sevenzip"
 )
@@ -45,7 +44,7 @@ func extractSevenZipMultiPart(firstPartPath string, destDir string, password str
 	extractedFiles := 0
 	for _, f := range reader.File {
 		cleanName := filepath.Clean(f.Name)
-		if strings.HasPrefix(cleanName, "..") || filepath.IsAbs(cleanName) {
+		if isUnsafeEntryPath(cleanName) {
 			continue
 		}
 		destPath := filepath.Join(destDir, cleanName)

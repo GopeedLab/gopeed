@@ -1,6 +1,7 @@
 package http
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/GopeedLab/gopeed/internal/controller"
 	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/protocol/http"
 )
@@ -387,5 +389,87 @@ func TestFetcher_ChecksumMismatch_Retry_NonRange(t *testing.T) {
 	actualHash := hex.EncodeToString(actualHasher.Sum(nil))
 	if actualHash != correctSha256 {
 		t.Fatalf("re-computed on-disk hash mismatch: got %s, want %s", actualHash, correctSha256)
+	}
+}
+
+// touchRecorder fails the test if Complete gets a file that Touch did not open.
+type touchRecorder struct {
+	controller.FileController
+	t         *testing.T
+	touched   *os.File
+	touches   int
+	completes int
+}
+
+func (c *touchRecorder) Touch(name string, size int64) (*os.File, error) {
+	file, err := c.FileController.Touch(name, size)
+	c.touched = file
+	c.touches++
+	return file, err
+}
+
+func (c *touchRecorder) Complete(file *os.File) {
+	c.completes++
+	if file != c.touched {
+		c.t.Errorf("Complete call %d got a file that was not opened by Touch", c.completes)
+	}
+	c.FileController.Complete(file)
+}
+
+// Touch prepares the file for writes from several connections, and Complete
+// undoes that. A retry that starts from scratch needs a new Touch.
+func TestFetcher_ChecksumMismatch_Retry_TouchesFileAgain(t *testing.T) {
+	corrupt := bytes.Repeat([]byte("corrupt "), 128<<10)
+	correct := bytes.Repeat([]byte("correct "), 128<<10)
+	sum := sha256.Sum256(correct)
+
+	var fixed atomic.Bool
+	server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
+		if fixed.Load() {
+			serveRangeContent(w, r, correct)
+		} else {
+			serveRangeContent(w, r, corrupt)
+		}
+	}))
+	defer server.Close()
+
+	f := buildFetcher()
+	defer f.Close()
+	recorder := &touchRecorder{FileController: f.ctl.FileController, t: t}
+	f.ctl.FileController = recorder
+	f.Meta().Opts = &base.Options{
+		Path: t.TempDir(),
+		Name: "f.bin",
+		Extra: &http.OptsExtra{
+			Connections: 4,
+			Checksum:    &http.ChecksumOption{Algorithm: "sha256", Expected: hex.EncodeToString(sum[:])},
+		},
+	}
+	if err := f.Resolve(&base.Request{URL: server.URL + "/f.bin"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Wait(); err == nil || !strings.Contains(err.Error(), "checksum mismatch") {
+		t.Fatalf("first attempt: got error %v, want a checksum mismatch", err)
+	}
+
+	fixed.Store(true)
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.touches != 2 || recorder.completes != 2 {
+		t.Errorf("got %d Touch and %d Complete calls, want 2 of each", recorder.touches, recorder.completes)
+	}
+	got, err := os.ReadFile(f.meta.SingleFilepath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, correct) {
+		t.Error("retried file differs from the source")
 	}
 }

@@ -1651,10 +1651,14 @@ void main() {
       matching: find.byType(shad.Switch),
     );
 
+    await tester.ensureVisible(settingSwitch('Extract Archives Automatically'));
+    await tester.pumpAndSettle();
     await tester.tap(settingSwitch('Extract Archives Automatically'));
     await tester.pumpAndSettle();
     expect(find.text('Delete Archives After Extraction'), findsNothing);
 
+    await tester.ensureVisible(settingSwitch('Auto create BT tasks from .torrent files'));
+    await tester.pumpAndSettle();
     await tester.tap(settingSwitch('Auto create BT tasks from .torrent files'));
     await tester.pumpAndSettle();
     expect(find.text('Delete .torrent file after BT task creation'), findsOneWidget);
@@ -2134,6 +2138,34 @@ void main() {
       'one.example:4661,two.example:4661',
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an API config change keeps text being typed in other settings', (WidgetTester tester) async {
+    await _setTestSize(tester, const Size(1024, 900));
+    final settingsController = ProxySettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+
+    final proxyPort = find.byKey(const ValueKey('proxy-port-input'));
+    await tester.enterText(proxyPort, '3128');
+    final config = DownloaderConfig.fromJson(settingsController.state.requireValue.config.toJson())..api.enable = true;
+    settingsController.state = AsyncValue.data(SettingsState(config: config));
+    await tester.pump();
+
+    expect(tester.widget<shad.TextField>(proxyPort).controller!.text, '3128');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(settingsController.state.requireValue.config.proxy.host, 'proxy.example.com:3128');
   });
 
   testWidgets('proxy and API TCP addresses use separate host and port inputs', (WidgetTester tester) async {

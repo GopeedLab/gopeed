@@ -180,6 +180,28 @@ func TestFetcherE2E_MasterTS(t *testing.T) {
 	}
 }
 
+func TestFetcherE2E_TimestampSegmentNames(t *testing.T) {
+	names := []string{"2024-01-01T10:00:00.ts", "2024-01-01T10:00:04.ts"}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/live/index.m3u8", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("#EXTM3U\n#EXTINF:4,\n" + names[0] + "\n#EXTINF:4,\n" + names[1] + "\n#EXT-X-ENDLIST\n"))
+	})
+	for _, name := range names {
+		mux.HandleFunc("/live/"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(name))
+		})
+	}
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	f := newTestFetcher(t, testConfig())
+	mustResolve(t, f, server.URL+"/live/index.m3u8", "")
+	mustRun(t, f)
+	if got, want := string(readOutput(t, f)), strings.Join(names, ""); got != want {
+		t.Errorf("merged output = %q, want %q", got, want)
+	}
+}
+
 func TestFetcherE2E_RefererEnforced(t *testing.T) {
 	page := "https://player.example.com/watch/123"
 	var playlist strings.Builder

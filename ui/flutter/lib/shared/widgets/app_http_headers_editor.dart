@@ -43,6 +43,19 @@ class AppHttpHeadersController extends ChangeNotifier {
     return headers;
   }
 
+  /// Rows that contain text, in display order. Callers can inspect duplicates
+  /// before converting to a map, where identical keys would be collapsed.
+  List<MapEntry<String, String>> toEntries() {
+    final entries = <MapEntry<String, String>>[];
+    for (final row in _rows) {
+      final name = row.name.text.trim();
+      final value = row.value.text.trim();
+      if (name.isEmpty && value.isEmpty) continue;
+      entries.add(MapEntry(name, value));
+    }
+    return entries;
+  }
+
   void add() {
     _rows.add(_HttpHeaderRowControllers());
     notifyListeners();

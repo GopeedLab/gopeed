@@ -60,6 +60,8 @@
   "autoTorrentEnable": "BT feladatok automatikus létrehozása .torrent fájlokból",
   "autoTorrentDeleteAfterDownload": ".torrent fájl törlése a BT feladat létrehozása után",
   "autoDeleteMissingFileTasks": "Hiányzó fájlokkal rendelkező feladatok automatikus törlése",
+  "autoCloseWhenAllTasksDone": "Kilépés, ha minden letöltés befejeződött",
+  "autoCloseWhenAllTasksDoneDescription": "Csak erre a munkamenetre vonatkozik. A kapcsoló a Gopeed újraindításakor visszaáll.",
   "items": "{count} elem",
   "subscribeTracker": "Nyomkövető előfizetése",
   "subscribeFail": "Az előfizetés nem sikerült, kérjük, ellenőrizze a hálózatot, vagy próbálja újra később",

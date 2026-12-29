@@ -117,6 +117,7 @@ ContinueTasks
 DeleteTasks
 GetConfig
 PutConfig
+PatchConfig
 GetExtensions
 ...
 ```
@@ -205,6 +206,18 @@ Web-only routes
 Core routes enter the Dispatcher and can be called through every transport.
 
 Web-only routes are registered only by the REST server. They do not enter the FFI/gomobile ABI and do not require empty native implementations.
+
+#### Partial configuration updates
+
+`GET /api/v1/config` reads the current configuration and `PUT` still accepts a full configuration.
+Flutter sends only edited fields via `PATCH /api/v1/config` on both native and HTTP transports.
+For example, `{"proxy":{"pwd":""},"extra":{"createHistory":[]}}` clears the proxy password and history while retaining the proxy user and window state.
+
+Go merges objects recursively under the configuration lock. Arrays replace the entire list.
+Explicit `false`, `0` and empty strings are values. A nested `null` removes a member, subject to typed defaults and validation.
+Top-level fields and protocol sections cannot be removed. Protocol-owned state is preserved.
+The backend validates and persists the merged configuration before publishing it.
+Concurrent edits to the same field use the last successful write.
 
 ### 4.3 REST server configuration and runtime state
 

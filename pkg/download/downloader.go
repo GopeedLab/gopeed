@@ -56,8 +56,9 @@ const (
 )
 
 var (
-	ErrTaskNotFound        = errors.New("task not found")
-	ErrUnSupportedProtocol = errors.New("unsupported protocol")
+	ErrTaskNotFound         = errors.New("task not found")
+	ErrUnSupportedProtocol  = errors.New("unsupported protocol")
+	ErrUnsupportedOperation = errors.New("unsupported operation")
 )
 
 type Listener func(event *Event)
@@ -312,7 +313,9 @@ func (d *Downloader) Setup() error {
 				if uploader, ok := task.fetcher.(fetcher.Uploader); ok {
 					if err := uploader.Upload(); err != nil {
 						d.Logger.Error().Err(err).Msgf("task upload failed, task id: %s", task.ID)
+						return
 					}
+					go d.watch(task, task.fetcher)
 				}
 			}()
 		}
@@ -665,6 +668,7 @@ func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err 
 		}
 	}()
 	ensureRequestRawURL(req)
+	d.applyHTTPHeaderRules(req)
 	p := newFilePreview(d)
 	defer func() {
 		if p.id == "" {
@@ -806,6 +810,7 @@ func (d *Downloader) createDirect(req *base.Request, opts *base.Options, groupID
 	}
 
 	ensureRequestRawURL(req)
+	d.applyHTTPHeaderRules(req)
 	var fetcher fetcher.Fetcher
 	fetcher, err = d.buildFetcher(req.URL)
 	if err != nil {
@@ -1138,6 +1143,59 @@ func (d *Downloader) Patch(id string, req *base.Request, opts *base.Options) err
 	// Emit outside task.lock so listeners may safely call back into Patch/Pause.
 	d.emit(EventKeyProgress, task)
 
+	return nil
+}
+
+// FinishTask stops post-download work such as BT seeding for a completed task.
+// The task stays done and keeps its files, progress and uploaded counters.
+// Finishing an already stopped task or calling it repeatedly succeeds.
+func (d *Downloader) FinishTask(id string) error {
+	task := d.GetTask(id)
+	if task == nil {
+		return ErrTaskNotFound
+	}
+
+	if err := func() error {
+		task.lock.Lock()
+		defer task.lock.Unlock()
+		if task.lifetime != nil && task.lifetime.deleted.Load() {
+			return ErrTaskNotFound
+		}
+
+		task.statusLock.Lock()
+		status := task.Status
+		f := task.fetcher
+		task.statusLock.Unlock()
+		if status != base.DownloadStatusDone {
+			return fmt.Errorf("%w: task is not done", ErrUnsupportedOperation)
+		}
+		if f == nil && task.fetcherManager != nil && task.Meta != nil && task.Meta.Req != nil {
+			if err := d.restoreTask(task); err != nil {
+				return err
+			}
+			f = task.fetcher
+		}
+		finisher, ok := f.(fetcher.Finisher)
+		if !ok {
+			return fmt.Errorf("%w: task protocol %s does not support finish", ErrUnsupportedOperation, task.Protocol)
+		}
+		if err := finisher.Finish(); err != nil {
+			return err
+		}
+
+		task.statusLock.Lock()
+		task.Uploading = false
+		task.statusLock.Unlock()
+		if task.fetcherManager != nil && task.fetcher != nil {
+			return d.saveTask(task)
+		}
+		return d.putTaskRecord(task, task.clone())
+	}(); err != nil {
+		return err
+	}
+
+	// Emit outside task.lock so listeners may safely call back into the task.
+	d.emit(EventKeyProgress, task)
 	return nil
 }
 
@@ -1763,6 +1821,7 @@ func (d *Downloader) Close() error {
 
 	closeArr := []func() error{
 		d.pauseAll,
+		d.pauseFailedTasks,
 	}
 	for _, fm := range d.cfg.FetchManagers {
 		closeArr = append(closeArr, fm.Close)
@@ -1780,6 +1839,25 @@ func (d *Downloader) Close() error {
 		}
 	}
 	return lastErr
+}
+
+// pauseFailedTasks releases the fetchers of failed tasks, which pauseAll skips.
+// A task that failed before its first start still holds its resolve data open.
+func (d *Downloader) pauseFailedTasks() (err error) {
+	for _, task := range d.tasks {
+		task.statusLock.Lock()
+		failed := task.Status == base.DownloadStatusError
+		task.statusLock.Unlock()
+		if !failed {
+			continue
+		}
+		task.lock.Lock()
+		if task.fetcher != nil {
+			err = errors.Join(err, task.fetcher.Pause())
+		}
+		task.lock.Unlock()
+	}
+	return
 }
 
 func (d *Downloader) Clear() error {
@@ -1932,17 +2010,49 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 	if v == nil {
 		return errors.New("config is nil")
 	}
-	next := util.DeepClone(v)
+	return d.updateConfig(func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		return util.DeepClone(v), nil
+	})
+}
+
+// InitServerConfig applies startup defaults only while the store is still fresh.
+// A write that completed after the server checked IsFirstLoad takes precedence.
+func (d *Downloader) InitServerConfig(defaults *base.DownloaderStoreConfig, fallbackDir string) error {
+	return d.updateConfig(func(current *base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		if !current.FirstLoad {
+			return nil, nil
+		}
+		next := util.DeepClone(current)
+		if defaults != nil {
+			next = util.DeepClone(defaults).Merge(next)
+		}
+		if next.DownloadDir == "" {
+			next.DownloadDir = fallbackDir
+		}
+		return next.Init(), nil
+	})
+}
+
+func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error)) error {
 	changedProtocols := []string{}
 	d.configLock.Lock()
 	if d.closed.Load() {
 		d.configLock.Unlock()
 		return errors.New("downloader is closed")
 	}
+	next, err := build(d.cfg.DownloaderStoreConfig)
+	if err != nil || next == nil {
+		d.configLock.Unlock()
+		return err
+	}
 	if next.GithubMirror == nil {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)
 	}
 	if err := next.GithubMirror.Validate(); err != nil {
+		d.configLock.Unlock()
+		return err
+	}
+	if err := next.ValidateHTTPHeaderRules(); err != nil {
 		d.configLock.Unlock()
 		return err
 	}
@@ -2064,6 +2174,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}
 	watcher := &taskWatcher{fetcher: f, done: make(chan struct{})}
 	d.watchedTasks.Store(task.ID, watcher)
+	uploading := task.Uploading
 	task.lock.Unlock()
 	defer func() {
 		d.watchedTasks.CompareAndDelete(task.ID, watcher)
@@ -2071,7 +2182,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}()
 
 	// wait task upload done
-	if task.Uploading {
+	if uploading {
 		if uploader, ok := f.(fetcher.Uploader); ok {
 			go func() {
 				err := uploader.WaitUpload()

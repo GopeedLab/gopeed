@@ -1384,11 +1384,14 @@ func TestDownloader_Extension_Settings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		downloader.UpdateExtensionSettings(installedExt.Identity, map[string]any{
-			"stringValued":  "valued",
-			"numberValued":  1.1,
-			"booleanValued": true,
-		})
+		if err := downloader.UpdateExtensionSettings(installedExt.Identity, map[string]any{
+			"stringValued":   "valued",
+			"numberValued":   1.1,
+			"booleanValued":  true,
+			"passwordValued": "s3cret",
+		}); err != nil {
+			t.Fatal(err)
+		}
 		rr, err := downloader.Resolve(&base.Request{
 			URL: "https://github.com/test",
 		})

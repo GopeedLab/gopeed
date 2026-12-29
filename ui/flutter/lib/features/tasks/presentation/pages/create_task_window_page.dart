@@ -7,7 +7,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart'
     show Clipboard, FilteringTextInputFormatter, TextInputAction, TextInputType, TextInputFormatter;
-import 'package:flutter/widgets.dart' as flutter show Flexible, Row;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as path;
@@ -32,12 +31,16 @@ import '../../../../shared/widgets/app_http_headers_editor.dart';
 import '../../../../shared/widgets/app_form_row.dart';
 import '../../../../shared/widgets/app_form_pair.dart';
 import '../../../../shared/widgets/app_number_input.dart';
+import '../../../../shared/services/download_directory_picker.dart';
 import '../../../../shared/widgets/app_path_picker_field.dart';
+import '../../../../shared/widgets/recent_download_directories_dropdown.dart';
 import '../../../../shared/widgets/app_text_field.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
 import '../../../../shared/widgets/app_toast.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../util/util.dart';
+import '../../application/download_progress_submission.dart';
+import '../../application/download_progress_window_controller.dart';
 import '../../application/pending_create_task.dart';
 import '../../application/pending_download.dart';
 import '../../application/task_list_navigation.dart';
@@ -53,6 +56,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
     this.windowController,
     this.initialTask,
     this.browserPanel,
+    this.source = CreateTaskSource.manual,
     this.onClose,
     this.modal = false,
   });
@@ -60,6 +64,7 @@ class CreateTaskWindowPage extends ConsumerStatefulWidget {
   final multi_window.WindowController? windowController;
   final CreateTask? initialTask;
   final BrowserPanel? browserPanel;
+  final CreateTaskSource source;
   final ValueChanged<bool>? onClose;
   final bool modal;
 
@@ -99,6 +104,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   bool _allLinksFtp = false;
   bool _hasPlainFtpLink = false;
   List<DownloadCategory> _downloadCategories = const [];
+  List<String> _recentDownloadDirectories = const [];
 
   bool _showAdvanced = false;
   int _advancedScrollRequest = 0;
@@ -149,10 +155,14 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
   String _fileDataUri = '';
   bool _programmaticUrlChange = false;
   String _lastUrlText = '';
+  late CreateTaskSource _source;
+
+  CreateTaskSource get source => _source;
 
   @override
   void initState() {
     super.initState();
+    _source = widget.source;
     _browserPanel = widget.browserPanel;
     _navigation = ref.read(appCapabilitiesProvider).navigation;
     _urlController.addListener(_handleUrlChanged);
@@ -161,7 +171,10 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       if (!mounted) return;
       final pending = ref.read(pendingCreateTaskProvider);
       final task = widget.initialTask ?? pending?.task;
-      if (widget.initialTask == null) _browserPanel = pending?.panel;
+      if (widget.initialTask == null) {
+        _browserPanel = pending?.panel;
+        if (pending != null) _source = pending.source;
+      }
       _applyInitialTask(task);
       if (widget.initialTask == null) {
         ref.read(pendingCreateTaskProvider.notifier).clear();
@@ -174,6 +187,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
           ref.read(pendingCreateTaskProvider.notifier).clear();
           unawaited(_closeBrowserPanel());
           _browserPanel = next.panel;
+          _source = next.source;
           _applyInitialTask(next.task);
         });
       }
@@ -532,24 +546,34 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AppPathPickerField.downloadDirectory(
+                          Row(
                             key: const ValueKey('create-task-directory-component'),
-                            fieldKey: const ValueKey('create-task-directory-input'),
-                            pickerKey: const ValueKey('create-task-directory-picker'),
-                            controller: _directoryController,
-                            hintText: context.l10n.chooseDownloadDirectory,
-                            onChanged: (_) {
-                              if (_asDefaultPath) {
-                                setState(() => _asDefaultPath = false);
-                              }
-                            },
-                            onDirectoryPicked: (pickedDirectory) {
-                              setState(() {
-                                _directoryManuallySet = true;
-                                _asDefaultPath = !_sameDirectory(pickedDirectory, _configuredDownloadDirectory);
-                              });
-                              _applyCategoryHighlightNow();
-                            },
+                            children: [
+                              Expanded(
+                                child: AppPathPickerField.downloadDirectory(
+                                  fieldKey: const ValueKey('create-task-directory-input'),
+                                  pickerKey: const ValueKey('create-task-directory-picker'),
+                                  controller: _directoryController,
+                                  hintText: context.l10n.chooseDownloadDirectory,
+                                  onChanged: (_) {
+                                    if (_asDefaultPath) {
+                                      setState(() => _asDefaultPath = false);
+                                    }
+                                  },
+                                  onDirectoryPicked: _applyPickedDirectory,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              RecentDownloadDirectoriesDropdown(
+                                key: const ValueKey('create-task-recent-directories'),
+                                buttonKey: const ValueKey('create-task-recent-directories-button'),
+                                browseKey: const ValueKey('create-task-recent-directories-browse'),
+                                itemKeyPrefix: 'create-task-recent-directory',
+                                directories: _recentDownloadDirectories,
+                                onSelected: _selectRecentDirectory,
+                                onBrowse: _pickDirectoryFromRecentMenu,
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 8),
                           _DirectoryOptions(
@@ -912,20 +936,36 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     await windowManager.close();
   }
 
+  /// The "save as default download directory" checkbox changes a setting, not
+  /// part of the task being submitted, so it is committed when the form is
+  /// submitted. Writing it after the tasks were created dropped it without a
+  /// word when the resolve dialog was cancelled or the creation failed.
+  Future<void> _saveDefaultDirectory(int session) async {
+    if (!_asDefaultPath || !_directoryManuallySet) return;
+    final downloadDir = _directoryController.text.trim();
+    if (downloadDir.isEmpty) return;
+    try {
+      final service = ref.read(gopeedServiceProvider);
+      if (!mounted || session != _createSession) return;
+      await service.patchConfig({'downloadDir': downloadDir});
+      if (!mounted || session != _createSession) return;
+      setState(() => _configuredDownloadDirectory = downloadDir);
+    } catch (error) {
+      if (mounted && session == _createSession) _showToast(error.toString());
+    }
+  }
+
+  Future<void> _openProgressForSubmission(List<DownloadProgressSubmission> submissions) async {
+    try {
+      await ref.read(downloadProgressWindowControllerProvider.notifier).submissionSucceeded(submissions);
+    } catch (error) {
+      debugPrint('Unable to open download progress window: $error');
+    }
+  }
+
   Future<void> _finishCreation(int session) async {
     if (!mounted || session != _createSession) return;
-    if (_asDefaultPath && _directoryManuallySet && _directoryController.text.trim().isNotEmpty) {
-      try {
-        final service = ref.read(gopeedServiceProvider);
-        final config = await service.getConfig();
-        if (!mounted || session != _createSession) return;
-        config.downloadDir = _directoryController.text.trim();
-        await service.putConfig(config);
-      } catch (error) {
-        if (mounted && session == _createSession) _showToast(error.toString());
-      }
-    }
-    if (!mounted || session != _createSession) return;
+    unawaited(_saveRecentDownloadDirectory());
     if (widget.onClose != null) {
       widget.onClose!(true);
       return;
@@ -966,6 +1006,7 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
         }
         _directDownload = config.extra.defaultDirectDownload;
         _downloadCategories = config.categories.where((category) => !category.isDeleted).toList(growable: false);
+        _recentDownloadDirectories = normalizeRecentDownloadDirectories(config.extra.recentDownloadDirectories);
       });
       _applyCategoryHighlightNow();
     } catch (_) {
@@ -1067,6 +1108,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       _draggingTorrent = false;
     });
     try {
+      await _saveDefaultDirectory(session);
+      if (!mounted || session != _createSession) return;
       unawaited(
         _saveCreateHistory(urls).catchError((Object error) {
           if (mounted && session == _createSession) _showToast(error.toString());
@@ -1090,11 +1133,13 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       ];
       final service = ref.read(gopeedServiceProvider);
       if (_directDownload) {
-        await service.createTaskBatch(
-          CreateTaskBatch(
-            reqs: [for (final source in sources) CreateTaskBatchItem(req: source.request, opts: source.options)],
-          ),
+        final batch = CreateTaskBatch(
+          reqs: [for (final source in sources) CreateTaskBatchItem(req: source.request, opts: source.options)],
         );
+        final result = await service.createTaskBatch(batch);
+        await _openProgressForSubmission([
+          DownloadProgressSubmission(group: false, topLevelCount: batch.reqs?.length ?? 0, result: result),
+        ]);
         await _finishCreation(session);
         return;
       }
@@ -1109,6 +1154,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
             _completedSubmissionCounts.update(source.request.url, (count) => count + 1, ifAbsent: () => 1);
           }
         },
+        onSubmissionCompleted: (plan) =>
+            _openProgressForSubmission([for (final batch in plan) batch.progressSubmission]),
       );
       if (!mounted || session != _createSession || !created) return;
       await _finishCreation(session);
@@ -1315,6 +1362,47 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
       selectFiles: selectFiles,
       extra: extra,
     );
+  }
+
+  /// Selecting a recent directory or picking one is an explicit directory
+  /// choice, so the task skips auto categorize and the field stays editable.
+  void _applyPickedDirectory(String pickedDirectory) {
+    final directory = pickedDirectory.trim();
+    if (directory.isEmpty) return;
+    if (_directoryController.text != directory) {
+      _directoryController.text = directory;
+    }
+    setState(() {
+      _directoryManuallySet = true;
+      _asDefaultPath = !_sameDirectory(directory, _configuredDownloadDirectory);
+    });
+    _applyCategoryHighlightNow();
+  }
+
+  void _selectRecentDirectory(String directory) => _applyPickedDirectory(directory);
+
+  Future<void> _pickDirectoryFromRecentMenu() async {
+    final pickedDirectory = await DownloadDirectoryPicker.pick(context, currentPath: _directoryController.text.trim());
+    if (!mounted || pickedDirectory == null || pickedDirectory.isEmpty) return;
+    _applyPickedDirectory(pickedDirectory);
+  }
+
+  /// Records the directory the submitted task actually uses. Storage failures
+  /// are ignored because the shortcut list is not part of the task.
+  Future<void> _saveRecentDownloadDirectory() async {
+    final directory = _directoryController.text.trim();
+    if (directory.isEmpty) return;
+    if (mounted) {
+      setState(() {
+        _recentDownloadDirectories = normalizeRecentDownloadDirectories([directory, ..._recentDownloadDirectories]);
+      });
+    }
+    try {
+      await ref.read(appStorageServiceProvider).saveRecentDownloadDirectory(directory);
+    } catch (_) {
+      // The shortcut list is not part of the task, so a storage failure must
+      // not break the submission.
+    }
   }
 
   bool _sameDirectory(String left, String right) {
@@ -1738,7 +1826,6 @@ class _DirectoryOptions extends StatelessWidget {
     final shortcutList = _DirectoryShortcuts(
       shortcuts: shortcuts,
       activeIndex: activeIndex,
-      alignEnd: !stacked,
       onSelected: onShortcutSelected,
     );
 
@@ -1758,75 +1845,41 @@ class _DirectoryOptions extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 30,
-      child: flutter.Row(
+      width: double.infinity,
+      child: Wrap(
         key: const ValueKey('create-task-directory-options-layout'),
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          toggle,
-          if (shortcuts.isNotEmpty)
-            flutter.Flexible(
-              child: Padding(padding: const EdgeInsetsDirectional.only(start: 16), child: shortcutList),
-            ),
-        ],
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: AppDesignTokens.space16,
+        runSpacing: AppDesignTokens.space8,
+        children: [toggle, if (shortcuts.isNotEmpty) shortcutList],
       ),
     );
   }
 }
 
 class _DirectoryShortcuts extends StatelessWidget {
-  const _DirectoryShortcuts({
-    required this.shortcuts,
-    required this.activeIndex,
-    required this.alignEnd,
-    required this.onSelected,
-  });
+  const _DirectoryShortcuts({required this.shortcuts, required this.activeIndex, required this.onSelected});
 
   final List<_DirectoryShortcut> shortcuts;
   final int? activeIndex;
-  final bool alignEnd;
   final ValueChanged<_DirectoryShortcut> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    if (!alignEnd) {
-      return Wrap(
-        key: const ValueKey('create-task-directory-shortcuts'),
-        spacing: AppDesignTokens.space8,
-        runSpacing: AppDesignTokens.space8,
-        children: [
-          for (final shortcut in shortcuts)
-            _DirectoryShortcutButton(
-              key: ValueKey('create-task-category-${shortcut.index}'),
-              shortcut: shortcut,
-              active: shortcut.index == activeIndex,
-              onPressed: () => onSelected(shortcut),
-            ),
-        ],
-      );
-    }
-    return SizedBox(
+    return Wrap(
       key: const ValueKey('create-task-directory-shortcuts'),
-      height: 28,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        reverse: alignEnd,
-        child: Row(
-          key: const ValueKey('create-task-directory-shortcuts-content'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final shortcut in shortcuts) ...[
-              if (shortcut.index != shortcuts.first.index) const SizedBox(width: 6),
-              _DirectoryShortcutButton(
-                key: ValueKey('create-task-category-${shortcut.index}'),
-                shortcut: shortcut,
-                active: shortcut.index == activeIndex,
-                onPressed: () => onSelected(shortcut),
-              ),
-            ],
-          ],
-        ),
-      ),
+      spacing: AppDesignTokens.space8,
+      runSpacing: AppDesignTokens.space8,
+      children: [
+        for (final shortcut in shortcuts)
+          _DirectoryShortcutButton(
+            key: ValueKey('create-task-category-${shortcut.index}'),
+            shortcut: shortcut,
+            active: shortcut.index == activeIndex,
+            onPressed: () => onSelected(shortcut),
+          ),
+      ],
     );
   }
 }
