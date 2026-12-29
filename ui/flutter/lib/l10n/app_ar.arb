@@ -400,6 +400,7 @@
   "resolvedFiles": "قائمة الملفات",
   "waitingToResolve": "بانتظار التحليل",
   "resolvingResource": "جارٍ تحليل المورد",
+  "selectedFileCount": "تم تحديد {count}",
   "resolvedFileCount": "{count, plural, =1{تم تحليل ملف واحد} =2{تم تحليل ملفين} few{تم تحليل {count} ملفات} many{تم تحليل {count} ملفًا} other{تم تحليل {count} ملف}}",
   "resolvedCategoryDirectory": "سيتم الحفظ في {path}",
   "resourceHasNoFiles": "لا يحتوي المورد على قائمة ملفات قابلة للتحديد",

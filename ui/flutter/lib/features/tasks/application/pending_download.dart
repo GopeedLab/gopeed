@@ -12,6 +12,7 @@ import '../../../api/model/resolve_result.dart';
 import '../../../api/model/resolve_task.dart';
 import '../../../core/capabilities/gopeed_capability.dart';
 import 'download_options.dart';
+import 'lazy_tree.dart';
 import 'download_progress_submission.dart';
 
 /// IDs identify sources within one preview and are never sent as group IDs.
@@ -27,6 +28,9 @@ class PendingDownload {
   String? resolveError;
   String? createError;
   final Set<int> selected = {};
+  LazyTree? tree;
+  List<FileInfo>? collected;
+  String? _lastLazyBatch;
   final downloadOptions = DownloadOptions();
   bool get hasBatchOptions => result?.id.isEmpty == true && result?.res.options?.isNotEmpty == true;
   bool hasFileOptions(int index) =>
@@ -83,15 +87,18 @@ class PendingDownload {
     rowErrors.clear();
     final changes = <Map<String, dynamic>>[];
     final keys = <int, String>{};
+    final displayIndexes = <int, int>{};
     for (final index in files.asMap().keys) {
       final overrides = Map<String, Object?>.of(downloadOptions.overrides[index] ?? {});
       final key = jsonEncode([batch, overrides]);
       if ((_confirmed[index] ?? '[{},{}]') == key) continue;
       keys[index] = key;
-      changes.add({'index': index, 'overrides': overrides});
+      final previewIndex = tree?.previewIndexes[index] ?? index;
+      displayIndexes[previewIndex] = index;
+      changes.add({'index': previewIndex, 'overrides': overrides});
     }
     previewError = null;
-    updating = changes.isNotEmpty;
+    updating = changes.isNotEmpty || (tree != null && _lastLazyBatch != jsonEncode(batch));
     if (!updating) return;
     try {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -105,7 +112,8 @@ class PendingDownload {
       final updates = <int, FileInfo>{};
       final errors = <int, String>{};
       for (final row in (output['files'] as List).cast<Map<String, dynamic>>()) {
-        final index = row['index'] as int;
+        final index = displayIndexes[row['index']];
+        if (index == null) throw StateError('Invalid preview index');
 
         if (!keys.containsKey(index) || updates.containsKey(index) || errors.containsKey(index)) {
           throw StateError('Invalid preview index');
@@ -130,6 +138,7 @@ class PendingDownload {
         if (hasFileOptions(index)) _configured.add(index);
       }
       rowErrors.addAll(errors);
+      if (tree != null) _lastLazyBatch = jsonEncode(batch);
     } catch (error) {
       if (generation == _generation && !_cancelled) previewError = error.toString();
     } finally {
@@ -153,7 +162,11 @@ class PendingDownload {
   bool resolving = false;
 
   bool get loading => result == null && resolveError == null;
-  bool get isGroup => result != null && result!.id.isEmpty && result!.res.name.trim().isNotEmpty && files.length > 1;
+  bool get isGroup =>
+      result != null &&
+      result!.id.isEmpty &&
+      result!.res.name.trim().isNotEmpty &&
+      (tree?.multiple ?? (files.length > 1));
   bool get isFtp => RegExp(r'^(ftps?|ftpes):', caseSensitive: false).hasMatch(request.url.trim());
   bool get isBt {
     if (result?.id.isEmpty == true) return false;
@@ -177,7 +190,7 @@ class PendingDownload {
   }
 
   List<FileInfo> get files => result?.res.files ?? const [];
-  bool get hasSelection => !created && result != null && selected.isNotEmpty;
+  bool get hasSelection => !created && result != null && (tree?.hasSelection ?? selected.isNotEmpty);
 
   Future<void> resolve(GopeedService service) async {
     if (_cancelled || result != null || resolving) return;
@@ -191,19 +204,36 @@ class PendingDownload {
         await _release(service, result!.id);
         return;
       }
+      final page = result!.res.lazyFiles;
+      if (page != null) {
+        final preview = result!.previewId;
+        if (preview == null || preview.isEmpty || result!.id.isNotEmpty) {
+          throw const FormatException('Invalid lazy preview');
+        }
+        tree = LazyTree(service, preview, name, page, initialLevel: result!.res.initialLevel ?? 1);
+        result!.res.files = tree!.loadedFiles;
+      }
       downloadOptions.confirmed = result!.previewId != null;
       if (downloadOptions.confirmed) {
         final batch = {
           for (final field in result!.res.options ?? const <Setting>[])
             if (field.value != null) field.name: field.value,
         };
+        if (tree != null) _lastLazyBatch = jsonEncode(batch);
         for (final i in files.asMap().keys) {
           _confirmed[i] = jsonEncode([batch, {}]);
           if (hasFileOptions(i)) _configured.add(i);
         }
       }
+      if (tree != null) return;
       selected.addAll(List.generate(files.isEmpty ? 1 : files.length, (index) => index));
     } catch (error) {
+      if (result != null) {
+        await _releasePreview(service);
+        await _release(service, result!.id);
+        result = null;
+        tree = null;
+      }
       resolveError = error.toString();
     } finally {
       resolving = false;
@@ -232,7 +262,14 @@ class PendingDownload {
     if (updating || previewError != null || selected.any(rowErrors.containsKey)) {
       throw StateError('Preview is not ready');
     }
-    final indexes = selected.toList()..sort();
+    // Collection may include files that have never appeared in the tree. Do
+    // not replace the visible rows or reinterpret their per-file overrides.
+    if (tree != null && (collected == null || collected!.isEmpty)) {
+      throw StateError('Incomplete file selection');
+    }
+    final files = collected ?? this.files;
+    final resolved = collected == null ? null : Resource(files: files, options: result!.res.options);
+    final indexes = resolved == null ? (selected.toList()..sort()) : List.generate(files.length, (i) => i);
     if (result!.id.isNotEmpty || files.isEmpty) {
       final opts = Options.fromJson(options.toJson());
       if (files.isNotEmpty) opts.selectFiles = indexes;
@@ -256,16 +293,21 @@ class PendingDownload {
     return indexes.map((index) {
       final file = files[index];
       final member = Options.fromJson(options.toJson());
-      final selection = hasFileOptions(index) ? choices(index) : null;
+      FileChoices? selection;
+      if (result!.id.isEmpty && file.options?.isNotEmpty == true) {
+        selection = downloadOptions.evaluate(resolved ?? result!.res, index);
+      }
       if (selection != null && !selection.valid) throw StateError('Invalid extension download options');
-      member.name = files.length == 1 && options.name.isNotEmpty ? options.name : selection?.fileName ?? file.name;
+      member.name = !group && files.length == 1 && options.name.isNotEmpty
+          ? options.name
+          : selection?.fileName ?? file.name;
       final segments = [...parentSegments, if (file.path.isNotEmpty) file.path];
       member.path = segments.isEmpty ? '' : path.joinAll(segments);
       // The selected parent directory is persisted separately from members.
       member.asDefaultPath = false;
       member.skipAutoCategorize = skipAutoCategorize;
       final req = Request.fromJson((file.req ?? request).toJson());
-      if (selection != null || _configured.contains(index)) {
+      if (selection != null || (resolved == null && _configured.contains(index))) {
         (req.extension ??= RequestExtension()).options = selection?.values ?? {};
       }
       member.size = file.size > 0 && httpUrl.hasMatch(req.url) ? file.size : 0;
@@ -294,11 +336,8 @@ class DownloadSubmission {
 
   bool get created => sources.every((source) => source.created);
 
-  DownloadProgressSubmission get progressSubmission => DownloadProgressSubmission(
-    group: request.group,
-    topLevelCount: request.reqs?.length ?? 0,
-    result: result,
-  );
+  DownloadProgressSubmission get progressSubmission =>
+      DownloadProgressSubmission(group: request.group, topLevelCount: request.reqs?.length ?? 0, result: result);
 
   /// Rebuilds the request from the current form while keeping the initial
   /// batch/single decision and results that were already created.

@@ -13,6 +13,8 @@ Resource _$ResourceFromJson(Map<String, dynamic> json) => Resource(
   files: (json['files'] as List<dynamic>).map((e) => FileInfo.fromJson(e as Map<String, dynamic>)).toList(),
   hash: json['hash'] as String? ?? "",
   options: (json['options'] as List<dynamic>?)?.map((e) => Setting.fromJson(e as Map<String, dynamic>)).toList(),
+  initialLevel: (json['initialLevel'] as num?)?.toInt(),
+  lazyFiles: json['lazyFiles'] as Map<String, dynamic>?,
 );
 
 Map<String, dynamic> _$ResourceToJson(Resource instance) => <String, dynamic>{
@@ -21,6 +23,8 @@ Map<String, dynamic> _$ResourceToJson(Resource instance) => <String, dynamic>{
   'range': instance.range,
   'files': instance.files.map((e) => e.toJson()).toList(),
   'hash': instance.hash,
+  'initialLevel': ?instance.initialLevel,
+  'lazyFiles': ?instance.lazyFiles,
   'options': ?instance.options?.map((e) => e.toJson()).toList(),
 };
 

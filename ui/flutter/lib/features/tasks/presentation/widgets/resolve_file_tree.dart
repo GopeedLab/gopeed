@@ -8,6 +8,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' hide Column, Expanded, Row, 
 import '../../../../api/model/resource.dart';
 import '../../../../core/icons/gopeed_icons.dart';
 import '../../../../shared/widgets/app_tooltip.dart';
+import '../../application/lazy_tree.dart';
 import '../../application/pending_download.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
@@ -40,6 +41,11 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   double _optionWidth = 0;
   bool _hasThumbnails = false;
   final Set<PendingFileKey> _selected = {};
+  final _lazyRows = <String, ({PendingDownload source, LazyNode node})>{};
+  Set<String> _initialFolders = {};
+  final _lazyRoots = <LazyNode>[];
+  bool _unread = false;
+  bool _selectedUnread = false;
   final Set<_FileTypeFilter> _activeTypeFilters = {};
 
   @override
@@ -51,6 +57,11 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
   @override
   void didUpdateWidget(covariant ResolveFileTree oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _updateTreeItems();
+  }
+
+  // Type filters select a snapshot. New files inherit directory selections only.
+  void _updateTreeItems() {
     final previousFiles = _files;
     _rebuildTreeItems();
     if (previousFiles.length != _files.length || !previousFiles.keys.every(_files.containsKey)) {
@@ -68,7 +79,16 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     _sourcesById = {for (final source in widget.sources) source.id: source};
     _sourcesByRootKey = {for (final source in widget.sources) 'folder:${source.id}': source};
     _selected.clear();
+    _lazyRows.clear();
+    _lazyRoots.clear();
+    _initialFolders = {};
+    _unread = _selectedUnread = false;
     for (final source in widget.sources) {
+      if (source.tree case final tree?) {
+        if (!source.created) _lazyRoots.add(tree.root);
+        _addLazyDirectory(source, tree.root, widget.sources.length == 1 ? '' : source.id);
+        continue;
+      }
       if (source.result == null) {
         _labels[source.id] = source.name;
         _treeItems.add(
@@ -87,9 +107,18 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
       // A non-empty resource name is a real directory, even for one file.
       final hasRoot = source.result!.res.name.trim().isNotEmpty;
       if (hasRoot) _labels[source.id] = source.name;
+      final level = source.result!.res.initialLevel;
+      if (level != null && hasRoot) _initialFolders.add('folder:${source.id}');
       for (final entry in files.indexed) {
         final key = (source.id, entry.$1);
         final file = entry.$2;
+        if (level != null && level > 1) {
+          var folder = hasRoot ? 'folder:${source.id}/' : 'folder:${source.id}:';
+          for (final part in file.path.split(RegExp(r'[/\\]+')).where((s) => s.isNotEmpty).take(level - 1)) {
+            _initialFolders.add('$folder$part');
+            folder = '$folder$part/';
+          }
+        }
         final configurable = source.hasFileOptions(entry.$1);
         _hasOptions |= configurable;
         if (configurable) _optionWidth = math.max(_optionWidth, DownloadOptionPicker.inlineWidth(file.options));
@@ -116,17 +145,115 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
     }
   }
 
+  // Use preview-scoped handles for keys. Display names need not be unique.
+  void _addLazyDirectory(PendingDownload source, LazyNode dir, String path) {
+    if (path.isNotEmpty) {
+      _labels[path] = dir.name;
+      if (dir.levels > 0) _initialFolders.add('folder:$path');
+      _lazyRows['folder:$path'] = (source: source, node: dir);
+      _treeItems.add(
+        FileTreeItem(key: path, path: path, name: dir.name, size: 0, directoryOnly: true, data: (source.id, -1)),
+      );
+    }
+    for (final child in dir.children) {
+      final file = child.file;
+      if (file == null) {
+        final id = path.isEmpty ? '${source.id}:${child.folderId}' : '$path/${child.folderId}';
+        _addLazyDirectory(source, child, id);
+        continue;
+      }
+      final index = child.index!;
+      final configurable = source.hasFileOptions(index);
+      _hasOptions |= configurable;
+      if (configurable) _optionWidth = math.max(_optionWidth, DownloadOptionPicker.inlineWidth(file.options));
+      _hasThumbnails |= file.thumbnail != null;
+      final key = (source.id, index);
+      final id = '${source.id}:${child.index}';
+      _lazyRows['file:$id'] = (source: source, node: child);
+      if (!source.created) {
+        _files[key] = file;
+        if (child.selected) _selected.add(key);
+      }
+      final error = source.rowErrors[index];
+      final label = error != null
+          ? '${file.name} · $error'
+          : configurable && child.selected
+          ? source.fileName(index)
+          : file.name;
+      _treeItems.add(FileTreeItem(key: id, path: path, name: label, size: file.size, data: key));
+    }
+    if (!dir.unread || source.created) return;
+    _unread = true;
+    _selectedUnread |= dir.selected;
+    _treeItems.add(
+      FileTreeItem(
+        key: '${source.id}:page:${dir.folderId}',
+        path: path,
+        name: '',
+        size: 0,
+        data: (source.id, -1),
+        page: FileTreePage(
+          first: !dir.loaded,
+          loading: dir.busy,
+          error: dir.error,
+          onLoadFiles: () => _load(source, dir),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _load(PendingDownload source, LazyNode dir) async {
+    if (!mounted || source.created || dir.busy || !dir.unread) return;
+    final loading = source.tree!.onLoadFiles(dir);
+    setState(_rebuildTreeItems);
+    await loading;
+    if (!mounted || source.created) return;
+    setState(_updateTreeItems);
+    widget.onSelectionChanged(Set.of(_selected));
+  }
+
+  void _toggleLazy(LazyNode n) {
+    _activeTypeFilters.clear();
+    n.check(n.checked != true);
+    setState(_rebuildTreeItems);
+    widget.onSelectionChanged(Set.of(_selected));
+  }
+
+  String? _selectionLabel(AppLocalizations l10n) {
+    // Unread folders affect the final download, not the subtotal of loaded files.
+    if (_lazyRoots.isNotEmpty && _selected.isEmpty) return null;
+    return _unread ? l10n.selectedFileCount(_selected.length) : l10n.selectedCount(_selected.length, _files.length);
+  }
+
+  int get _selectedSize {
+    var total = 0;
+    for (final key in _selected) {
+      final size = _files[key]!.size;
+      if (size <= 0) return 0;
+      total += size;
+    }
+    return total;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final allSelected = _files.isNotEmpty && _selected.length == _files.length;
-    final partial = _selected.isNotEmpty && !allSelected;
+    final canSelect = _files.isNotEmpty || _unread;
+    final allSelected =
+        canSelect &&
+        _selected.length == _files.length &&
+        (!_unread || _lazyRoots.every((root) => root.descendants.every((n) => !n.unread || n.selected)));
+    final partial = !allSelected && (_selected.isNotEmpty || _selectedUnread);
     return Column(
       children: [
         Expanded(
           child: FileTreeView<PendingFileKey>(
             items: _treeItems,
             directoryLabels: _labels,
-            initialExpandedDepth: 2,
+            initialExpandedDepth: _lazyRoots.isEmpty && !widget.sources.any((s) => s.result?.res.initialLevel != null)
+                ? 2
+                : 0,
+            initiallyExpandedKeys: _initialFolders,
+            expandOnPress: (node) => _lazyRows.containsKey(node.key),
             keyPrefix: 'resolve-tree',
             middleEllipsis: true,
             iconWidgetBuilder: _sourceIcon,
@@ -145,10 +272,34 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
                     : partial
                     ? CheckboxState.indeterminate
                     : CheckboxState.unchecked,
-                onChanged: _files.isEmpty ? null : (_) => _setSelection(_files.keys, !allSelected),
+                onChanged: !canSelect
+                    ? null
+                    : (_) {
+                        for (final root in _lazyRoots) {
+                          root.check(!allSelected);
+                        }
+                        _selectedUnread = _unread && !allSelected;
+                        _setSelection(_files.keys, !allSelected);
+                      },
               ),
             ),
             leadingBuilder: (context, node) {
+              final lazy = _lazyRows[node.key];
+              if (lazy != null) {
+                final n = lazy.node;
+                final id = n.folderId ?? n.index;
+                return ExcludeFocus(
+                  child: Checkbox(
+                    key: ValueKey(widget.sources.length == 1 ? 'lazy-check-$id' : 'lazy-check-${lazy.source.id}:$id'),
+                    state: switch (n.checked) {
+                      null => CheckboxState.indeterminate,
+                      true => CheckboxState.checked,
+                      false => CheckboxState.unchecked,
+                    },
+                    onChanged: lazy.source.created || (n.file == null && !n.canExpand) ? null : (_) => _toggleLazy(n),
+                  ),
+                );
+              }
               final keys = node.leafItems.map((item) => item.data).where(_files.containsKey).toList();
               final count = keys.where(_selected.contains).length;
               return ExcludeFocus(
@@ -164,6 +315,11 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
               );
             },
             onNodePressed: (node) {
+              final lazy = _lazyRows[node.key];
+              if (lazy != null) {
+                if (!lazy.source.created) _toggleLazy(lazy.node);
+                return;
+              }
               final keys = node.leafItems.map((item) => item.data).where(_files.containsKey).toList();
               if (keys.isNotEmpty) _setSelection(keys, !keys.every(_selected.contains));
             },
@@ -171,10 +327,8 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
         ),
         const SizedBox(height: 12),
         _TreeFooter(
-          selectedCount: _selected.length,
-          totalCount: _files.length,
-          selectedSize: _selected.fold(0, (sum, key) => sum + _files[key]!.size),
-          unknownSize: _selected.any((key) => _files[key]!.size <= 0),
+          selectedLabel: _selectionLabel(context.l10n),
+          selectedSize: _selectedSize,
           activeTypeFilters: _activeTypeFilters,
           onSelectVideo: () => _toggleTypeFilter(_FileTypeFilter.video),
           onSelectAudio: () => _toggleTypeFilter(_FileTypeFilter.audio),
@@ -299,6 +453,14 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
               .where((entry) => extensions.contains(_extensionOf(entry.value.name)))
               .map((entry) => entry.key),
         );
+      _selectedUnread = false;
+      for (final root in _lazyRoots) {
+        root.check(false);
+      }
+      for (final row in _lazyRows.values) {
+        final index = row.node.index;
+        if (index != null && _selected.contains((row.source.id, index))) row.node.check(true);
+      }
     });
     widget.onSelectionChanged(Set.of(_selected));
   }
@@ -306,20 +468,16 @@ class _ResolveFileTreeState extends State<ResolveFileTree> {
 
 class _TreeFooter extends StatelessWidget {
   const _TreeFooter({
-    required this.selectedCount,
-    required this.totalCount,
+    required this.selectedLabel,
     required this.selectedSize,
-    required this.unknownSize,
     required this.activeTypeFilters,
     required this.onSelectVideo,
     required this.onSelectAudio,
     required this.onSelectImage,
   });
 
-  final int selectedCount;
-  final int totalCount;
+  final String? selectedLabel;
   final int selectedSize;
-  final bool unknownSize;
   final Set<_FileTypeFilter> activeTypeFilters;
   final VoidCallback onSelectVideo;
   final VoidCallback onSelectAudio;
@@ -340,7 +498,15 @@ class _TreeFooter extends StatelessWidget {
       ),
     );
     final statsStyle = TextStyle(color: palette.textSecondary, fontSize: 12, fontWeight: FontWeight.w600);
-    final selectedLabel = context.l10n.selectedCount(selectedCount, totalCount);
+    final label = selectedLabel;
+    if (label == null) {
+      return Align(
+        key: const ValueKey('resolve-tree-footer'),
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: filters,
+      );
+    }
     final baseline = MediaQuery.textScalerOf(context).scale(statsStyle.fontSize!);
     final stats = Wrap(
       key: const ValueKey('resolve-tree-selection-stats'),
@@ -352,16 +518,21 @@ class _TreeFooter extends StatelessWidget {
         Baseline(
           baseline: baseline,
           baselineType: TextBaseline.alphabetic,
-          child: Text(key: const ValueKey('resolve-tree-selected-count'), selectedLabel, style: statsStyle),
+          child: Text(key: const ValueKey('resolve-tree-selected-count'), label, style: statsStyle),
         ),
-        if (!unknownSize && selectedSize > 0)
+        if (selectedSize > 0)
           Baseline(
             baseline: baseline,
             baselineType: TextBaseline.alphabetic,
-            child: Text(
-              key: const ValueKey('resolve-tree-selected-size'),
-              Util.fmtByte(selectedSize),
-              style: statsStyle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (MediaQuery.sizeOf(context).width >= 360) ...[
+                  Text('·', style: statsStyle),
+                  const SizedBox(width: AppDesignTokens.space8),
+                ],
+                Text(key: const ValueKey('resolve-tree-selected-size'), Util.fmtByte(selectedSize), style: statsStyle),
+              ],
             ),
           ),
       ],

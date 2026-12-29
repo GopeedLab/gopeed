@@ -63,6 +63,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   bool _renameStarted = false;
   bool _cancelled = false;
   bool _submitting = false;
+  int? _collecting;
   String? _errorText;
   List<DownloadSubmission>? _plan;
 
@@ -96,7 +97,10 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   }
 
   void _prepareRename(PendingDownload source) {
-    if (source.files.length != 1 || source.isBt || (source.isFtp && source.result!.res.name.isNotEmpty)) {
+    if (source.tree != null ||
+        source.files.length != 1 ||
+        source.isBt ||
+        (source.isFtp && source.result!.res.name.isNotEmpty)) {
       return;
     }
     final original = source.fileName(0);
@@ -138,10 +142,45 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
       final name = _renameController.text.trim();
       widget.sources.single.options.name = name == _originalFileName ? '' : name;
     }
-    final plan = _plan ??= planDownloads(widget.sources);
-    if (plan.isEmpty) return;
-    for (final batch in plan) {
-      batch.refreshRequest();
+    if (_collecting != null) return;
+    final lazy = widget.sources.where((s) => s.tree != null && s.hasSelection).toList();
+    if (lazy.isNotEmpty) {
+      setState(() {
+        _collecting = 0;
+        _errorText = null;
+        _plan = null;
+      });
+      try {
+        for (final source in lazy) {
+          final result = await source.tree!.collect((count) {
+            if (_cancelled || !mounted) return false;
+            setState(() => _collecting = count);
+            return true;
+          });
+          if (_cancelled || !mounted) return;
+          if (result.isEmpty) {
+            setState(() => _errorText = context.l10n.noFiles);
+            return;
+          }
+          source.collected = result;
+        }
+      } catch (e) {
+        if (mounted && !_cancelled) setState(() => _errorText = e.toString());
+        return;
+      } finally {
+        if (mounted && !_cancelled) setState(() => _collecting = null);
+      }
+    }
+    final List<DownloadSubmission> plan;
+    try {
+      plan = _plan ??= planDownloads(widget.sources);
+      if (plan.isEmpty) return;
+      for (final batch in plan) {
+        batch.refreshRequest();
+      }
+    } catch (error) {
+      setState(() => _errorText = error.toString());
+      return;
     }
     setState(() {
       _submitting = true;
@@ -183,7 +222,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
       _errorText = widget.sources.map((s) => s.previewError).whereType<String>().firstOrNull;
       if (widget.sources.length != 1) return;
       final source = widget.sources.single;
-      if (source.files.length != 1) {
+      if (source.tree != null || source.files.length != 1) {
         _originalFileName = null;
         return;
       }
@@ -200,13 +239,15 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
+    final hasLazyTree = widget.sources.any((s) => s.tree != null);
     final canCreate =
+        _collecting == null &&
         !_submitting &&
         !widget.sources.any((source) => source.loading || source.invalidSelection) &&
         widget.sources.any((source) => source.hasSelection);
     final compact = screen.width < 480;
     final options = IgnorePointer(
-      ignoring: _submitting || widget.sources.any((s) => s.updating || s.loading),
+      ignoring: _submitting || _collecting != null || widget.sources.any((s) => s.updating || s.loading),
       child: ResourceOptionBar(sources: widget.sources, onChanged: _refreshOptions),
     );
     return AlertDialog(
@@ -236,9 +277,9 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
             SizedBox(
               height: (screen.height * 0.48).clamp(120.0, 440.0),
               child: IgnorePointer(
-                ignoring: _submitting || widget.sources.any((s) => s.updating),
+                ignoring: _submitting || _collecting != null || widget.sources.any((s) => s.updating),
                 child: ResolveFileTree(
-                  sources: List.of(widget.sources),
+                  sources: widget.sources,
                   onOptionsChanged: _refreshOptions,
                   onSelectionChanged: (selection) {
                     final selectedBySource = <String, List<int>>{};
@@ -246,6 +287,10 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
                       selectedBySource.putIfAbsent(sourceId, () => []).add(index);
                     }
                     setState(() {
+                      if (hasLazyTree) {
+                        _errorText = null;
+                        _plan = null;
+                      }
                       for (final source in widget.sources) {
                         if (source.result == null || source.created) continue;
                         source.selected
@@ -257,6 +302,8 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
                 ),
               ),
             ),
+            if (_collecting != null)
+              Text('${context.l10n.resolvingResource} · ${context.l10n.resolvedFileCount(_collecting!)}'),
             if (_originalFileName != null) ...[
               const SizedBox(height: AppDesignTokens.space16),
               Row(
@@ -304,7 +351,7 @@ class _ResolveDownloadsDialogState extends State<_ResolveDownloadsDialog> {
             onCancel: _cancel,
             onSubmit: canCreate ? _submit : null,
             cancelLabel: context.l10n.cancel,
-            submitLabel: context.l10n.createAction,
+            submitLabel: hasLazyTree ? context.l10n.download : context.l10n.createAction,
             cancelButtonKey: const ValueKey('resolve-cancel-button'),
             submitButtonKey: const ValueKey('resolve-create-button'),
           ),

@@ -393,6 +393,7 @@
   "resolvedFiles": "Fájllista",
   "waitingToResolve": "Feldolgozásra vár",
   "resolvingResource": "Erőforrás feldolgozása",
+  "selectedFileCount": "{count} kiválasztva",
   "resolvedFileCount": "{count} fájlok megoldva",
   "resolvedCategoryDirectory": "Ide lesz mentve: {path}",
   "resourceHasNoFiles": "Az erőforrásnak nincs kiválasztható fájllistája",

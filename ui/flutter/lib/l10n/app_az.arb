@@ -407,6 +407,7 @@
   "resolvedFiles": "Fayl siyahısı",
   "waitingToResolve": "Təhlil gözlənilir",
   "resolvingResource": "Resurs təhlil edilir",
+  "selectedFileCount": "{count} seçilib",
   "resolvedFileCount": "{count} fayl tapıldı",
   "resolvedCategoryDirectory": "{path} qovluğuna saxlanılacaq",
   "resourceHasNoFiles": "Bu resursda seçilə bilən fayl siyahısı yoxdur",
