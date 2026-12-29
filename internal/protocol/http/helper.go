@@ -95,9 +95,11 @@ func (f *Fetcher) buildRequestWithOriginalURL(ctx context.Context, req *base.Req
 // If useRedirect is true and a redirect URL exists, it will be used; otherwise the original URL is used.
 func (f *Fetcher) buildRequestWithURL(ctx context.Context, req *base.Request, useRedirect bool) (httpReq *http.Request, err error) {
 	var reqUrl string
+	var noReferer bool
 	f.redirectLock.Lock()
 	if useRedirect && f.redirectURL != "" {
 		reqUrl = f.redirectURL
+		noReferer = f.redirectNoReferer
 	} else {
 		reqUrl = req.URL
 	}
@@ -126,6 +128,9 @@ func (f *Fetcher) buildRequestWithURL(ctx context.Context, req *base.Request, us
 			body = bytes.NewBufferString(extra.Body)
 		}
 	}
+	if noReferer {
+		headers.Del("Referer")
+	}
 	if _, ok := headers[base.HttpHeaderUserAgent]; !ok {
 		headers.Set(base.HttpHeaderUserAgent, strings.TrimSpace(f.config.UserAgent))
 	}
@@ -145,12 +150,52 @@ func (f *Fetcher) buildRequestWithURL(ctx context.Context, req *base.Request, us
 	return httpReq, nil
 }
 
-// updateRedirectURL updates the redirect URL from the response.
-// This is called when a request using the original URL succeeds after the redirect URL expired.
-func (f *Fetcher) updateRedirectURL(url string) {
+// A redirect can suppress the Referer for the rest of the chain. net/http
+// otherwise regenerates it on every hop, including from the original headers.
+func redirectSuppressesReferer(req *http.Request) bool {
+	for ; req != nil && req.Response != nil; req = req.Response.Request {
+		suppress := false
+		// The last recognized policy in a fallback list wins.
+		for _, value := range req.Response.Header.Values("Referrer-Policy") {
+			for token := range strings.SplitSeq(value, ",") {
+				switch strings.ToLower(strings.TrimSpace(token)) {
+				case "no-referrer":
+					suppress = true
+				case "no-referrer-when-downgrade", "origin", "origin-when-cross-origin",
+					"same-origin", "strict-origin", "strict-origin-when-cross-origin", "unsafe-url":
+					suppress = false
+				}
+			}
+		}
+		if suppress {
+			return true
+		}
+	}
+	return false
+}
+
+func checkDownloadRedirect(req *http.Request, via []*http.Request) error {
+	// Installing CheckRedirect replaces net/http's default limit.
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if redirectSuppressesReferer(req) {
+		req.Header.Del("Referer")
+	}
+	return nil
+}
+
+// Range workers skip redirects, so cache the policy alongside the final URL.
+func (f *Fetcher) updateRedirectURL(req *http.Request) {
 	f.redirectLock.Lock()
-	f.redirectURL = url
-	f.redirectLock.Unlock()
+	defer f.redirectLock.Unlock()
+	if req == nil {
+		f.redirectURL = ""
+		f.redirectNoReferer = false
+		return
+	}
+	f.redirectURL = req.URL.String()
+	f.redirectNoReferer = redirectSuppressesReferer(req)
 }
 
 // hasRedirectURL checks if a redirect URL exists and is different from the original URL.
@@ -277,7 +322,8 @@ func (f *Fetcher) buildClientWithTimeout(timeout time.Duration) *http.Client {
 	jar, _ := cookiejar.New(nil)
 	client, err := httpclient.NewClient(httpclient.Options{
 		Client: httpclient.ClientOptions{
-			Jar: jar,
+			Jar:           jar,
+			CheckRedirect: checkDownloadRedirect,
 		},
 		Transport: httpclient.TransportOptions{
 			DialContext: (&net.Dialer{
