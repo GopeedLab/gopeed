@@ -1,11 +1,17 @@
 package api
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/download"
+	restmodel "github.com/GopeedLab/gopeed/pkg/rest/model"
 )
 
 func TestFilePreview(t *testing.T) {
@@ -146,5 +152,80 @@ ctx.res={options:[{name:"dm",title:"Danmaku",type:"boolean",value:false},{name:"
 	row = update(false, download.PreviewEdit{Index: 0, Overrides: map[string]any{"quality": 480}})
 	if row.Files[0].Name != "test480.mp4" {
 		t.Fatalf("%+v", row)
+	}
+}
+
+func TestLazyPreviewAPI(t *testing.T) {
+	d := download.NewDownloader(&download.DownloaderConfig{Storage: download.NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir()})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	service, err := NewService(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		"manifest.json": `{"name":"listing","title":"Listing","version":"1","scripts":[{"event":"onResolve","match":{"urls":["https://example.org/*"]},"entry":"main.js"}]}`,
+		"main.js": `gopeed.events.onResolve(ctx=>{
+            ctx.res={loadFiles({folderId,cursor}){
+                if(cursor) return {items:[]}
+                if(!folderId) return {items:[{name:'photos',folderId:'provider-folder'}],nextCursor:'provider-cursor'}
+                return {items:[{name:'a.jpg',size:100,req:{url:'https://example.org/a'}}]}
+            }}
+        })`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err = d.InstallExtensionByFolder(dir, true); err != nil {
+		t.Fatal(err)
+	}
+	const path = "/api/v1/resolve"
+	request := []byte(`{"req":{"url":"https://example.org/list"}}`)
+	resolve := func(optIn bool) restmodel.Result[download.ResolveResult] {
+		t.Helper()
+		query := url.Values{}
+		if optIn {
+			query.Set("supportsLazyFiles", "true")
+		}
+		_, data := service.JSON(http.MethodPost, path, query, request, nil)
+		var reply restmodel.Result[download.ResolveResult]
+		if err := json.Unmarshal(data, &reply); err != nil {
+			t.Fatal(err)
+		}
+		if bytes.Contains(data, []byte("provider-")) {
+			t.Fatal("raw provider handles exposed")
+		}
+		return reply
+	}
+	if resolve(false).Code == restmodel.CodeOk {
+		t.Fatal("expected capability error")
+	}
+	first, second := resolve(true).Data, resolve(true).Data
+	if first.PreviewID == "" || first.Res == nil || first.Res.LazyFiles == nil || first.Res.Files != nil || first.Res.InitialLevel != 1 || second.PreviewID == "" {
+		t.Fatalf("invalid preview: %+v", first)
+	}
+	root := first.Res.LazyFiles
+	folder := root.Items[0].Folder
+	for _, q := range []download.PageRequest{{ID: second.PreviewID, Folder: folder}, {ID: second.PreviewID, Cursor: root.Next}} {
+		if _, err = d.LoadFiles(q); err == nil {
+			t.Fatalf("accepted handle from another preview: %+v", q)
+		}
+	}
+	page := serviceTestRequest[base.LazyPage](t, service, http.MethodPost, path+"/files", download.PageRequest{ID: first.PreviewID, Folder: folder})
+	if len(page.Items) != 1 || page.Items[0].Index == nil || *page.Items[0].Index != 0 || page.Items[0].Path != "photos" {
+		t.Fatalf("child page: %+v", page)
+	}
+	selection := download.TreeSelection{Folders: []download.FolderSelection{{ID: folder, Selected: true}}}
+	chosen := serviceTestRequest[download.SelectedPage](t, service, http.MethodPost, path+"/selection", download.SelectionRequest{ID: first.PreviewID, Selection: &selection})
+	if len(chosen.Files) != 1 || chosen.Files[0].Name != "a.jpg" || chosen.Next != "" {
+		t.Fatalf("selected page: %+v", chosen)
+	}
+	serviceTestRequest[any](t, service, http.MethodDelete, path+"/preview/"+first.PreviewID, nil)
+	if _, err = d.LoadFiles(download.PageRequest{ID: first.PreviewID}); err == nil {
+		t.Fatal("released preview still active")
 	}
 }

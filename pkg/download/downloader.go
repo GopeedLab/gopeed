@@ -679,7 +679,13 @@ func (d *Downloader) ResolveTask(task base.ResolveTask) (rr *ResolveResult, err 
 	if err != nil {
 		return nil, err
 	}
-	if res != nil && len(res.Files) > 0 {
+	if res != nil && res.InitialLevel < 0 {
+		return nil, errors.New("initialLevel must be positive")
+	}
+	if p.lazy != nil && !task.SupportsLazyFiles {
+		return nil, errors.New("this extension requires a client with lazy file support")
+	}
+	if res != nil && (len(res.Files) > 0 || p.lazy != nil) {
 		if err := p.open(d, res); err != nil {
 			return nil, err
 		}

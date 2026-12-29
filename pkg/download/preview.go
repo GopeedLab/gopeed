@@ -43,6 +43,7 @@ type fileHook struct {
 	session *engineSession
 }
 type filePreview struct {
+	lazy                            *lazyTree
 	providerIdentity, providerTitle string
 
 	id        string
@@ -109,12 +110,33 @@ func (d *Downloader) dropPreviews(owner string) {
 
 const previewLifetime = 15 * time.Minute
 
+func initialPreviewRow(i int, f *base.FileInfo) (PreviewRow, error) {
+	fields, err := previewFields(f.Options)
+	if err != nil {
+		return PreviewRow{}, err
+	}
+	if f.Req != nil {
+		defaults := f.Req.ExtensionConfig().Options
+		for _, field := range fields {
+			if value, ok := defaults[field.Name]; ok && field.Value == nil && accepts(field, value) {
+				field.Value = value
+			}
+		}
+	}
+	return PreviewRow{Index: i, Name: f.Name, Size: f.Size, SizeEstimated: f.SizeEstimated, Options: fields, Thumbnail: f.Thumbnail}, nil
+}
+
 func (p *filePreview) open(d *Downloader, res *base.Resource) error {
-	if len(p.hooks) == 0 && p.global.session == nil {
+	if len(p.hooks) == 0 && p.global.session == nil && p.lazy == nil {
 		return nil
 	}
 	used := make(map[*engineSession]bool)
 	p.resource = res
+	if p.lazy != nil {
+		// Keep the input for file callbacks separate from the public first page.
+		p.resource = &base.Resource{}
+		used[p.lazy.hook.session] = true
+	}
 	if p.global.session != nil {
 		used[p.global.session] = true
 		if err := validateFileKeys(res.Files); err != nil {
@@ -127,19 +149,11 @@ func (p *filePreview) open(d *Downloader, res *base.Resource) error {
 			used[h.session] = true
 		}
 		p.callbacks = append(p.callbacks, h)
-		fields, err := previewFields(f.Options)
+		row, err := initialPreviewRow(i, f)
 		if err != nil {
 			return err
 		}
-		if f.Req != nil {
-			defaults := f.Req.ExtensionConfig().Options
-			for _, field := range fields {
-				if value, ok := defaults[field.Name]; ok && field.Value == nil && accepts(field, value) {
-					field.Value = value
-				}
-			}
-		}
-		p.rows = append(p.rows, PreviewRow{Index: i, Name: f.Name, Size: f.Size, SizeEstimated: f.SizeEstimated, Options: fields, Thumbnail: f.Thumbnail})
+		p.rows = append(p.rows, row)
 	}
 	p.hooks = nil
 	if len(used) == 0 {
@@ -178,6 +192,16 @@ func (p *filePreview) open(d *Downloader, res *base.Resource) error {
 	}
 	res.CalcSize(nil)
 	p.lastBatch = fieldValues(p.batch)
+	if p.lazy != nil {
+		page, err := p.loadPage(pageKey{})
+		if err != nil {
+			return err
+		}
+		res.LazyFiles = page
+		if res.InitialLevel < 1 {
+			res.InitialLevel = 1
+		}
+	}
 	if p.global.session != nil {
 		copyRes, err := clonePreview(res)
 		if err != nil {
@@ -243,6 +267,9 @@ func accepts(f *base.Setting, v any) bool {
 	return false
 }
 func previewFields(input []*base.Setting) ([]*base.Setting, error) {
+	if len(input) == 0 {
+		return []*base.Setting{}, nil
+	}
 	data, err := json.Marshal(input)
 	if err != nil {
 		return nil, err
@@ -259,9 +286,6 @@ func previewFields(input []*base.Setting) ([]*base.Setting, error) {
 			return nil, errors.New("invalid preview field")
 		}
 		names[f.Name] = true
-	}
-	if fields == nil {
-		fields = []*base.Setting{}
 	}
 	return fields, nil
 }
@@ -347,7 +371,7 @@ func (p *filePreview) render(edit PreviewEdit, batch map[string]any) (PreviewRow
 	if patch.SizeEstimated != nil {
 		row.SizeEstimated = *patch.SizeEstimated
 	}
-	if row.Name == "" || util.ReplaceInvalidFilename(row.Name) != row.Name || row.Size < 0 {
+	if row.Name == "" || util.ReplaceInvalidFilename(row.Name) != row.Name || row.Size < 0 || (p.lazy != nil && !validLazyName(row.Name)) {
 		return row, errors.New("invalid preview name or size")
 	}
 	if patch.Thumbnail != nil {
@@ -404,6 +428,9 @@ func (d *Downloader) PreviewOptions(input PreviewInput) (PreviewOutput, error) {
 		}
 		input.Batch = batch
 	}
+	if p.lazy != nil {
+		p.setLazyBatch(input.Batch)
+	}
 	if p.global.session != nil && !reflect.DeepEqual(p.lastBatch, input.Batch) {
 		return p.renderResource(input)
 	}
@@ -411,6 +438,8 @@ func (d *Downloader) PreviewOptions(input PreviewInput) (PreviewOutput, error) {
 		row, err := p.render(edit, input.Batch)
 		if err != nil {
 			row = PreviewRow{Index: edit.Index, Error: err.Error()}
+		} else if p.lazy != nil {
+			p.cacheLazyEdit(row, edit.Overrides)
 		} else if p.global.session != nil {
 			f := p.resource.Files[edit.Index]
 			f.SizeEstimated = row.SizeEstimated
