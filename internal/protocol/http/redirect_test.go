@@ -1,8 +1,11 @@
 package http
 
 import (
+	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -121,5 +124,87 @@ func TestDownloadRedirectLimit(t *testing.T) {
 	}
 	if err == nil || !strings.Contains(err.Error(), "stopped after 10 redirects") {
 		t.Fatalf("redirect error = %v", err)
+	}
+}
+
+// A file host can reject the short link as Referer even though it supports
+// byte ranges. Exercise the full download against two distinct origins.
+func TestDownloadRedirectNoReferrerRejectingHost(t *testing.T) {
+	payload := make([]byte, 4*stealMinChunkSize)
+	for i := range payload {
+		payload[i] = byte(i % 251)
+	}
+	secondRange := make(chan struct{})
+	var ranges atomic.Int32
+	host := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Referer() != "" {
+			http.Error(w, "unexpected Referer", http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Accept-Ranges", "bytes")
+		if r.Header.Get("Range") == "" {
+			// Keep Resolve from prefetching the whole file before Start.
+			w.Header().Set("Content-Length", fmt.Sprint(len(payload)))
+			w.(http.Flusher).Flush()
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+				t.Error("resolve response was never taken over")
+			}
+			return
+		}
+		switch ranges.Add(1) {
+		case 1:
+			if got, want := r.Header.Get("Range"), fmt.Sprintf("bytes=0-%d", len(payload)-1); got != want {
+				t.Errorf("first Range = %q, want %q", got, want)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			// Send headers so slow start can expand, but hold the body until
+			// another connection requests its own range.
+			w.Header().Set("Content-Range", fmt.Sprintf("bytes 0-%d/%d", len(payload)-1, len(payload)))
+			w.Header().Set("Content-Length", fmt.Sprint(len(payload)))
+			w.WriteHeader(http.StatusPartialContent)
+			w.(http.Flusher).Flush()
+			select {
+			case <-secondRange:
+			case <-time.After(5 * time.Second):
+				t.Error("no concurrent range request")
+			}
+			w.Write(payload)
+			return
+		case 2:
+			close(secondRange)
+		}
+		http.ServeContent(w, r, "file", time.Time{}, bytes.NewReader(payload))
+	}))
+	defer host.Close()
+	short := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		http.Redirect(w, r, host.URL+"/file", http.StatusFound)
+	}))
+	defer short.Close()
+	f := buildFetcher()
+	f.config.MaxRetries = 0
+	f.Meta().Opts = &base.Options{Path: t.TempDir(), Name: "file", Extra: &fhttp.OptsExtra{Connections: 2}}
+	if err := f.Resolve(&base.Request{URL: short.URL + "/short"}); err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := f.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	if ranges.Load() < 2 {
+		t.Fatal("expected multiple range requests")
+	}
+	got, err := os.ReadFile(f.meta.SingleFilepath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, payload) {
+		t.Fatal("downloaded file differs from the original")
 	}
 }
