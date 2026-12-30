@@ -246,6 +246,9 @@ func (f *Fetcher) tryFallbackToOriginalURL(ctx context.Context, cancel context.C
 
 	if resp.StatusCode != base.HttpCodeOK && resp.StatusCode != base.HttpCodePartialContent {
 		resp.Body.Close()
+		if rangeRequested && f.rangeBeyondChangedFile(resp) {
+			return nil, errResourceChanged
+		}
 		return nil, NewRequestError(resp.StatusCode)
 	}
 
