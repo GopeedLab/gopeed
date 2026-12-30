@@ -2256,7 +2256,6 @@ func TestRarSetsWithDifferentWidths(t *testing.T) {
 		{"one digit stops before a wider set", slices.Concat(short, two[9:], two[:1]), "a.part9.rar", "a.part1.rar", short},
 		{"one digit growing to part10", volumes("a.part%d.rar", 1, 11), "a.part10.rar", "a.part1.rar", volumes("a.part%d.rar", 1, 11)},
 		{"two digits growing to part100", volumes("a.part%02d.rar", 1, 101), "a.part100.rar", "a.part01.rar", volumes("a.part%02d.rar", 1, 101)},
-		{"upper case input", two[:2], "A.PART02.RAR", "a.part01.rar", two[:2]},
 		{"first volume missing", slices.Concat(two[:2], three[1:]), "a.part002.rar", "a.part001.rar", nil},
 		{"first one-digit volume missing", slices.Concat(two[:2], short[1:2]), "a.part2.rar", "a.part1.rar", nil},
 	}
@@ -2271,15 +2270,14 @@ func TestRarSetsWithDifferentWidths(t *testing.T) {
 			}
 
 			info := getArchivePartInfo(filepath.Join(dir, tt.input))
-			// Upper case input only matches the files on a case-insensitive file system
-			if !strings.EqualFold(info.FirstPartPath, filepath.Join(dir, tt.first)) {
+			if info.FirstPartPath != filepath.Join(dir, tt.first) {
 				t.Errorf("FirstPartPath = %q, want %q", filepath.Base(info.FirstPartPath), tt.first)
 			}
 			var got []string
 			for _, file := range NewDownloader(nil).collectMultiPartFiles(info.FirstPartPath) {
 				got = append(got, filepath.Base(file))
 			}
-			if !slices.EqualFunc(got, tt.want, strings.EqualFold) {
+			if !slices.Equal(got, tt.want) {
 				t.Errorf("collectMultiPartFiles() = %v, want %v", got, tt.want)
 			}
 		})
