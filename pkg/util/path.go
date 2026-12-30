@@ -52,7 +52,7 @@ func (l FilenameLimit) UniqueName(dir, name string) (string, error) {
 		if len(suffix) >= l.Max {
 			return "", errors.New("filename limit too small for duplicate suffix")
 		}
-		candidate := l.fit(name, suffix)
+		candidate := l.fitDownloadName(name, suffix)
 		if candidate == "" || candidate == "." || candidate == ".." {
 			return "", errors.New("invalid download name")
 		}
@@ -180,16 +180,17 @@ func SafeFilename(filename string) string {
 }
 
 func (l FilenameLimit) SafeFilename(filename string) string {
-	return l.fit(ReplaceInvalidFilename(filename), "")
+	return l.fitDownloadName(ReplaceInvalidFilename(filename), "")
 }
 
-// ReplaceInvalidFilename sanitizes a name without prematurely shortening it
-// before the destination volume is known.
+// ReplaceInvalidFilename sanitizes a name without imposing a volume length limit.
 func ReplaceInvalidFilename(name string) string {
-	for _, char := range invalidPathChars {
-		name = strings.ReplaceAll(name, char, "_")
-	}
-	return name
+	return trimFilenameEnd(replaceInvalidFilenameChars(name))
+}
+
+func (l FilenameLimit) fitDownloadName(name, suffix string) string {
+	// Truncating an extensionless name can expose a new trailing space or dot.
+	return trimFilenameEnd(l.fit(name, suffix))
 }
 
 // TruncateFilename truncates to a byte limit while preserving the extension.
