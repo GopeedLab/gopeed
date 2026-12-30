@@ -20,6 +20,7 @@ func TestAcceptsGzip(t *testing.T) {
 		{"case insensitive", []string{"GZIP"}, true},
 		{"with other codings", []string{"br, gzip;q=1.0, deflate"}, true},
 		{"explicit zero quality", []string{"gzip;q=0"}, false},
+		{"unparsable quality value", []string{"gzip;q=abc"}, false},
 		{"explicit zero float quality", []string{"gzip;q=0.0"}, false},
 		{"spaces and case in quality param", []string{"br, gzip ; Q = 0.000"}, false},
 		{"quality after other param", []string{"gzip;level=1;q=0"}, false},
