@@ -191,7 +191,15 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   }
 
   Future<void> _initTray() async {
-    final localeConfig = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.extra.locale ?? '';
+    final extra = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.extra;
+    final localeConfig = extra?.locale ?? '';
+    
+    // On macOS, skip tray initialization if hideMenuBarIcon is enabled
+    if (Util.isMacos() && extra?.hideMenuBarIcon == true) {
+      _trayLocaleConfig = localeConfig;
+      return;
+    }
+    
     final locale = appLocalizationsFor(localeConfig);
     if (Util.isWindows()) {
       await trayManager.setIcon('assets/tray_icon/icon.ico');

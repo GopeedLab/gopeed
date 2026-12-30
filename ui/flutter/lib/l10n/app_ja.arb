@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "server.met の URL または ed2k サーバーリストのリンク（1行につき1件）",
   "ed2kNodesDatHint": "nodes.dat のパスまたは URL（1行につき1件）",
   "desktopNotification": "デスクトップ通知",
+  "hideMenuBarIcon": "メニューバーアイコンを隠す",
   "backgroundLocationKeepAlive": "バックグラウンド動作を維持",
   "notificationTaskDone": "タスク完了",
   "notificationTaskError": "タスクエラー",

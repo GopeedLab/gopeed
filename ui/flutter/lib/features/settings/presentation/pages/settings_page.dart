@@ -403,6 +403,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         onChanged: (value) => _mutateConfig((next) => next.extra.startupWindowMode = value),
                       ),
                     ),
+                  if (Util.isMacos())
+                    SettingsItem(
+                      title: context.l10n.hideMenuBarIcon,
+                      child: shad.Switch(
+                        value: config.extra.hideMenuBarIcon,
+                        onChanged: (value) => _mutateConfig((next) => next.extra.hideMenuBarIcon = value),
+                      ),
+                    ),
                   if (AppWindowChrome.supportsChildWindows)
                     SettingsItem(
                       title: context.l10n.downloadProgressWindow,

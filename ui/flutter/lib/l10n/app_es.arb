@@ -264,6 +264,7 @@
   "ed2kServerMetHint": "URL Server.met o enlace de lista de servidores ed2k, uno por línea",
   "ed2kNodesDatHint": ", una por línea",
   "desktopNotification": "Notificaciones de escritorio",
+  "hideMenuBarIcon": "Ocultar el ícono de la barra de menús",
   "backgroundLocationKeepAlive": "Descargar Antecedentes Mantener Alive",
   "backgroundContinuedProcessing": "Procesamiento continuo (iOS 26+)",
   "notificationTaskDone": "Tarea completada",

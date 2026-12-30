@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met یا لینک لیست سرور ed2k، یکی در هر خط",
   "ed2kNodesDatHint": "، یکی در هر خط",
   "desktopNotification": "اعلان‌های دسکتاپ",
+  "hideMenuBarIcon": "نمایش ندادن نماد نوار منو",
   "backgroundLocationKeepAlive": "فعال نگه‌داشتن در پس‌زمینه",
   "notificationTaskDone": "وظیفه تکمیل شد",
   "notificationTaskError": "خطای وظیفه",

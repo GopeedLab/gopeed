@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met URL atau tautan daftar server ed2k, satu per baris",
   "ed2kNodesDatHint": ", satu per baris",
   "desktopNotification": "Notifikasi Desktop",
+  "hideMenuBarIcon": "Sembunikan ikon bilah menu",
   "backgroundLocationKeepAlive": "Unduh Latar Belakang Tetap Hidup",
   "notificationTaskDone": "Tugas selesai",
   "notificationTaskError": "Tugas error",

@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met URL அல்லது ed2k சேவையகப் பட்டியல் இணைப்பு, ஒரு வரியில் ஒன்று",
   "ed2kNodesDatHint": "nodes.dat பாதை அல்லது URL, ஒரு வரியில் ஒன்று",
   "desktopNotification": "கணினி அறிவிப்புகள்",
+  "hideMenuBarIcon": "மெனு பக்க ஐகனை மறைக்க",
   "backgroundLocationKeepAlive": "பேக்ரௌண்ட் பதிவிறக்கம் உயிருடன் இருங்கள்",
   "notificationTaskDone": "பணி முடிந்தது",
   "notificationTaskError": "பணி பிழை",

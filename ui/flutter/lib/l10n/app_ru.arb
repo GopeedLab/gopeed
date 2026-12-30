@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "URL-адрес Server.met или ссылка на серверный список ed2k, по одной строке",
   "ed2kNodesDatHint": "nodes.dat path или URL, по одному на строку",
   "desktopNotification": "Уведомления",
+  "hideMenuBarIcon": "Скрыть иконку меню",
   "backgroundLocationKeepAlive": "Фоновая загрузка",
   "notificationTaskDone": "Задача завершена",
   "notificationTaskError": "Ошибка задачи",

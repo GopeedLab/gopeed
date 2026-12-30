@@ -264,6 +264,7 @@
   "ed2kServerMetHint": "Server.met URL 또는 ed2k 서버 목록 링크, 한 줄에 하나씩",
   "ed2kNodesDatHint": "nodes.dat 경로 또는 URL, 한 줄에 하나씩",
   "desktopNotification": "데스크톱 알림",
+  "hideMenuBarIcon": "메뉴바 아이콘 숨기기",
   "backgroundLocationKeepAlive": "백그라운드 다운로드 유지",
   "backgroundContinuedProcessing": "연속 처리(iOS 26 이상)",
   "notificationTaskDone": "작업 완료",

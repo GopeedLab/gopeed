@@ -284,6 +284,7 @@
   "ed2kServerMetHint": "URL server.met alebo odkaz na ed2k serverlist, jeden na riadok",
   "ed2kNodesDatHint": "Cesta alebo URL nodes.dat, jedna na riadok",
   "desktopNotification": "Upozornenia na ploche",
+  "hideMenuBarIcon": "Ukryj ikonu ponuky",
   "backgroundLocationKeepAlive": "Sťahovanie na pozadí",
   "backgroundContinuedProcessing": "Pokračujúce spracovanie (iOS 26+)",
   "notificationTaskDone": "Úloha dokončená",

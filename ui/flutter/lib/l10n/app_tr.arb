@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met URL veya ed2k sunucu listesi bağlantısı, bir satır başına",
   "ed2kNodesDatHint": "düğümler.dat yol veya URL, bir satır başına",
   "desktopNotification": "Masaüstü Bildirimleri",
+  "hideMenuBarIcon": "Menü çubuğu ikonunu gizle",
   "backgroundLocationKeepAlive": "Arka Planda İndirmeyi Sürdür",
   "notificationTaskDone": "Görev tamamlandı",
   "notificationTaskError": "Görev hatası",
