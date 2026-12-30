@@ -39,3 +39,13 @@ func TestParseMediaSegmentURIEscapesBarePercent(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveURLFallbackOnUnescapableRef(t *testing.T) {
+	base := mustURL(t, "https://cdn.example.com/vod/index.m3u8")
+	// A control character is rejected by url.Parse even after escaping bare "%",
+	// so resolveURL keeps its original fallback of returning ref unchanged.
+	ref := "100%\x7fseg.ts"
+	if got := resolveURL(base, ref); got != ref {
+		t.Fatalf("resolveURL = %q, want fallback %q", got, ref)
+	}
+}
