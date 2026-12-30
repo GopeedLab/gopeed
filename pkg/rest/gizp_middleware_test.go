@@ -21,6 +21,8 @@ func TestAcceptsGzip(t *testing.T) {
 		{"with other codings", []string{"br, gzip;q=1.0, deflate"}, true},
 		{"explicit zero quality", []string{"gzip;q=0"}, false},
 		{"unparsable quality value", []string{"gzip;q=abc"}, false},
+		{"overflow quality value", []string{"gzip;q=1e999"}, false},
+		{"nan quality value", []string{"gzip;q=NaN"}, false},
 		{"explicit zero float quality", []string{"gzip;q=0.0"}, false},
 		{"spaces and case in quality param", []string{"br, gzip ; Q = 0.000"}, false},
 		{"quality after other param", []string{"gzip;level=1;q=0"}, false},
@@ -53,12 +55,12 @@ func TestWebAssetsGzipNegotiation(t *testing.T) {
 	defer srv.Close()
 
 	tests := []struct {
-		name            string
-		acceptEncoding  []string
-		rangeHeader     string
-		wantStatus      int
-		wantGzip        bool
-		wantRange       bool
+		name           string
+		acceptEncoding []string
+		rangeHeader    string
+		wantStatus     int
+		wantGzip       bool
+		wantRange      bool
 	}{
 		{"gzip accepted", []string{"gzip"}, "", http.StatusOK, true, false},
 		{"identity requested", nil, "", http.StatusOK, false, false},
@@ -66,6 +68,8 @@ func TestWebAssetsGzipNegotiation(t *testing.T) {
 		{"substring xgzip declines gzip", []string{"xgzip"}, "", http.StatusOK, false, false},
 		{"multiple accept-encoding lines", []string{"br", "gzip"}, "", http.StatusOK, true, false},
 		{"range request served uncompressed", []string{"gzip"}, "bytes=10-109", http.StatusPartialContent, false, true},
+		{"uppercase GZIP compresses", []string{"GZIP"}, "", http.StatusOK, true, false},
+		{"multiple lines with q=0 declines gzip", []string{"br", "gzip;q=0"}, "", http.StatusOK, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,6 +91,9 @@ func TestWebAssetsGzipNegotiation(t *testing.T) {
 
 			if resp.StatusCode != tt.wantStatus {
 				t.Fatalf("status = %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
+			if gotVary := resp.Header.Get("Vary"); gotVary != "Accept-Encoding" {
+				t.Fatalf("Vary = %q, want Accept-Encoding", gotVary)
 			}
 			gotEncoding := resp.Header.Get("Content-Encoding")
 			if tt.wantGzip {
