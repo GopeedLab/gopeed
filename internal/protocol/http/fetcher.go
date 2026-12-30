@@ -1769,7 +1769,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 			f.connMu.Unlock()
 		}
 	}
-	if !rangeRequested && resp.StatusCode == base.HttpCodeOK {
+	if !rangeRequested {
+		// A sequential retry writes from byte zero. Accept an unsolicited
+		// 206 only if its range covers the entire resource.
+		if resp.StatusCode == base.HttpCodePartialContent {
+			expectedResponseLength, _, err = validateRangeResponse(resp, 0, nil, f.knownSize())
+			if err != nil {
+				resp.Body.Close()
+				return err
+			}
+		}
 		f.connMu.Lock()
 		if f.rangeReprobeEligible {
 			// This full response might itself become the retained prefix if its
@@ -1778,7 +1787,7 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		}
 		f.connMu.Unlock()
 	}
-	if !f.meta.Res.Range && resp.StatusCode == base.HttpCodeOK {
+	if !f.meta.Res.Range && (!rangeRequested || resp.StatusCode == base.HttpCodeOK) {
 		// The server may switch encodings between Resolve and a full retry.
 		if resp.Uncompressed {
 			intentionalRestart = true
@@ -1913,16 +1922,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 
 		if err != nil {
 			if err == io.EOF {
-				if intentionalRestart && resp.ContentLength < 0 {
-					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
-						return asTerminal(err)
-					}
-				}
 				if expectedResponseLength >= 0 && responseBytesRead != expectedResponseLength {
 					if rangeRequested && responseBytesRead < expectedResponseLength {
 						return fmt.Errorf("%w: response body length %d, expected %d", errIncompleteResponse, responseBytesRead, expectedResponseLength)
 					}
 					return fmt.Errorf("%w: response body length %d, expected %d", errInvalidRangeResponse, responseBytesRead, expectedResponseLength)
+				}
+				if intentionalRestart && resp.ContentLength < 0 {
+					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
+						return asTerminal(err)
+					}
 				}
 				return nil
 			}

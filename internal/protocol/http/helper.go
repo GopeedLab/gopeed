@@ -22,8 +22,9 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/base"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
-	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/htmlindex"
 	"golang.org/x/text/encoding/simplifiedchinese"
+	unicodeenc "golang.org/x/text/encoding/unicode"
 )
 
 type RequestError = httpclient.StatusError
@@ -403,7 +404,12 @@ func appendFilenameExtension(filename, contentType string) string {
 // parseFilenameExtended handles RFC 5987 extended notation (filename*=)
 // Format: filename*=charset'language'value.
 func parseFilenameExtended(cd string) string {
-	parts := strings.SplitN(dispositionParam(cd, "filename*"), "'", 3)
+	value := dispositionParam(cd, "filename*")
+	// The value must not be quoted, but some servers do it and browsers accept it.
+	if len(value) >= 2 && value[0] == '"' && value[len(value)-1] == '"' {
+		value = value[1 : len(value)-1]
+	}
+	parts := strings.SplitN(value, "'", 3)
 	if len(parts) != 3 {
 		return ""
 	}
@@ -412,8 +418,10 @@ func parseFilenameExtended(cd string) string {
 	if err != nil {
 		return ""
 	}
-	if strings.EqualFold(parts[0], "ISO-8859-1") {
-		decoded, _ = charmap.ISO8859_1.NewDecoder().String(decoded)
+	if enc, err := htmlindex.Get(parts[0]); err == nil && enc != unicodeenc.UTF8 {
+		if converted, err := enc.NewDecoder().String(decoded); err == nil {
+			return converted
+		}
 	}
 	return decoded
 }
