@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met-URL oder ed2k-Serverlisten-Link, einer pro Zeile",
   "ed2kNodesDatHint": "nodes.dat-Pfad oder URL, einer pro Zeile",
   "desktopNotification": "Desktop-Benachrichtigungen",
+"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
   "hideMenuBarIcon": "Menüleisten-Icon ausblenden",
   "backgroundLocationKeepAlive": "Hintergrund-Download Keep Alive",
   "notificationTaskDone": "Aufgabe abgeschlossen",

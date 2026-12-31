@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Server.met URL lub ed2k link do listy serwerowej, jeden na linię",
   "ed2kNodesDatHint": "ścieżka nodes.dat lub URL, jeden na linię",
   "desktopNotification": "Powiadomienia na pulpicie",
+"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
   "hideMenuBarIcon": "Ukryj ikonę paska menu",
   "backgroundLocationKeepAlive": "Pobieranie w tle",
   "notificationTaskDone": "Zadanie zakończone",

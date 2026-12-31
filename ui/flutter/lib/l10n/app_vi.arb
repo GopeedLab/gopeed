@@ -263,6 +263,7 @@
   "ed2kServerMetHint": "Máy phục vụ.met URL hoặc ed2k cam kết máy chủ, một trên mỗi dòng",
   "ed2kNodesDatHint": "đường dẫn.dat hay URL, mỗi dòng một",
   "desktopNotification": "Thông báo trên màn hình",
+"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
   "hideMenuBarIcon": "Ẩn biểu tượng thanh menu",
   "backgroundLocationKeepAlive": "Tải về nền",
   "notificationTaskDone": "Nhiệm vụ hoàn thành",
