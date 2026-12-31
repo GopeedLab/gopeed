@@ -2179,7 +2179,14 @@ func (f *Fetcher) beginUnknownSizeSequentialResource() error {
 		f.connMu.Unlock()
 		return errTargetFileNotOpen
 	}
+	// Truncate the file to zero and sync to ensure old data is flushed from
+	// OS buffers before new writes start from byte zero. This is critical on CI
+	// where coverage instrumentation changes goroutine scheduling timing.
 	err := f.file.Truncate(0)
+	// Sync before releasing the file lock so the file size change is persisted.
+	if file, ok := f.file.(*os.File); ok {
+		_ = file.Sync() // ignore sync errors, will still close
+	}
 	f.fileMu.Unlock()
 	if err != nil {
 		f.connMu.Unlock()
