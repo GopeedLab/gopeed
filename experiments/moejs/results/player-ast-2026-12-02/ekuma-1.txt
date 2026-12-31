@@ -1,0 +1,24 @@
+=== RUN   TestPlayerASTWorker
+    player_ast_test.go:169: {
+          "analyze_seconds": 2.8,
+          "clone_implementation": "extension_polyfill",
+          "cpu_seconds": 5.426478,
+          "engine": "ekuma",
+          "extract_seconds": 0.004,
+          "parse_seconds": 2.622,
+          "peak_rss_bytes": 931938304,
+          "result": {
+            "exported": [
+              "nsigFunction",
+              "rawValues"
+            ],
+            "output_bytes": 180371,
+            "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+            "signature_timestamp": 20786
+          },
+          "setup_seconds": 0.021189375,
+          "total_seconds": 5.426,
+          "wall_seconds": 5.428128292
+        }
+--- PASS: TestPlayerASTWorker (5.46s)
+PASS

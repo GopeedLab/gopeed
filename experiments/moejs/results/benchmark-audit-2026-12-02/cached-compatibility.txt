@@ -1,0 +1,22 @@
+=== RUN   TestCachedBundle
+=== RUN   TestCachedBundle/goja/bilibili
+=== RUN   TestCachedBundle/goja/youtube
+=== RUN   TestCachedBundle/goja/twitter
+=== RUN   TestCachedBundle/moejs/bilibili
+=== RUN   TestCachedBundle/moejs/youtube
+=== RUN   TestCachedBundle/moejs/twitter
+=== RUN   TestCachedBundle/ekuma/bilibili
+=== RUN   TestCachedBundle/ekuma/youtube
+=== RUN   TestCachedBundle/ekuma/twitter
+--- PASS: TestCachedBundle (1.83s)
+    --- PASS: TestCachedBundle/goja/bilibili (0.23s)
+    --- PASS: TestCachedBundle/goja/youtube (0.52s)
+    --- PASS: TestCachedBundle/goja/twitter (0.04s)
+    --- PASS: TestCachedBundle/moejs/bilibili (0.19s)
+    --- PASS: TestCachedBundle/moejs/youtube (0.41s)
+    --- PASS: TestCachedBundle/moejs/twitter (0.03s)
+    --- PASS: TestCachedBundle/ekuma/bilibili (0.13s)
+    --- PASS: TestCachedBundle/ekuma/youtube (0.24s)
+    --- PASS: TestCachedBundle/ekuma/twitter (0.03s)
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	2.502s

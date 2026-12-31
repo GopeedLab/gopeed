@@ -1,0 +1,4 @@
+=== RUN   TestFetchStandardBenchmarks
+--- PASS: TestFetchStandardBenchmarks (4.99s)
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	5.710s

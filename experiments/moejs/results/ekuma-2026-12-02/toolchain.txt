@@ -1,0 +1,6 @@
+go version go1.27.4 darwin/arm64
+ProductName:		macOS
+ProductVersion:		14.6.1
+BuildVersion:		23G93
+Apple M1
+8589934592

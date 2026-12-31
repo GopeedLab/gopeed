@@ -1,0 +1,156 @@
+[
+  {
+    "scope": "interpreter-only",
+    "target": "darwin/arm64",
+    "engine": "goja",
+    "bytes": 9688690,
+    "gzip_bytes": 3477993
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "darwin/arm64",
+    "engine": "moejs",
+    "bytes": 8533698,
+    "gzip_bytes": 3458438
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "darwin/arm64",
+    "engine": "ekuma",
+    "bytes": 7445698,
+    "gzip_bytes": 2841809
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "darwin/arm64",
+    "engine": "ekuma-intl",
+    "bytes": 16176866,
+    "gzip_bytes": 10126352
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "linux/amd64",
+    "engine": "goja",
+    "bytes": 10064032,
+    "gzip_bytes": 3728045
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "linux/amd64",
+    "engine": "moejs",
+    "bytes": 8913056,
+    "gzip_bytes": 3723716
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "linux/amd64",
+    "engine": "ekuma",
+    "bytes": 7774368,
+    "gzip_bytes": 3076056
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "windows/amd64",
+    "engine": "goja",
+    "bytes": 10285568,
+    "gzip_bytes": 3805646
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "windows/amd64",
+    "engine": "moejs",
+    "bytes": 9153024,
+    "gzip_bytes": 3809349
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "windows/amd64",
+    "engine": "ekuma",
+    "bytes": 7935488,
+    "gzip_bytes": 3127335
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "android/arm64",
+    "engine": "goja",
+    "bytes": 10420518,
+    "gzip_bytes": 3515083
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "android/arm64",
+    "engine": "moejs",
+    "bytes": 9306406,
+    "gzip_bytes": 3490984
+  },
+  {
+    "scope": "interpreter-only",
+    "target": "android/arm64",
+    "engine": "ekuma",
+    "bytes": 8126758,
+    "gzip_bytes": 2884206
+  },
+  {
+    "scope": "real-cli",
+    "target": "darwin/arm64",
+    "engine": "goja-production",
+    "bytes": 51592626,
+    "gzip_bytes": 23819118
+  },
+  {
+    "scope": "real-cli",
+    "target": "darwin/arm64",
+    "engine": "goja-plus-moejs-webapi",
+    "bytes": 58169970,
+    "gzip_bytes": 26411433
+  },
+  {
+    "scope": "real-cli",
+    "target": "darwin/arm64",
+    "engine": "goja-plus-ekuma-core",
+    "bytes": 57614610,
+    "gzip_bytes": 25982006
+  },
+  {
+    "scope": "real-cli",
+    "target": "linux/amd64",
+    "engine": "goja-production",
+    "bytes": 53444768,
+    "gzip_bytes": 24719929
+  },
+  {
+    "scope": "real-cli",
+    "target": "linux/amd64",
+    "engine": "goja-plus-moejs-webapi",
+    "bytes": 60280992,
+    "gzip_bytes": 27506947
+  },
+  {
+    "scope": "real-cli",
+    "target": "linux/amd64",
+    "engine": "goja-plus-ekuma-core",
+    "bytes": 59736224,
+    "gzip_bytes": 27074216
+  },
+  {
+    "scope": "real-cli",
+    "target": "windows/amd64",
+    "engine": "goja-production",
+    "bytes": 54618624,
+    "gzip_bytes": 25087817
+  },
+  {
+    "scope": "real-cli",
+    "target": "windows/amd64",
+    "engine": "goja-plus-moejs-webapi",
+    "bytes": 61588480,
+    "gzip_bytes": 27917908
+  },
+  {
+    "scope": "real-cli",
+    "target": "windows/amd64",
+    "engine": "goja-plus-ekuma-core",
+    "bytes": 61040128,
+    "gzip_bytes": 27479434
+  }
+]

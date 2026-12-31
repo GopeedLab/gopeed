@@ -1,0 +1,122 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkBufferedTransport/bilibili/goja         	      38	  20036854 ns/op	 8214456 B/op	  141013 allocs/op
+BenchmarkBufferedTransport/bilibili/goja         	      39	  21367856 ns/op	 8214466 B/op	  141019 allocs/op
+BenchmarkBufferedTransport/bilibili/goja         	      40	  21873075 ns/op	 8214422 B/op	  141014 allocs/op
+BenchmarkBufferedTransport/bilibili/goja         	      39	  22623996 ns/op	 8214445 B/op	  141018 allocs/op
+BenchmarkBufferedTransport/bilibili/goja         	      40	  21002727 ns/op	 8214438 B/op	  141016 allocs/op
+BenchmarkBufferedTransport/bilibili/moejs        	     170	   3437743 ns/op	 1296085 B/op	   10815 allocs/op
+BenchmarkBufferedTransport/bilibili/moejs        	     175	   3288729 ns/op	 1296940 B/op	   10827 allocs/op
+BenchmarkBufferedTransport/bilibili/moejs        	     182	   3602431 ns/op	 1295758 B/op	   10811 allocs/op
+BenchmarkBufferedTransport/bilibili/moejs        	     172	   3473102 ns/op	 1296216 B/op	   10818 allocs/op
+BenchmarkBufferedTransport/bilibili/moejs        	     184	   3550067 ns/op	 1296509 B/op	   10821 allocs/op
+BenchmarkBufferedTransport/bilibili/ekuma        	     100	   5947748 ns/op	 1691181 B/op	   16194 allocs/op
+BenchmarkBufferedTransport/bilibili/ekuma        	     100	   5754960 ns/op	 1695611 B/op	   16195 allocs/op
+BenchmarkBufferedTransport/bilibili/ekuma        	     100	   5455587 ns/op	 1692286 B/op	   16194 allocs/op
+BenchmarkBufferedTransport/bilibili/ekuma        	     106	   5809318 ns/op	 1692106 B/op	   16195 allocs/op
+BenchmarkBufferedTransport/bilibili/ekuma        	     100	   5778878 ns/op	 1692287 B/op	   16194 allocs/op
+BenchmarkBufferedTransport/youtube/goja          	     237	   2447858 ns/op	 1081216 B/op	   21757 allocs/op
+BenchmarkBufferedTransport/youtube/goja          	     201	   2671714 ns/op	 1081215 B/op	   21757 allocs/op
+BenchmarkBufferedTransport/youtube/goja          	     235	   2819105 ns/op	 1081213 B/op	   21757 allocs/op
+BenchmarkBufferedTransport/youtube/goja          	     208	   2781058 ns/op	 1081214 B/op	   21757 allocs/op
+BenchmarkBufferedTransport/youtube/goja          	     204	   3078209 ns/op	 1081214 B/op	   21757 allocs/op
+BenchmarkBufferedTransport/youtube/moejs         	    2676	    277286 ns/op	  154834 B/op	    1298 allocs/op
+BenchmarkBufferedTransport/youtube/moejs         	    2502	    294954 ns/op	  154844 B/op	    1298 allocs/op
+BenchmarkBufferedTransport/youtube/moejs         	    2650	    283065 ns/op	  154835 B/op	    1298 allocs/op
+BenchmarkBufferedTransport/youtube/moejs         	    2521	    293114 ns/op	  154840 B/op	    1298 allocs/op
+BenchmarkBufferedTransport/youtube/moejs         	    2624	    281039 ns/op	  154837 B/op	    1298 allocs/op
+BenchmarkBufferedTransport/youtube/ekuma         	     895	    672221 ns/op	  218791 B/op	    2337 allocs/op
+BenchmarkBufferedTransport/youtube/ekuma         	    1170	    626726 ns/op	  218683 B/op	    2337 allocs/op
+BenchmarkBufferedTransport/youtube/ekuma         	    1096	    666868 ns/op	  218734 B/op	    2337 allocs/op
+BenchmarkBufferedTransport/youtube/ekuma         	    1047	    636812 ns/op	  218771 B/op	    2337 allocs/op
+BenchmarkBufferedTransport/youtube/ekuma         	    1088	    656414 ns/op	  218740 B/op	    2337 allocs/op
+BenchmarkBufferedTransport/twitter/goja          	     183	   3127813 ns/op	 1559322 B/op	   30275 allocs/op
+BenchmarkBufferedTransport/twitter/goja          	     183	   3134053 ns/op	 1559321 B/op	   30275 allocs/op
+BenchmarkBufferedTransport/twitter/goja          	     176	   3367309 ns/op	 1559321 B/op	   30275 allocs/op
+BenchmarkBufferedTransport/twitter/goja          	     174	   3451905 ns/op	 1559321 B/op	   30275 allocs/op
+BenchmarkBufferedTransport/twitter/goja          	     176	   3217311 ns/op	 1559322 B/op	   30275 allocs/op
+BenchmarkBufferedTransport/twitter/moejs         	    1200	    487095 ns/op	  243981 B/op	    2633 allocs/op
+BenchmarkBufferedTransport/twitter/moejs         	    1142	    494565 ns/op	  243989 B/op	    2633 allocs/op
+BenchmarkBufferedTransport/twitter/moejs         	    1141	    487599 ns/op	  243990 B/op	    2633 allocs/op
+BenchmarkBufferedTransport/twitter/moejs         	    1207	    474000 ns/op	  243983 B/op	    2633 allocs/op
+BenchmarkBufferedTransport/twitter/moejs         	    1209	    492978 ns/op	  243978 B/op	    2633 allocs/op
+BenchmarkBufferedTransport/twitter/ekuma         	     608	   1032130 ns/op	  320820 B/op	    3631 allocs/op
+BenchmarkBufferedTransport/twitter/ekuma         	     574	    983955 ns/op	  319787 B/op	    3631 allocs/op
+BenchmarkBufferedTransport/twitter/ekuma         	     607	    995038 ns/op	  320819 B/op	    3631 allocs/op
+BenchmarkBufferedTransport/twitter/ekuma         	     595	    994770 ns/op	  319872 B/op	    3631 allocs/op
+BenchmarkBufferedTransport/twitter/ekuma         	     580	   1018672 ns/op	  319904 B/op	    3631 allocs/op
+BenchmarkBareRuntime/goja                        	  232898	      2502 ns/op	    5216 B/op	      50 allocs/op
+BenchmarkBareRuntime/goja                        	  234542	      2406 ns/op	    5216 B/op	      50 allocs/op
+BenchmarkBareRuntime/goja                        	  252908	      2353 ns/op	    5216 B/op	      50 allocs/op
+BenchmarkBareRuntime/goja                        	  232486	      2504 ns/op	    5216 B/op	      50 allocs/op
+BenchmarkBareRuntime/goja                        	  235905	      2510 ns/op	    5216 B/op	      50 allocs/op
+BenchmarkBareRuntime/moejs-mutable               	   13506	     43385 ns/op	  106051 B/op	     145 allocs/op
+BenchmarkBareRuntime/moejs-mutable               	   13458	     45240 ns/op	  106052 B/op	     145 allocs/op
+BenchmarkBareRuntime/moejs-mutable               	   12634	     45627 ns/op	  106053 B/op	     145 allocs/op
+BenchmarkBareRuntime/moejs-mutable               	   12408	     45207 ns/op	  106051 B/op	     145 allocs/op
+BenchmarkBareRuntime/moejs-mutable               	   13456	     43983 ns/op	  106052 B/op	     145 allocs/op
+BenchmarkBareRuntime/moejs-shared                	  199830	      3727 ns/op	    5307 B/op	      42 allocs/op
+BenchmarkBareRuntime/moejs-shared                	  179872	      3713 ns/op	    5307 B/op	      42 allocs/op
+BenchmarkBareRuntime/moejs-shared                	  192699	      3697 ns/op	    5307 B/op	      42 allocs/op
+BenchmarkBareRuntime/moejs-shared                	  202736	      3779 ns/op	    5307 B/op	      42 allocs/op
+BenchmarkBareRuntime/moejs-shared                	  185670	      3790 ns/op	    5306 B/op	      42 allocs/op
+BenchmarkBareRuntime/ekuma                       	   33409	     17360 ns/op	   60360 B/op	      72 allocs/op
+BenchmarkBareRuntime/ekuma                       	   33236	     17805 ns/op	   60360 B/op	      72 allocs/op
+BenchmarkBareRuntime/ekuma                       	   33507	     17815 ns/op	   60360 B/op	      72 allocs/op
+BenchmarkBareRuntime/ekuma                       	   33127	     17345 ns/op	   60360 B/op	      72 allocs/op
+BenchmarkBareRuntime/ekuma                       	   33058	     17821 ns/op	   60360 B/op	      72 allocs/op
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	68.733s
+goos: darwin
+goarch: arm64
+pkg: github.com/GopeedLab/gopeed/experiments/moejs
+cpu: Apple M1
+BenchmarkCompileBundle/bilibili/goja         	       4	  81917073 ns/op	56822624 B/op	  976497 allocs/op
+BenchmarkCompileBundle/bilibili/goja         	       4	  79484625 ns/op	56822448 B/op	  976496 allocs/op
+BenchmarkCompileBundle/bilibili/goja         	       4	  79538573 ns/op	56822452 B/op	  976496 allocs/op
+BenchmarkCompileBundle/bilibili/goja         	       4	  79748312 ns/op	56822420 B/op	  976496 allocs/op
+BenchmarkCompileBundle/bilibili/goja         	       4	  76641760 ns/op	56822416 B/op	  976496 allocs/op
+BenchmarkCompileBundle/bilibili/moejs        	       4	  82937427 ns/op	51852228 B/op	  663374 allocs/op
+BenchmarkCompileBundle/bilibili/moejs        	       4	  82087250 ns/op	51851804 B/op	  663371 allocs/op
+BenchmarkCompileBundle/bilibili/moejs        	       4	  83022812 ns/op	51851626 B/op	  663372 allocs/op
+BenchmarkCompileBundle/bilibili/moejs        	       4	  80750219 ns/op	51826798 B/op	  663369 allocs/op
+BenchmarkCompileBundle/bilibili/moejs        	       4	  82103812 ns/op	51851236 B/op	  663368 allocs/op
+BenchmarkCompileBundle/bilibili/ekuma        	       8	  38297635 ns/op	24390234 B/op	   92226 allocs/op
+BenchmarkCompileBundle/bilibili/ekuma        	       8	  39491667 ns/op	24354864 B/op	   92216 allocs/op
+BenchmarkCompileBundle/bilibili/ekuma        	       9	  38782986 ns/op	24354879 B/op	   92215 allocs/op
+BenchmarkCompileBundle/bilibili/ekuma        	       9	  39347769 ns/op	24354918 B/op	   92215 allocs/op
+BenchmarkCompileBundle/bilibili/ekuma        	       8	  39609588 ns/op	24354786 B/op	   92214 allocs/op
+BenchmarkCompileBundle/youtube/goja          	       2	 194502333 ns/op	126980024 B/op	 2206720 allocs/op
+BenchmarkCompileBundle/youtube/goja          	       2	 205801250 ns/op	126980092 B/op	 2206721 allocs/op
+BenchmarkCompileBundle/youtube/goja          	       2	 207068708 ns/op	126980032 B/op	 2206720 allocs/op
+BenchmarkCompileBundle/youtube/goja          	       2	 197137688 ns/op	126980024 B/op	 2206720 allocs/op
+BenchmarkCompileBundle/youtube/goja          	       2	 198326604 ns/op	126980032 B/op	 2206720 allocs/op
+BenchmarkCompileBundle/youtube/moejs         	       2	 188287854 ns/op	134004644 B/op	 1487458 allocs/op
+BenchmarkCompileBundle/youtube/moejs         	       2	 195363688 ns/op	134002420 B/op	 1487450 allocs/op
+BenchmarkCompileBundle/youtube/moejs         	       2	 195110125 ns/op	134003344 B/op	 1487454 allocs/op
+BenchmarkCompileBundle/youtube/moejs         	       2	 205103250 ns/op	134002880 B/op	 1487452 allocs/op
+BenchmarkCompileBundle/youtube/moejs         	       2	 190775542 ns/op	134002852 B/op	 1487451 allocs/op
+BenchmarkCompileBundle/youtube/ekuma         	       4	  88703125 ns/op	64523424 B/op	  261638 allocs/op
+BenchmarkCompileBundle/youtube/ekuma         	       4	  88196990 ns/op	64546360 B/op	  261640 allocs/op
+BenchmarkCompileBundle/youtube/ekuma         	       4	  86390990 ns/op	64546360 B/op	  261640 allocs/op
+BenchmarkCompileBundle/youtube/ekuma         	       4	  86453062 ns/op	64546612 B/op	  261641 allocs/op
+BenchmarkCompileBundle/youtube/ekuma         	       4	  88156010 ns/op	64546472 B/op	  261640 allocs/op
+BenchmarkCompileBundle/twitter/goja          	      87	   5122689 ns/op	 4083548 B/op	   73529 allocs/op
+BenchmarkCompileBundle/twitter/goja          	      96	   4985171 ns/op	 4083552 B/op	   73529 allocs/op
+BenchmarkCompileBundle/twitter/goja          	      88	   5153361 ns/op	 4083553 B/op	   73529 allocs/op
+BenchmarkCompileBundle/twitter/goja          	      92	   5116511 ns/op	 4083547 B/op	   73529 allocs/op
+BenchmarkCompileBundle/twitter/goja          	      90	   5126065 ns/op	 4083548 B/op	   73529 allocs/op
+BenchmarkCompileBundle/twitter/moejs         	      84	   4916887 ns/op	 3748792 B/op	   48001 allocs/op
+BenchmarkCompileBundle/twitter/moejs         	      91	   4926728 ns/op	 3748805 B/op	   48001 allocs/op
+BenchmarkCompileBundle/twitter/moejs         	      90	   5043806 ns/op	 3748794 B/op	   48001 allocs/op
+BenchmarkCompileBundle/twitter/moejs         	      84	   5108585 ns/op	 3748794 B/op	   48001 allocs/op
+BenchmarkCompileBundle/twitter/moejs         	      86	   5059691 ns/op	 3748793 B/op	   48001 allocs/op
+BenchmarkCompileBundle/twitter/ekuma         	     122	   2543732 ns/op	 1730051 B/op	    8243 allocs/op
+BenchmarkCompileBundle/twitter/ekuma         	     121	   2880715 ns/op	 1730049 B/op	    8243 allocs/op
+BenchmarkCompileBundle/twitter/ekuma         	     127	   2868052 ns/op	 1730049 B/op	    8243 allocs/op
+BenchmarkCompileBundle/twitter/ekuma         	     130	   2830541 ns/op	 1730048 B/op	    8243 allocs/op
+BenchmarkCompileBundle/twitter/ekuma         	     123	   2795121 ns/op	 1730055 B/op	    8243 allocs/op
+PASS
+ok  	github.com/GopeedLab/gopeed/experiments/moejs	26.667s

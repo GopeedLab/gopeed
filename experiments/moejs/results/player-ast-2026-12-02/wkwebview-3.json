@@ -1,0 +1,19 @@
+{
+  "analyze_seconds": 0.171,
+  "clone_implementation": "native",
+  "engine": "wkwebview",
+  "extract_seconds": 0.005,
+  "parse_seconds": 0.19,
+  "result": {
+    "exported": [
+      "nsigFunction",
+      "rawValues"
+    ],
+    "output_bytes": 180371,
+    "output_sha256": "9b6059e0196988e1e0d7c3a914dbb382c01ea7414576647d949476800b940cc9",
+    "signature_timestamp": 20786
+  },
+  "setup_seconds": 0.849324416,
+  "total_seconds": 0.366,
+  "wall_seconds": 0.370371292
+}
