@@ -243,6 +243,9 @@ type FileInfo struct {
 	Path            string     `json:"path"`
 	Size            int64      `json:"size"`
 	Ctime           *time.Time `json:"ctime"`
+	// RemotePath is the path on the server, set by protocols that have to
+	// rename a file which the local disk cannot hold under its own name.
+	RemotePath string `json:"remotePath,omitempty"`
 
 	Req     *Request   `json:"req"`
 	Options []*Setting `json:"options,omitempty"`
