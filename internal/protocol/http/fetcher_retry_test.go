@@ -1420,6 +1420,75 @@ func TestFetcher_ResolveBodyCutRetriesFromStart(t *testing.T) {
 	}
 }
 
+// A sequential retry writes from byte zero, even if the server replies with
+// 206. Only a response covering the entire resource can replace the file.
+func TestFetcher_SequentialRetryPartialContent(t *testing.T) {
+	for _, tc := range []struct {
+		name, contentRange, body       string
+		unknownSize, complete, chunked bool
+	}{
+		{name: "suffix", contentRange: "bytes 4-7/8", body: "efgh"},
+		{name: "prefix", contentRange: "bytes 0-3/8", body: "abcd"},
+		{name: "wrong total", contentRange: "bytes 0-3/4", body: "abcd"},
+		{name: "full", contentRange: "bytes 0-7/8", body: "abcdefgh", complete: true},
+		{
+			name: "full after longer interrupted stream", contentRange: "bytes 0-7/8",
+			body: "abcdefgh", unknownSize: true, complete: true,
+		},
+		{
+			name: "short chunked body", contentRange: "bytes 0-7/8",
+			body: "abcdefg", unknownSize: true, chunked: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(gohttp.HandlerFunc(func(w gohttp.ResponseWriter, r *gohttp.Request) {
+				if requests.Add(1) == 1 {
+					if tc.unknownSize {
+						cutResponse(t, w, "Transfer-Encoding: chunked\r\n", []byte("c\r\nABCDEFGHIJKL\r\n"))
+					} else {
+						cutResponse(t, w, "Accept-Ranges: none\r\nContent-Length: 8\r\n", []byte("abcd"))
+					}
+					return
+				}
+				if got := r.Header.Get(base.HttpHeaderRange); got != "" {
+					t.Errorf("retry requested %q, want a full GET", got)
+				}
+				w.Header().Set(base.HttpHeaderContentRange, tc.contentRange)
+				w.WriteHeader(gohttp.StatusPartialContent)
+				if tc.chunked {
+					w.(gohttp.Flusher).Flush()
+				}
+				_, _ = w.Write([]byte(tc.body))
+			}))
+			defer server.Close()
+
+			f := newRetryFetcher(t, fastRetryUnit, 2)
+			f.Meta().Opts = &base.Options{Path: t.TempDir(), Name: "cut.data", Extra: &fhttp.OptsExtra{Connections: 1}}
+			if err := f.Resolve(&base.Request{URL: server.URL + "/cut.data"}); err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			if err := f.Start(); err != nil {
+				t.Fatal(err)
+			}
+			if tc.complete {
+				waitDownload(t, f, f.Meta().SingleFilepath(), []byte(tc.body))
+				if got := f.Meta().Res.Size; got != int64(len(tc.body)) {
+					t.Fatalf("resource size = %d, want %d", got, len(tc.body))
+				}
+			} else if err := waitResult(t, f, 5*time.Second); !errors.Is(err, errInvalidRangeResponse) {
+				t.Fatalf("Wait() = %v, want invalid range response", err)
+			} else if tc.unknownSize && f.Meta().Res.Size != 0 {
+				t.Fatalf("published size %d from an incomplete response", f.Meta().Res.Size)
+			}
+			if got := requests.Load(); got != 2 {
+				t.Fatalf("server got %d requests, want 2", got)
+			}
+		})
+	}
+}
+
 // A one-time URL: the Resolve response breaks part way and every later
 // request is refused with 403. The download fails after its retries with
 // the 403, without a special case for such URLs.
