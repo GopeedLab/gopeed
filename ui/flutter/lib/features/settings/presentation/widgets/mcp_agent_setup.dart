@@ -120,6 +120,7 @@ enum _McpAgent {
   zCode,
   deepSeekHarness,
   pi,
+  atomCode,
 }
 
 extension on _McpAgent {
@@ -138,6 +139,7 @@ extension on _McpAgent {
     _McpAgent.zCode => 'ZCode',
     _McpAgent.deepSeekHarness => 'DeepSeek Harness',
     _McpAgent.pi => 'Pi',
+    _McpAgent.atomCode => 'AtomCode',
   };
 
   String get iconAsset => switch (this) {
@@ -155,6 +157,7 @@ extension on _McpAgent {
     _McpAgent.zCode => 'assets/agent_icons/zcode.svg',
     _McpAgent.deepSeekHarness => 'assets/agent_icons/deepseek.svg',
     _McpAgent.pi => 'assets/agent_icons/pi.svg',
+    _McpAgent.atomCode => 'assets/agent_icons/atomcode.svg',
   };
 
   bool get usesThemeTint => switch (this) {
@@ -639,6 +642,7 @@ String _agentKey(_McpAgent agent) => switch (agent) {
   _McpAgent.zCode => 'zcode',
   _McpAgent.deepSeekHarness => 'deepseek-harness',
   _McpAgent.pi => 'pi',
+  _McpAgent.atomCode => 'atomcode',
 };
 
 String _agentSnippet(_McpAgent agent, {required String endpoint, required String apiToken}) {
@@ -676,6 +680,12 @@ String _agentSnippet(_McpAgent agent, {required String endpoint, required String
     _McpAgent.zCode => _mcpServersSnippet(type: 'http', endpoint: endpoint, apiToken: apiToken),
     _McpAgent.deepSeekHarness => _deepSeekHarnessSnippet(endpoint: endpoint, apiToken: apiToken),
     _McpAgent.pi => _piSnippet(endpoint: endpoint, apiToken: apiToken),
+    // Without --scope user the server, and its token, would go into the .mcp.json of the current project.
+    _McpAgent.atomCode =>
+      apiToken.isNotEmpty
+          ? 'atomcode mcp add --transport http --scope user gopeed $endpoint \\\n'
+                "  --header ${_shellSingleQuote('Authorization: Bearer $apiToken')}"
+          : 'atomcode mcp add --transport http --scope user gopeed $endpoint',
   };
 }
 
