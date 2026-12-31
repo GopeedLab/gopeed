@@ -3190,7 +3190,7 @@ func TestDownloader_CollectRarNewStyleFiles(t *testing.T) {
 	}
 
 	downloader := NewDownloader(nil)
-	files := downloader.collectRarNewStyleFiles(tempDir, "archive")
+	files := downloader.collectRarNewStyleFiles(tempDir, "archive", 2)
 
 	if len(files) != 3 {
 		t.Errorf("collectRarNewStyleFiles() = %d files, want 3", len(files))
@@ -3213,7 +3213,7 @@ func TestDownloader_CollectRarNewStyleFiles_SingleDigit(t *testing.T) {
 	}
 
 	downloader := NewDownloader(nil)
-	files := downloader.collectRarNewStyleFiles(tempDir, "archive")
+	files := downloader.collectRarNewStyleFiles(tempDir, "archive", 1)
 
 	if len(files) != 2 {
 		t.Errorf("collectRarNewStyleFiles() = %d files, want 2", len(files))
