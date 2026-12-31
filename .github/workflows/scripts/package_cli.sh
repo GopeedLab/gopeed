@@ -36,8 +36,8 @@ done
 name="gopeed-cli-v${version}-linux-amd64"
 unzip -q "$dist/$name.zip" -d "$stage/check"
 cli="$stage/check/$name/gopeed"
-"$cli" ext eval --format json -e 'gopeed.host.env.version' | jq -e --arg version "$version" '. == $version'
-"$cli" ext eval --format json -e 'gopeed.runtime.webview.isAvailable()' | jq -e '. == false'
+"$cli" resolve --extension ./cmd/gopeed/testdata/probe --format json https://probe.invalid/check |
+  jq -e --arg version "$version" '.res.name == $version and .res.files[0].name == "webview-false"'
 docker run --rm -v "$stage/check/$name:/cli:ro" busybox:1.37 sh -eu -c '
   mkdir -p /tmp/www /tmp/out
   echo "portable CLI" > /tmp/www/file.txt

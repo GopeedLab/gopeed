@@ -1,7 +1,6 @@
 package printer
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"iter"
@@ -57,14 +56,8 @@ func writeText(w io.Writer, value any) error {
 				return err
 			}
 		}
-	case string:
-		_, err := fmt.Fprintln(w, v)
-		return err
 	default:
-		// Structured eval values remain readable in a terminal.
-		enc := json.NewEncoder(w)
-		enc.SetIndent("", "  ")
-		return enc.Encode(v)
+		return fmt.Errorf("unexpected command result %T", v)
 	}
 	return nil
 }

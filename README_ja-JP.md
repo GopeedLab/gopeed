@@ -100,7 +100,6 @@ GitHub Releases から対象環境の `gopeed-cli-v<version>-<platform>-<arch>.z
 gopeed -D ./downloads https://example.com/demo.zip
 gopeed resolve --extension ./my-extension https://example.com/page
 gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
 ダウンロード中は進捗が表示されます。`resolve` で対象ファイルを確認できます。`--extension` には `manifest.json` を含むディレクトリを指定します。`--format json` を付けると、解析結果や保存したファイルのパスとサイズを取得できます。

@@ -100,7 +100,6 @@
 gopeed -D ./downloads https://example.com/demo.zip
 gopeed resolve --extension ./my-extension https://example.com/page
 gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
 下載時預設顯示進度。`resolve` 可預覽檔案，`--extension` 指向含有 `manifest.json` 的目錄。加上 `--format json` 可取得解析結果或已下載檔案的路徑與大小。

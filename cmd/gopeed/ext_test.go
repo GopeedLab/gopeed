@@ -59,17 +59,6 @@ func checkFile(t *testing.T, receipt result.Download, index int, path, relativeP
 	}
 }
 
-func TestEval(t *testing.T) {
-	out, diag := invoke(t, 0, "ext", "eval", "-e", `console.log("console output"); gopeed.logger.info("extension output"); "hello"`, "--format", "json")
-	if out != "\"hello\"\n" || !strings.Contains(diag, "console output") || !strings.Contains(diag, "extension output") {
-		t.Fatalf("stdout=%q stderr=%q", out, diag)
-	}
-	out, _ = invoke(t, 0, "ext", "eval", "-e", `"hello"`)
-	if out != "hello\n" {
-		t.Fatal(out)
-	}
-}
-
 func TestResolveAndDownloadLocalExtension(t *testing.T) {
 	fixture, err := filepath.Abs("../../pkg/download/testdata/extensions/blob")
 	if err != nil {
@@ -170,13 +159,13 @@ func TestOrdinaryDownload(t *testing.T) {
 }
 
 func TestCLIUsage(t *testing.T) {
-	for _, args := range [][]string{{"--help"}, {"resolve", "--help"}, {"ext", "eval", "--help"}} {
+	for _, args := range [][]string{{"--help"}, {"resolve", "--help"}} {
 		_, help := invoke(t, 0, args...)
 		if !strings.Contains(help, "json, text") {
 			t.Fatal(help)
 		}
 	}
-	for _, args := range [][]string{{"ext", "unknown"}, {"ext", "eval"}, {"--format", "unknown"}} {
+	for _, args := range [][]string{{"ext", "host"}, {"ext", "eval", "-e", "true"}, {"--format", "unknown"}} {
 		out, diag := invoke(t, 2, args...)
 		if out != "" || diag == "" {
 			t.Fatalf("%v: %q %q", args, out, diag)
@@ -185,7 +174,7 @@ func TestCLIUsage(t *testing.T) {
 }
 
 // A registered printer can consume the stream and write just the final value
-// for every command, including failures.
+// for one-shot commands, including failures.
 func TestAdditionalPrinter(t *testing.T) {
 	printers := printer.Builtins()
 	printers["sample"] = func(opts printer.Options) printer.Printer {
@@ -208,10 +197,9 @@ func TestAdditionalPrinter(t *testing.T) {
 		code int
 		want string
 	}{
-		{[]string{"ext", "eval", "-e", `"value"`}, 0, "sample(string)"},
 		{[]string{"resolve", "--extension", fixture, "https://example.com/blob"}, 0, "sample(*download.ResolveResult)"},
 		{[]string{"--extension", fixture, "-D", t.TempDir(), "https://example.com/blob"}, 0, "sample(result.Download)"},
-		{[]string{"ext", "eval", "-e", `throw Error("failed")`}, 1, "sample(result.Failure)"},
+		{[]string{"resolve", "--extension", "missing", "url"}, 1, "sample(result.Failure)"},
 	} {
 		var out bytes.Buffer
 		code := runCLI(append(tc.args, "--format", "sample"), &out, io.Discard, printers)
@@ -361,8 +349,13 @@ func TestCLIUpstreamProxy(t *testing.T) {
 	if err != nil || string(got) != payload {
 		t.Fatalf("download through proxy: %q, %v", got, err)
 	}
-	out, _ = invoke(t, 0, "ext", "eval", "--format", "json", "--proxy", address, "-e", "fetch('"+target+"').then(r => r.text())")
-	if strings.TrimSpace(out) != fmt.Sprintf("%q", payload) {
-		t.Fatal(out)
+	fixture, err := filepath.Abs("testdata/probe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, diag := invoke(t, 0, "resolve", "--extension", fixture, "--format", "json", "--proxy", address, "--label", "target="+target, "https://probe.invalid/check")
+	var rr download.ResolveResult
+	if err := json.Unmarshal([]byte(out), &rr); err != nil || rr.Res == nil || rr.Res.Name != payload || !strings.Contains(diag, "probe started") {
+		t.Fatalf("proxy extension: stdout=%q stderr=%q", out, diag)
 	}
 }
