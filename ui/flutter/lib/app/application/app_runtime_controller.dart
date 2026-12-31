@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../api/api.dart' as api;
+import '../../api/config_patch.dart';
 import '../../api/model/downloader_config.dart';
 import 'downloader_config_init.dart';
 import '../../core/capabilities/app_capabilities.dart';
@@ -247,7 +248,7 @@ class AppRuntimeController extends AsyncNotifier<AppRuntimeState> {
   Future<DownloaderConfig> _loadDownloaderConfig() {
     return loadDownloaderConfig(
       load: () => ref.read(gopeedServiceProvider).getConfig(),
-      save: (config) => ref.read(gopeedServiceProvider).putConfig(config),
+      save: (patch) => ref.read(gopeedServiceProvider).patchConfig(patch),
       defaultDownloadDir: _defaultDownloadDir,
       onLoadError: (error, stackTrace) => logger.w('load downloader config failed', error, stackTrace),
       onSaveError: (error, stackTrace) => logger.w('persist downloader config failed', error, stackTrace),
@@ -261,7 +262,9 @@ class AppRuntimeController extends AsyncNotifier<AppRuntimeState> {
       final generatedClientId = await Analytics.instance.init(fallbackClientId: config.extra.deviceId);
       if (generatedClientId != null) {
         config.extra.deviceId = generatedClientId;
-        await ref.read(gopeedServiceProvider).putConfig(config);
+        await ref.read(gopeedServiceProvider).patchConfig({
+          'extra': {'deviceId': generatedClientId},
+        });
       }
       unawaited(Analytics.instance.logAppOpen());
     } catch (error, stackTrace) {
@@ -338,14 +341,17 @@ class AppRuntimeController extends AsyncNotifier<AppRuntimeState> {
     final current = state.value;
     if (current == null) return;
     final nextConfig = _copyStartConfig(config);
-    final downloaderConfig = await ref.read(gopeedServiceProvider).getConfig();
-    downloaderConfig.api
-      ..enable = nextConfig.apiEnable
-      ..mcpEnable = nextConfig.mcpEnable
-      ..network = nextConfig.network
-      ..address = nextConfig.address
-      ..token = nextConfig.apiToken;
-    await ref.read(gopeedServiceProvider).putConfig(downloaderConfig);
+    final service = ref.read(gopeedServiceProvider);
+    final previous = current.startConfig;
+    final changes = <String, dynamic>{
+      if (previous.apiEnable != nextConfig.apiEnable) 'enable': nextConfig.apiEnable,
+      if (previous.mcpEnable != nextConfig.mcpEnable) 'mcpEnable': nextConfig.mcpEnable,
+      if (previous.network != nextConfig.network) 'network': nextConfig.network,
+      if (previous.address != nextConfig.address) 'address': nextConfig.address,
+      if (previous.apiToken != nextConfig.apiToken) 'token': nextConfig.apiToken,
+    };
+    if (changes.isNotEmpty) await service.patchConfig({'api': changes});
+    final downloaderConfig = await service.getConfig();
     final statusResult = await LibgopeedBoot.instance.getApiServerState();
     _replaceApiRuntime(nextConfig, downloaderConfig, statusResult.state);
     if (statusResult.error.isNotEmpty) {
@@ -356,9 +362,11 @@ class AppRuntimeController extends AsyncNotifier<AppRuntimeState> {
   Future<void> _persistApiServerEnabled(bool enabled) async {
     final current = state.value;
     if (current == null) return;
-    final downloaderConfig = await ref.read(gopeedServiceProvider).getConfig();
-    downloaderConfig.api.enable = enabled;
-    await ref.read(gopeedServiceProvider).putConfig(downloaderConfig);
+    final service = ref.read(gopeedServiceProvider);
+    await service.patchConfig({
+      'api': {'enable': enabled},
+    });
+    final downloaderConfig = await service.getConfig();
     final nextConfig = _copyStartConfig(current.startConfig)..apiEnable = enabled;
     final statusResult = await LibgopeedBoot.instance.getApiServerState();
     _replaceApiRuntime(nextConfig, downloaderConfig, statusResult.state);
@@ -409,10 +417,13 @@ class AppRuntimeController extends AsyncNotifier<AppRuntimeState> {
     final operation = _preferenceWrites.then((_) async {
       final current = state.value;
       if (current == null) return;
-      final config = await ref.read(gopeedServiceProvider).getConfig();
-      mutation(config.extra);
-      await ref.read(gopeedServiceProvider).putConfig(config);
-      replaceDownloaderConfig(config);
+      final service = ref.read(gopeedServiceProvider);
+      final extra = (await service.getConfig()).extra;
+      final before = configSnapshot(extra);
+      mutation(extra);
+      final changes = configDiff(before, configSnapshot(extra));
+      if (changes.isNotEmpty) await service.patchConfig({'extra': changes});
+      replaceDownloaderConfig(await service.getConfig());
     });
     _preferenceWrites = operation.then<void>((_) {}, onError: (_, _) {});
     return operation;

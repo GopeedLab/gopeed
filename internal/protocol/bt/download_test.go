@@ -344,6 +344,14 @@ func TestBTUploadedBytesSamplesLiveTraffic(t *testing.T) {
 	f.torrentReady.Store(true)
 	f.torrentUpload.Store(true)
 
+	downloadFromSeed(t, fixture, fixture.Seeder)
+	if got, want := f.UploadedBytes(), int64(saved+len(payload)); got != want {
+		t.Fatalf("uploaded bytes = %d, want %d including the saved bytes", got, want)
+	}
+}
+
+func downloadFromSeed(t *testing.T, fixture *btFixture, seeder *torrent.Client) {
+	t.Helper()
 	cfg := torrent.TestingConfig(t)
 	cfg.DataDir = t.TempDir()
 	cfg.DisableTrackers = true
@@ -358,16 +366,29 @@ func TestBTUploadedBytesSamplesLiveTraffic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	download.AddPeers([]torrent.PeerInfo{{Addr: fixture.Seeder.ListenAddrs()[0]}})
+	download.AddPeers([]torrent.PeerInfo{{Addr: seeder.ListenAddrs()[0]}})
 	download.DownloadAll()
 	select {
 	case <-download.Complete().On():
 	case <-time.After(10 * time.Second):
 		t.Fatal("loopback peer did not complete")
 	}
-	if got, want := f.UploadedBytes(), int64(saved+len(payload)); got != want {
-		t.Fatalf("uploaded bytes = %d, want %d including the saved bytes", got, want)
+}
+
+func TestBTRestoreSeedAcrossFiles(t *testing.T) {
+	fixture := newBTFixture(t, map[string][]byte{"first": btPayload(1234, "first"), "nested/second": btPayload(20000, "second")}, 0)
+	f := btDownloadFetcher(t, nil)
+	btResolve(t, f, fixture.Magnet)
+	f.Meta().Opts = &base.Options{Path: t.TempDir()}
+	btStart(t, f)
+	btAwaitDone(t, f)
+	checkpoint := btStore(t, f)
+	btCloseForRestart(t, f)
+	restored := btRestore(t, checkpoint)
+	if err := restored.Upload(); err != nil {
+		t.Fatal(err)
 	}
+	downloadFromSeed(t, fixture, client)
 }
 
 func TestBTPauseAndResume(t *testing.T) {
@@ -660,4 +681,80 @@ func TestBTDownloadMultiFileWithEmptyFile(t *testing.T) {
 	btStart(t, f)
 	btAwaitDone(t, f)
 	fixture.AssertFiles(t, dir)
+}
+
+func TestBTRestoreSeedOnly(t *testing.T) {
+	for _, mode := range []string{"missing", "missing directory", "edited", "replaced", "extended", "intact"} {
+		t.Run(mode, func(t *testing.T) {
+			fixture := newBTFixture(t, map[string][]byte{"": btPayload(128*1024, "seed-only")}, 0)
+			f := btDownloadFetcher(t, nil)
+			dir := t.TempDir()
+			btResolve(t, f, fixture.Magnet)
+			f.Meta().Opts = &base.Options{Path: dir}
+			btStart(t, f)
+			btAwaitDone(t, f)
+			checkpoint := btStore(t, f)
+			btCloseForRestart(t, f)
+			path := filepath.Join(dir, "payload.bin")
+			data := mustReadFile(t, path)
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			switch mode {
+			case "edited":
+				data[20000] ^= 0xff
+			case "replaced":
+				data = []byte("my own file")
+			case "extended":
+				data = append(data, '!')
+			}
+			if mode == "missing directory" {
+				if err := os.Remove(dir); err != nil {
+					t.Fatal(err)
+				}
+			} else if mode != "missing" {
+				if err := os.WriteFile(path, data, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			restored := btRestore(t, checkpoint)
+			stats := fixture.Torrent.Stats()
+			before := stats.BytesWrittenData.Int64()
+			restored.ctl.GetConfig = func(any) {}
+			restored.config.SeedTime = 1
+			restored.config.SeedRatio = 0
+			if err := restored.Upload(); err != nil {
+				t.Fatal(err)
+			}
+			if mode == "intact" && !restored.isDone() {
+				t.Fatal("intact seed not verified")
+			}
+			select {
+			case <-restored.uploadDoneCh:
+			case <-time.After(5 * time.Second):
+				t.Fatal("seed limit did not stop restored upload")
+			}
+			stats = fixture.Torrent.Stats()
+			if got := stats.BytesWrittenData.Int64() - before; got != 0 {
+				t.Fatalf("downloaded %d bytes while seeding", got)
+			}
+			entries, err := os.ReadDir(dir)
+			if mode == "missing directory" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("expected missing directory, got %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "missing" {
+				if len(entries) != 0 {
+					t.Fatalf("recreated files: %v", entries)
+				}
+			} else if len(entries) != 1 || !bytes.Equal(mustReadFile(t, path), data) {
+				t.Fatalf("modified seed files: %v", entries)
+			}
+		})
+	}
 }

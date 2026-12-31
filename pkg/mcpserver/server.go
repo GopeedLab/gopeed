@@ -616,7 +616,7 @@ func summarizeTask(downloader *download.Downloader, task *download.Task) (TaskSu
 		CreatedAt:       task.CreatedAt,
 		UpdatedAt:       status.UpdatedAt,
 	}
-	if task.Meta != nil && task.Meta.Res != nil && len(task.Meta.Res.Files) > 0 {
+	if task.Meta != nil {
 		summary.Name = task.Name()
 	}
 	return summary, nil

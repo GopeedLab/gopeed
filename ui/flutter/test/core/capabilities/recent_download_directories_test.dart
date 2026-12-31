@@ -6,6 +6,8 @@ import 'package:gopeed/api/model/downloader_config.dart';
 import 'package:gopeed/core/capabilities/app_capabilities.dart';
 import 'package:gopeed/core/network/gopeed/gopeed_transport.dart';
 
+import '../../config_patch_backend.dart';
+
 void main() {
   final host = LocalAppCapabilities.instance;
   late _ConfigTransport transport;
@@ -36,13 +38,16 @@ void main() {
     expect(saved, normalizeRecentDownloadDirectories(saved));
   });
 
-  test('a full config save preserves the recent directories owned by storage', () async {
+  test('a partial config save preserves the recent directories owned by storage', () async {
     await host.capabilities.storage.saveRecentDownloadDirectory('/recent');
     final snapshot = await host.capabilities.gopeed.getConfig();
     snapshot.maxRunning = 5;
     snapshot.extra.recentDownloadDirectories = ['/stale'];
 
-    await host.capabilities.gopeed.putConfig(snapshot);
+    await host.capabilities.gopeed.patchConfig({
+      'maxRunning': snapshot.maxRunning,
+      'downloadDir': snapshot.downloadDir,
+    });
 
     expect(transport.config.maxRunning, 5);
     expect(transport.config.extra.recentDownloadDirectories, ['/recent']);
@@ -73,7 +78,8 @@ class _ConfigTransport implements GopeedTransport {
     if (method == 'GET') {
       return {'code': 0, 'data': jsonDecode(jsonEncode(config))};
     }
-    config = DownloaderConfig.fromJson(jsonDecode(jsonEncode(data)) as Map<String, dynamic>);
+    expect(method, 'PATCH');
+    config = applyConfigPatch(config, data as Map<String, dynamic>);
     return {'code': 0};
   }
 

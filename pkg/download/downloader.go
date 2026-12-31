@@ -11,8 +11,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -313,7 +315,9 @@ func (d *Downloader) Setup() error {
 				if uploader, ok := task.fetcher.(fetcher.Uploader); ok {
 					if err := uploader.Upload(); err != nil {
 						d.Logger.Error().Err(err).Msgf("task upload failed, task id: %s", task.ID)
+						return
 					}
+					go d.watch(task, task.fetcher)
 				}
 			}()
 		}
@@ -2008,12 +2012,40 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 	if v == nil {
 		return errors.New("config is nil")
 	}
-	next := util.DeepClone(v)
+	return d.updateConfig(func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		return util.DeepClone(v), nil
+	})
+}
+
+// InitServerConfig applies startup defaults only while the store is still fresh.
+// A write that completed after the server checked IsFirstLoad takes precedence.
+func (d *Downloader) InitServerConfig(defaults *base.DownloaderStoreConfig, fallbackDir string) error {
+	return d.updateConfig(func(current *base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		if !current.FirstLoad {
+			return nil, nil
+		}
+		next := util.DeepClone(current)
+		if defaults != nil {
+			next = util.DeepClone(defaults).Merge(next)
+		}
+		if next.DownloadDir == "" {
+			next.DownloadDir = fallbackDir
+		}
+		return next.Init(), nil
+	})
+}
+
+func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error)) error {
 	changedProtocols := []string{}
 	d.configLock.Lock()
 	if d.closed.Load() {
 		d.configLock.Unlock()
 		return errors.New("downloader is closed")
+	}
+	next, err := build(d.cfg.DownloaderStoreConfig)
+	if err != nil || next == nil {
+		d.configLock.Unlock()
+		return err
 	}
 	if next.GithubMirror == nil {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)
@@ -2144,6 +2176,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}
 	watcher := &taskWatcher{fetcher: f, done: make(chan struct{})}
 	d.watchedTasks.Store(task.ID, watcher)
+	uploading := task.Uploading
 	task.lock.Unlock()
 	defer func() {
 		d.watchedTasks.CompareAndDelete(task.ID, watcher)
@@ -2151,7 +2184,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}()
 
 	// wait task upload done
-	if task.Uploading {
+	if uploading {
 		if uploader, ok := f.(fetcher.Uploader); ok {
 			go func() {
 				err := uploader.WaitUpload()
@@ -3360,8 +3393,9 @@ func (d *Downloader) collectMultiPartFiles(firstPartPath string) []string {
 		// 7z: .7z.001, .7z.002, etc.
 		files = d.collectSequentialFiles(dir, partInfo.BaseName, ".%03d")
 	case strings.Contains(partInfo.Pattern, ".part"):
-		// RAR new style
-		files = d.collectRarNewStyleFiles(dir, partInfo.BaseName)
+		// RAR new style, numbered at the width of the first volume
+		number := regexp.MustCompile(partInfo.Pattern).FindStringSubmatch(filepath.Base(firstPartPath))[2]
+		files = d.collectRarNewStyleFiles(dir, partInfo.BaseName, len(number))
 	case partInfo.Pattern == "rar-old-style" || strings.Contains(partInfo.Pattern, ".r("):
 		// RAR old style
 		files = d.collectRarOldStyleFiles(dir, partInfo.BaseName)
@@ -3395,26 +3429,26 @@ func (d *Downloader) collectSequentialFiles(dir, baseName, format string) []stri
 	return files
 }
 
-// collectRarNewStyleFiles collects RAR new style part files
-func (d *Downloader) collectRarNewStyleFiles(dir, baseName string) []string {
+// collectRarNewStyleFiles collects the RAR new style volumes numbered at the
+// given width
+func (d *Downloader) collectRarNewStyleFiles(dir, baseName string, width int) []string {
 	var files []string
-	partNum := 1
 
-	for {
-		singleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%d.rar", partNum))
-		doubleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%02d.rar", partNum))
-
-		if _, err := os.Stat(singleDigitPath); err == nil {
-			files = append(files, singleDigitPath)
-		} else if _, err := os.Stat(doubleDigitPath); err == nil {
-			files = append(files, doubleDigitPath)
-		} else {
-			break
+	for partNum := 1; ; partNum++ {
+		// part10 and up may belong to a wider set of the same name, so keep them
+		// if one is there
+		for wider := width + 1; wider <= len(strconv.Itoa(partNum)); wider++ {
+			if _, err := os.Stat(rarVolumePath(dir, baseName, wider, 1)); err == nil {
+				return files
+			}
 		}
-		partNum++
-	}
 
-	return files
+		partPath := rarVolumePath(dir, baseName, width, partNum)
+		if _, err := os.Stat(partPath); err != nil {
+			return files
+		}
+		files = append(files, partPath)
+	}
 }
 
 // collectRarOldStyleFiles collects RAR old style part files

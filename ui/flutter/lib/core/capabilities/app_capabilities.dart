@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api.dart' as api;
+import '../../api/config_patch.dart';
 import '../../api/model/create_task.dart';
 import '../../api/model/create_task_batch.dart';
 import '../../api/model/downloader_config.dart';
@@ -145,8 +146,8 @@ void _bindGopeed(CapabilityRegistry registry, _ConfigStore configStore) {
       return const RpcUnit();
     })
     ..bind(GopeedMethods.getConfig, (_) => configStore.get())
-    ..bind(GopeedMethods.putConfig, (config) async {
-      await configStore.put(config);
+    ..bind(GopeedMethods.patchConfig, (config) async {
+      await configStore.patch(config);
       return const RpcUnit();
     })
     ..bind(GopeedMethods.installExtension, api.installExtension)
@@ -180,7 +181,7 @@ void _bindGopeed(CapabilityRegistry registry, _ConfigStore configStore) {
     });
 }
 
-// Preserve fields owned by storage capabilities when saving a full config snapshot.
+// Serialize local and child writes, including the entire read-modify-write for history.
 class _ConfigStore {
   Future<void> _tail = Future<void>.value();
 
@@ -192,21 +193,17 @@ class _ConfigStore {
 
   Future<DownloaderConfig> get() => _run(api.getConfig);
 
-  Future<void> put(DownloaderConfig config) {
-    final snapshot = DownloaderConfig.fromJson(config.toJson());
-    return _run(() async {
-      final latest = await api.getConfig();
-      snapshot.extra.createHistory = latest.extra.createHistory;
-      snapshot.extra.recentDownloadDirectories = latest.extra.recentDownloadDirectories;
-      snapshot.extra.lastDeleteTaskKeep = latest.extra.lastDeleteTaskKeep;
-      await api.putConfig(snapshot);
-    });
+  Future<void> patch(Map<String, dynamic> changes) {
+    final snapshot = configSnapshot(changes);
+    return _run(() => api.patchConfig(snapshot));
   }
 
   Future<void> updateExtra(void Function(ExtraConfig) mutation) => _run(() async {
-    final config = await api.getConfig();
-    mutation(config.extra);
-    await api.putConfig(config);
+    final extra = (await api.getConfig()).extra;
+    final before = configSnapshot(extra);
+    mutation(extra);
+    final changes = configDiff(before, configSnapshot(extra));
+    if (changes.isNotEmpty) await api.patchConfig({'extra': changes});
   });
 
   Future<void> updateHistory(void Function(List<String>) mutation) => updateExtra((extra) {

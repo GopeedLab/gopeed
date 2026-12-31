@@ -22,7 +22,7 @@ type deferredFileStorage struct {
 	info        *metainfo.Info
 	hash        metainfo.Hash
 	knownHashes []bool
-	owner       storage.ClientImplCloser
+	owner       io.Closer
 	torrent     storage.TorrentImpl
 	pieceErrors pieceErrorTracker
 	closed      bool

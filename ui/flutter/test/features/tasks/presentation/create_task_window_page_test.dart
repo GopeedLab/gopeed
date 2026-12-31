@@ -396,9 +396,7 @@ void main() {
       tester,
       locale: const Locale('fr'),
       downloadDir: '/app/Downloads',
-      categories: [
-        for (var i = 0; i < 8; i++) DownloadCategory(name: 'Répertoire $i', path: '/app/folder$i'),
-      ],
+      categories: [for (var i = 0; i < 8; i++) DownloadCategory(name: 'Répertoire $i', path: '/app/folder$i')],
     );
     tester.view.physicalSize = const Size(837, 900);
     await tester.pumpAndSettle();
@@ -449,7 +447,7 @@ void main() {
       ..protocolConfig.http.connections = 8;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => config)
-      ..bind(GopeedMethods.putConfig, (_) => const RpcUnit())
+      ..bind(GopeedMethods.patchConfig, (_) => const RpcUnit())
       ..bind(GopeedMethods.createTaskBatch, (batch) {
         final task = CreateTask(
           rid: batch.reqs!.single.rid,
@@ -1599,10 +1597,10 @@ void main() {
 
     CreateTaskBatch? batch;
     final config = DownloaderConfig(downloadDir: '/downloads');
-    DownloaderConfig? savedConfig;
+    Map<String, dynamic>? savedConfig;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => config)
-      ..bind(GopeedMethods.putConfig, (next) {
+      ..bind(GopeedMethods.patchConfig, (next) {
         savedConfig = next;
         return const RpcUnit();
       })
@@ -1660,7 +1658,7 @@ void main() {
       expect(item.opts?.skipAutoCategorize, isTrue);
       expect(item.opts?.asDefaultPath, isFalse);
     }
-    expect(savedConfig?.downloadDir, '/chosen');
+    expect(savedConfig, {'downloadDir': '/chosen'});
     expect(batch!.group, isTrue);
     expect(tester.takeException(), isNull);
     await _settleToastTimers(tester);
@@ -1673,10 +1671,10 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     CreateTaskBatch? batch;
-    DownloaderConfig? savedConfig;
+    Map<String, dynamic>? savedConfig;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig(downloadDir: '/downloads'))
-      ..bind(GopeedMethods.putConfig, (next) {
+      ..bind(GopeedMethods.patchConfig, (next) {
         savedConfig = next;
         return const RpcUnit();
       })
@@ -1723,7 +1721,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(batch, isNull);
-    expect(savedConfig?.downloadDir, '/chosen');
+    expect(savedConfig, {'downloadDir': '/chosen'});
     expect(tester.takeException(), isNull);
     await _settleToastTimers(tester);
   });
@@ -1734,11 +1732,11 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    DownloaderConfig? savedConfig;
+    Map<String, dynamic>? savedConfig;
     final config = DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true;
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => config)
-      ..bind(GopeedMethods.putConfig, (next) {
+      ..bind(GopeedMethods.patchConfig, (next) {
         savedConfig = next;
         return const RpcUnit();
       })
@@ -1765,9 +1763,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
     await tester.pumpAndSettle();
 
-    expect(savedConfig?.downloadDir, '/chosen');
+    expect(savedConfig, {'downloadDir': '/chosen'});
     expect(
-      tester.widget<shad.Checkbox>(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox'))).state,
+      tester
+          .widget<shad.Checkbox>(find.byKey(const ValueKey('create-task-remember-download-directory-checkbox')))
+          .state,
       shad.CheckboxState.checked,
     );
     expect(tester.takeException(), isNull);
@@ -1841,63 +1841,67 @@ void main() {
 
   group('FTP links', _ftpTests);
 
-  testWidgets('browser source reaches the form, keeps request labels and opens one progress window', (tester) async {
-    tester.view.physicalSize = const Size(1024, 720);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    CreateTask? submitted;
-    final opened = <String>[];
-    final registry = CapabilityRegistry(createAppCapabilityCodecs())
-      ..bind(
-        GopeedMethods.getConfig,
-        (_) => DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true,
-      )
-      ..bind(GopeedMethods.createTaskBatch, (batch) {
-        final item = batch.reqs!.single;
-        submitted = CreateTask(rid: item.rid, req: item.req, opts: item.opts);
-        return CreateTaskBatchResult(taskIds: ['created-task']);
-      })
-      ..bind(NavigationMethods.openDownloadProgress, (taskId) {
-        opened.add(taskId);
-        return true;
-      })
-      ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
-    final payload = AppWindowPayload.fromRaw(
-      AppWindowPayload.createTask(
-        createTask: CreateTask(
-          req: Request(url: 'https://example.com/manual.zip', labels: const {'source': 'browser-extension'}),
-        ).toJson(),
-        source: CreateTaskSource.browser,
-      ).toRaw(),
-    );
-    final router = GoRouter(
-      initialLocation: '/create',
-      routes: [
-        GoRoute(path: '/', builder: (_, _) => const SizedBox()),
-        GoRoute(path: '/create', builder: (_, _) => AppWindowContent.build(payload)),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [appCapabilitiesProvider.overrideWithValue(AppCapabilities(LocalCapabilityInvoker(registry)))],
-        child: shad.ShadcnApp.router(
-          theme: AppTheme.light(),
-          materialTheme: AppTheme.materialLight(),
-          routerConfig: router,
-          builder: (_, child) => AppComponentThemes(child: child!),
+  testWidgets(
+    'browser source reaches the form, keeps request labels and opens one progress window',
+    (tester) async {
+      tester.view.physicalSize = const Size(1024, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      CreateTask? submitted;
+      final opened = <String>[];
+      final registry = CapabilityRegistry(createAppCapabilityCodecs())
+        ..bind(
+          GopeedMethods.getConfig,
+          (_) => DownloaderConfig(downloadDir: '/downloads')..extra.defaultDirectDownload = true,
+        )
+        ..bind(GopeedMethods.createTaskBatch, (batch) {
+          final item = batch.reqs!.single;
+          submitted = CreateTask(rid: item.rid, req: item.req, opts: item.opts);
+          return CreateTaskBatchResult(taskIds: ['created-task']);
+        })
+        ..bind(NavigationMethods.openDownloadProgress, (taskId) {
+          opened.add(taskId);
+          return true;
+        })
+        ..bind(StorageMethods.saveCreateHistory, (_) => const RpcUnit());
+      final payload = AppWindowPayload.fromRaw(
+        AppWindowPayload.createTask(
+          createTask: CreateTask(
+            req: Request(url: 'https://example.com/manual.zip', labels: const {'source': 'browser-extension'}),
+          ).toJson(),
+          source: CreateTaskSource.browser,
+        ).toRaw(),
+      );
+      final router = GoRouter(
+        initialLocation: '/create',
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+          GoRoute(path: '/create', builder: (_, _) => AppWindowContent.build(payload)),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appCapabilitiesProvider.overrideWithValue(AppCapabilities(LocalCapabilityInvoker(registry)))],
+          child: shad.ShadcnApp.router(
+            theme: AppTheme.light(),
+            materialTheme: AppTheme.materialLight(),
+            routerConfig: router,
+            builder: (_, child) => AppComponentThemes(child: child!),
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(tester.widget<CreateTaskWindowPage>(find.byType(CreateTaskWindowPage)).source, CreateTaskSource.browser);
-    await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
-    await tester.pumpAndSettle();
-    expect(submitted?.req?.labels, {'source': 'browser-extension'});
-    expect(opened, ['created-task']);
-    expect(tester.takeException(), isNull);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<CreateTaskWindowPage>(find.byType(CreateTaskWindowPage)).source, CreateTaskSource.browser);
+      await tester.tap(find.byKey(const ValueKey('create-task-confirm-button')));
+      await tester.pumpAndSettle();
+      expect(submitted?.req?.labels, {'source': 'browser-extension'});
+      expect(opened, ['created-task']);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 }
 
 Future<void> _pumpCreateRoute(WidgetTester tester, CapabilityRegistry registry, {CreateTask? initialTask}) async {

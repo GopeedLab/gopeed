@@ -946,10 +946,8 @@ class _CreateTaskWindowPageState extends ConsumerState<CreateTaskWindowPage> {
     if (downloadDir.isEmpty) return;
     try {
       final service = ref.read(gopeedServiceProvider);
-      final config = await service.getConfig();
       if (!mounted || session != _createSession) return;
-      config.downloadDir = downloadDir;
-      await service.putConfig(config);
+      await service.patchConfig({'downloadDir': downloadDir});
       if (!mounted || session != _createSession) return;
       setState(() => _configuredDownloadDirectory = downloadDir);
     } catch (error) {

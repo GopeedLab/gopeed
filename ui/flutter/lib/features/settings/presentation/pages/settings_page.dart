@@ -98,6 +98,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   DownloaderConfig? _config;
   StartConfig? _startConfig;
   String? _loadedSignature;
+  final _appliedText = <TextEditingController, String>{};
+
+  bool _edited(TextEditingController controller) => _appliedText[controller] != controller.text;
+
+  void _rememberText() {
+    for (final controller in _textControllers) {
+      _appliedText[controller] = controller.text;
+    }
+  }
+
   String? _appliedDownloadDir;
   String? _androidPickedDownloadDir;
   String? _loadedStartSignature;
@@ -645,20 +655,26 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                   SettingsItem(
                     title: context.l10n.unlimitedRetries,
-                    subtitle: context.l10n.httpRetriesDescription,
+                    subtitle: context.l10n.unlimitedRetriesDescription,
                     child: shad.Switch(
                       key: const ValueKey('http-unlimited-retries-switch'),
                       value: unlimitedHttpRetries,
                       onChanged: (value) => _mutateConfig((next) {
                         next.protocolConfig.http.maxRetries = value
                             ? HttpConfig.unlimitedMaxRetries
-                            : HttpConfig.defaultMaxRetries;
+                            : _boundedInt(
+                                _httpMaxRetriesController,
+                                fallback: HttpConfig.defaultMaxRetries,
+                                min: 0,
+                                max: 100,
+                              );
                       }),
                     ),
                   ),
                   if (!unlimitedHttpRetries)
                     SettingsItem(
                       title: context.l10n.maxRetriesPerConnection,
+                      subtitle: context.l10n.httpRetriesDescription,
                       child: _NumberSettingControl(
                         fieldKey: const ValueKey('http-max-retries-input'),
                         controller: _httpMaxRetriesController,
@@ -1111,6 +1127,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
     _loadedSignature = signature;
     _config = DownloaderConfig.fromJson(config.toJson());
+    final pending = {
+      for (final c in _textControllers)
+        if (_edited(c) && _appliedText.containsKey(c)) c: c.value,
+    };
     _syncingControllers = true;
     _downloadDirController.text = _config!.downloadDir;
     _appliedDownloadDir = _config!.downloadDir;
@@ -1138,6 +1158,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _proxyUserController.text = _config!.proxy.usr;
     _proxyPasswordController.text = _config!.proxy.pwd;
     _customTrackersController.text = _config!.protocolConfig.bt.customTrackers.join('\n');
+    _rememberText();
+    pending.forEach((controller, value) => controller.value = value);
     _syncingControllers = false;
   }
 
@@ -1190,7 +1212,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
     _textSaveTimer?.cancel();
     _textSaveTimer = Timer(const Duration(milliseconds: 650), () {
-      _applyTextControllers(_config!);
       unawaited(_saveConfig());
     });
   }
@@ -1210,32 +1231,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   void _applyTextControllers(DownloaderConfig config) {
-    final downloadDir = _downloadDirController.text.trim();
-    final previousDownloadDir = _appliedDownloadDir;
-    _appliedDownloadDir = downloadDir;
-    final androidPickedDownloadDir = _androidPickedDownloadDir;
-    _androidPickedDownloadDir = null;
-    if (previousDownloadDir != null && !path.equals(previousDownloadDir, downloadDir)) {
-      final androidStorageSwitch =
-          DownloadDirectoryPicker.isAndroid &&
-          androidPickedDownloadDir != null &&
-          path.equals(androidPickedDownloadDir, downloadDir);
-      if (androidStorageSwitch) {
-        rebaseSeededBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
-      } else {
-        rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+    if (_edited(_downloadDirController)) {
+      final downloadDir = _downloadDirController.text.trim();
+      final previousDownloadDir = _appliedDownloadDir;
+      _appliedDownloadDir = downloadDir;
+      final androidPickedDownloadDir = _androidPickedDownloadDir;
+      _androidPickedDownloadDir = null;
+      if (previousDownloadDir != null && !path.equals(previousDownloadDir, downloadDir)) {
+        final androidStorageSwitch =
+            DownloadDirectoryPicker.isAndroid &&
+            androidPickedDownloadDir != null &&
+            path.equals(androidPickedDownloadDir, downloadDir);
+        if (androidStorageSwitch) {
+          rebaseSeededBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+        } else {
+          rebaseBuiltinCategoryPaths(config, oldDir: previousDownloadDir, newDir: downloadDir);
+        }
       }
+      config.downloadDir = downloadDir;
     }
-    config.downloadDir = downloadDir;
-    config.maxRunning = _boundedInt(_maxRunningController, fallback: config.maxRunning, min: 1, max: 256);
-    config.protocolConfig.http.userAgent = _httpUserAgentController.text.trim();
-    config.protocolConfig.http.connections = _boundedInt(
-      _httpConnectionsController,
-      fallback: config.protocolConfig.http.connections,
-      min: 1,
-      max: 256,
-    );
-    if (config.protocolConfig.http.maxRetries != HttpConfig.unlimitedMaxRetries) {
+    if (_edited(_maxRunningController)) {
+      config.maxRunning = _boundedInt(_maxRunningController, fallback: config.maxRunning, min: 1, max: 256);
+    }
+    if (_edited(_httpUserAgentController)) {
+      config.protocolConfig.http.userAgent = _httpUserAgentController.text.trim();
+    }
+    if (_edited(_httpConnectionsController)) {
+      config.protocolConfig.http.connections = _boundedInt(
+        _httpConnectionsController,
+        fallback: config.protocolConfig.http.connections,
+        min: 1,
+        max: 256,
+      );
+    }
+    if (_edited(_httpMaxRetriesController) && config.protocolConfig.http.maxRetries != HttpConfig.unlimitedMaxRetries) {
       config.protocolConfig.http.maxRetries = _boundedInt(
         _httpMaxRetriesController,
         fallback: config.protocolConfig.http.maxRetries,
@@ -1243,60 +1272,91 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         max: 100,
       );
     }
-    config.protocolConfig.ftp.connections = _boundedInt(
-      _ftpConnectionsController,
-      fallback: config.protocolConfig.ftp.connections,
-      min: 1,
-      max: _ftpMaxConnections,
-    );
-    config.protocolConfig.hls.segmentConnections = _boundedInt(
-      _hlsConnectionsController,
-      fallback: config.protocolConfig.hls.segmentConnections,
-      min: 1,
-      max: 256,
-    );
-    config.protocolConfig.hls.maxRetries = _boundedInt(
-      _hlsMaxRetriesController,
-      fallback: config.protocolConfig.hls.maxRetries,
-      min: 0,
-      max: 30,
-    );
-    config.protocolConfig.bt.listenPort = _boundedInt(
-      _btListenPortController,
-      fallback: config.protocolConfig.bt.listenPort,
-      min: 0,
-      max: 65535,
-    );
-    config.protocolConfig.bt.seedRatio =
-        (double.tryParse(_btSeedRatioController.text.trim()) ?? config.protocolConfig.bt.seedRatio)
-            .clamp(0, double.infinity)
-            .toDouble();
-    final seedMinutes = _boundedInt(
-      _btSeedTimeController,
-      fallback: config.protocolConfig.bt.seedTime ~/ 60,
-      min: 0,
-      max: 100000000,
-    );
-    config.protocolConfig.bt.seedTime = seedMinutes * 60;
-    config.protocolConfig.ed2k.listenPort = _boundedInt(
-      _ed2kListenPortController,
-      fallback: config.protocolConfig.ed2k.listenPort,
-      min: 0,
-      max: 65535,
-    );
-    config.protocolConfig.ed2k.udpPort = _boundedInt(
-      _ed2kUdpPortController,
-      fallback: config.protocolConfig.ed2k.udpPort,
-      min: 0,
-      max: 65535,
-    );
-    config.protocolConfig.ed2k.serverAddr = _lines(_ed2kServerAddrController.text).join(',');
-    config.protocolConfig.ed2k.serverMet = _lines(_ed2kServerMetController.text).join(',');
-    config.protocolConfig.ed2k.nodesDat = _lines(_ed2kNodesDatController.text).join(',');
-    config.proxy.host = _joinHostPort(_proxyHostController.text, _proxyPortController.text);
-    config.proxy.usr = _proxyUserController.text.trim();
-    config.proxy.pwd = _proxyPasswordController.text;
-    config.protocolConfig.bt.customTrackers = _lines(_customTrackersController.text);
+    if (_edited(_ftpConnectionsController)) {
+      config.protocolConfig.ftp.connections = _boundedInt(
+        _ftpConnectionsController,
+        fallback: config.protocolConfig.ftp.connections,
+        min: 1,
+        max: _ftpMaxConnections,
+      );
+    }
+    if (_edited(_hlsConnectionsController)) {
+      config.protocolConfig.hls.segmentConnections = _boundedInt(
+        _hlsConnectionsController,
+        fallback: config.protocolConfig.hls.segmentConnections,
+        min: 1,
+        max: 256,
+      );
+    }
+    if (_edited(_hlsMaxRetriesController)) {
+      config.protocolConfig.hls.maxRetries = _boundedInt(
+        _hlsMaxRetriesController,
+        fallback: config.protocolConfig.hls.maxRetries,
+        min: 0,
+        max: 30,
+      );
+    }
+    if (_edited(_btListenPortController)) {
+      config.protocolConfig.bt.listenPort = _boundedInt(
+        _btListenPortController,
+        fallback: config.protocolConfig.bt.listenPort,
+        min: 0,
+        max: 65535,
+      );
+    }
+    if (_edited(_btSeedRatioController)) {
+      config.protocolConfig.bt.seedRatio =
+          (double.tryParse(_btSeedRatioController.text.trim()) ?? config.protocolConfig.bt.seedRatio)
+              .clamp(0, double.infinity)
+              .toDouble();
+    }
+    if (_edited(_btSeedTimeController)) {
+      final seedMinutes = _boundedInt(
+        _btSeedTimeController,
+        fallback: config.protocolConfig.bt.seedTime ~/ 60,
+        min: 0,
+        max: 100000000,
+      );
+      config.protocolConfig.bt.seedTime = seedMinutes * 60;
+    }
+    if (_edited(_ed2kListenPortController)) {
+      config.protocolConfig.ed2k.listenPort = _boundedInt(
+        _ed2kListenPortController,
+        fallback: config.protocolConfig.ed2k.listenPort,
+        min: 0,
+        max: 65535,
+      );
+    }
+    if (_edited(_ed2kUdpPortController)) {
+      config.protocolConfig.ed2k.udpPort = _boundedInt(
+        _ed2kUdpPortController,
+        fallback: config.protocolConfig.ed2k.udpPort,
+        min: 0,
+        max: 65535,
+      );
+    }
+    if (_edited(_ed2kServerAddrController)) {
+      config.protocolConfig.ed2k.serverAddr = _lines(_ed2kServerAddrController.text).join(',');
+    }
+    if (_edited(_ed2kServerMetController)) {
+      config.protocolConfig.ed2k.serverMet = _lines(_ed2kServerMetController.text).join(',');
+    }
+    if (_edited(_ed2kNodesDatController)) {
+      config.protocolConfig.ed2k.nodesDat = _lines(_ed2kNodesDatController.text).join(',');
+    }
+    if (_edited(_proxyHostController) || _edited(_proxyPortController)) {
+      config.proxy.host = _joinHostPort(_proxyHostController.text, _proxyPortController.text);
+    }
+    if (_edited(_proxyUserController)) {
+      config.proxy.usr = _proxyUserController.text.trim();
+    }
+    if (_edited(_proxyPasswordController)) {
+      config.proxy.pwd = _proxyPasswordController.text;
+    }
+    if (_edited(_customTrackersController)) {
+      config.protocolConfig.bt.customTrackers = _lines(_customTrackersController.text);
+    }
+    _rememberText();
   }
 
   Future<bool> _saveConfig() async {
