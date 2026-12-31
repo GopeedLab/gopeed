@@ -264,7 +264,7 @@
   "ed2kServerMetHint": "عنوان URL لـ Server.met أو رابط قائمة خوادم ed2k، سطر واحد لكل رابط",
   "ed2kNodesDatHint": "مسار أو عنوان URL لـ nodes.dat، سطر واحد لكل رابط",
   "desktopNotification": "إشعارات سطح المكتب",
-"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
   "hideMenuBarIcon": "إخفاء أيقونة شريط القوائم",
   "backgroundLocationKeepAlive": "التنزيل في الخلفية",
   "backgroundContinuedProcessing": "المعالجة المستمرة (iOS 26 والأحدث)",
