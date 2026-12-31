@@ -134,8 +134,6 @@ gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 gopeed --help
 ```
 
-See the [CLI guide](_docs/cli.md) for scripting, proxies and extensions.
-
 ## 🔌 Browser Extension
 
 Use the Gopeed browser extension to send downloads from Chrome, Edge, Firefox, and other compatible browsers directly to Gopeed: [GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

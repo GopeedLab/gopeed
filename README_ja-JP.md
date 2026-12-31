@@ -115,8 +115,6 @@ gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 gopeed --help
 ```
 
-スクリプト、プロキシ、拡張機能の使い方は [CLI ガイド](_docs/cli.md) をご覧ください。
-
 ## 📱 WeChat 公式アカウント
 
 公式アカウントをフォローして、最新のアップデートやニュースを入手してください。

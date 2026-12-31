@@ -115,8 +115,6 @@ gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 gopeed --help
 ```
 
-指令碼、代理伺服器及擴充功能的用法請參閱 [CLI 指南](_docs/cli.md)。
-
 ## 📱 微信公眾號
 
 關注公眾號獲取項目最新動態和資訊。

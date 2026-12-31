@@ -134,8 +134,6 @@ gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 gopeed --help
 ```
 
-脚本、代理和扩展用法见 [CLI 指南](_docs/cli.zh-CN.md)。
-
 ## 🔌 浏览器扩展
 
 Gopeed 还提供了浏览器扩展用于接管浏览器下载，支持 Chrome、Edge、Firefox 等浏览器，具体请参考：[https://github.com/GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

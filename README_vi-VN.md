@@ -115,8 +115,6 @@ gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 gopeed --help
 ```
 
-Xem [hướng dẫn CLI](_docs/cli.md) để biết cách viết tập lệnh, dùng proxy và tiện ích mở rộng.
-
 ## 📱 WeChat Official Account
 
 Theo dõi tài khoản chính thức để nhận các cập nhật và tin tức mới nhất.
