@@ -62,7 +62,9 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
   bool get isDesktop => Util.isDesktop();
 
   bool _started = false;
+  bool _trayInitialized = false;
   String? _trayLocaleConfig;
+  bool _hideMenuBarIcon = false;
   WindowStateConfig? _windowStateAwaitingRestore;
   bool _updateInitialized = false;
   bool _launchAtStartup = false;
@@ -125,9 +127,12 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       _emit();
       return;
     }
-    await _updateTaskbarEntry(runtime.downloaderConfig.extra);
-    if (_trayLocaleConfig != runtime.downloaderConfig.extra.locale) {
-      await _initTray();
+    final extra = runtime.downloaderConfig.extra;
+    await _updateTaskbarEntry(extra);
+    final hideMenuBarIconChanged =
+        _hideMenuBarIcon != extra.hideMenuBarIcon;
+    if (_trayLocaleConfig != extra.locale || hideMenuBarIconChanged) {
+      await _updateTrayVisibility(extra);
     }
   }
 
@@ -145,7 +150,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     await _initMainWindow(extra);
     await windowManager.setPreventClose(true);
     await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
-    await _initTray();
+    await _updateTrayVisibility(extra);
     await _initHostRpc();
     unawaited(_initDesktopIntegrations());
     await _initLaunchAtStartup();
@@ -161,6 +166,24 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     final mode = extra.resolveStartupWindowMode();
     _hideTaskbarEntry = mode == StartupWindowMode.tray;
     await windowManager.setSkipTaskbar(_hideTaskbarEntry);
+    
+    // Validate: prevent startup-to-tray mode + hidden menu bar icon combination
+    // which would leave the user unable to reopen Gopeed.
+    if (_hideTaskbarEntry && extra.hideMenuBarIcon) {
+      final context = AppRouter.rootNavigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        final locale = context.l10n;
+        showAppToast(
+          context,
+          locale.startupWindowMenuBarHiddenWarning,
+          type: AppToastType.warning,
+        );
+      }
+      // Force window to be visible instead
+      await windowManager.setSkipTaskbar(false);
+      _hideTaskbarEntry = false;
+    }
+    
     switch (options.windowAction(mode)) {
       case StartupWindowAction.show:
         await AppWindowBootstrap.restoreMainWindowState(extra.windowState, hidden: true);
@@ -178,6 +201,36 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     }
   }
 
+  /// Updates tray visibility based on hideMenuBarIcon setting.
+  /// Removes tray when hidden, recreates when shown.
+  /// Called on startup and on config changes.
+  Future<void> _updateTrayVisibility(ExtraConfig extra) async {
+    final hideIcon = Util.isMacos() && extra.hideMenuBarIcon;
+    
+    if (hideIcon && !_hideMenuBarIcon) {
+      // Tray was visible, now need to hide it
+      await trayManager.destroy();
+      trayManager.removeListener(this);
+      _hideMenuBarIcon = true;
+      _trayLocaleConfig = extra.locale;
+      // Mark as initialized since we've handled this state
+      _trayInitialized = true;
+    } else if (!hideIcon && _hideMenuBarIcon) {
+      // Tray was hidden, now need to show it
+      await _initTray(extra);
+    } else if (!_trayInitialized) {
+      // First time initialization on startup
+      _trayInitialized = true;
+      if (hideIcon) {
+        _hideMenuBarIcon = true;
+        _trayLocaleConfig = extra.locale;
+        // Don't create tray - it will be hidden
+        return;
+      }
+      await _initTray(extra);
+    }
+  }
+
   /// Applies a changed setting to the running app.
   Future<void> _updateTaskbarEntry(ExtraConfig extra) async {
     if (!AppWindowBootstrap.appliesStartupWindowMode) return;
@@ -190,15 +243,17 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     await _showMainWindow();
   }
 
-  Future<void> _initTray() async {
-    final extra = ref.read(appRuntimeControllerProvider).value?.downloaderConfig.extra;
+  Future<void> _initTray(ExtraConfig? extra) async {
     final localeConfig = extra?.locale ?? '';
     
     // On macOS, skip tray initialization if hideMenuBarIcon is enabled
     if (Util.isMacos() && extra?.hideMenuBarIcon == true) {
+      _hideMenuBarIcon = true;
       _trayLocaleConfig = localeConfig;
       return;
     }
+    
+    _hideMenuBarIcon = false;
     
     final locale = appLocalizationsFor(localeConfig);
     if (Util.isWindows()) {
