@@ -164,22 +164,17 @@ func NewTask() *Task {
 
 // Name returns the display name of the task.
 func (t *Task) Name() string {
+	if t.Meta == nil {
+		return "unknown"
+	}
 	// Custom name first
-	if t.Meta.Opts.Name != "" {
+	if t.Meta.Opts != nil && t.Meta.Opts.Name != "" {
 		return t.Meta.Opts.Name
 	}
 
 	// Task is not resolved, parse the name from the URL
 	if t.Meta.Res == nil {
-		fallbackName := "unknown"
-		if t.fetcherManager == nil {
-			return fallbackName
-		}
-		parseName := t.fetcherManager.ParseName(t.Meta.Req.URL)
-		if parseName == "" {
-			return fallbackName
-		}
-		return parseName
+		return t.parseFallbackName()
 	}
 
 	// Task is a folder
@@ -187,8 +182,27 @@ func (t *Task) Name() string {
 		return t.Meta.Res.Name
 	}
 
-	// Get the name of the first file
-	return t.Meta.Res.Files[0].Name
+	// Get the name of the first named file
+	for _, file := range t.Meta.Res.Files {
+		if file != nil && file.Name != "" {
+			return file.Name
+		}
+	}
+	// An empty or unnamed file list has no Files[0].Name to use, so fall back to
+	// the download URL rather than indexing out of range.
+	return t.parseFallbackName()
+}
+
+func (t *Task) parseFallbackName() string {
+	const fallbackName = "unknown"
+	if t.fetcherManager == nil || t.Meta == nil || t.Meta.Req == nil {
+		return fallbackName
+	}
+	parseName := t.fetcherManager.ParseName(t.Meta.Req.URL)
+	if parseName == "" {
+		return fallbackName
+	}
+	return parseName
 }
 
 type taskJSON Task
