@@ -52,7 +52,7 @@ func extractZipMultiPart(firstPartPath string, destDir string, password string, 
 	defer multiReader.Close()
 
 	// Second pass: extract with progress tracking
-	return zip.Extract(context.Background(), io.NewSectionReader(multiReader, 0, totalSize), createExtractionHandler(destDir, totalFiles, progressCallback))
+	return extractEntries(zip, io.NewSectionReader(multiReader, 0, totalSize), destDir, totalFiles, progressCallback)
 }
 
 // findZipMultiParts finds all parts of a multi-part ZIP archive in order

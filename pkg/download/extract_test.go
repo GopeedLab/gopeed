@@ -1061,6 +1061,105 @@ func createTestTarGz(path string) error {
 	return nil
 }
 
+func TestExtractArchive_TarLinks(t *testing.T) {
+	tempDir := t.TempDir()
+	tarPath := filepath.Join(tempDir, "links.tar")
+	destDir := filepath.Join(tempDir, "extracted")
+
+	file, err := os.Create(tarPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := tar.NewWriter(file)
+	const content = "library"
+	for _, header := range []*tar.Header{
+		{Typeflag: tar.TypeSymlink, Name: "lib/libfoo.so", Linkname: "libfoo.so.1"},
+		{Typeflag: tar.TypeReg, Name: "lib/libfoo.so.1", Mode: 0644, Size: int64(len(content))},
+		{Typeflag: tar.TypeLink, Name: "lib/hard.so", Linkname: "lib/libfoo.so.1"},
+		{Typeflag: tar.TypeLink, Name: "lib/libfoo.so.1", Linkname: "lib/libfoo.so.1"},
+		{Typeflag: tar.TypeSymlink, Name: "bin/foo", Linkname: "../lib/libfoo.so.1"},
+		{Typeflag: tar.TypeSymlink, Name: "outside", Linkname: "../secret.txt"},
+		{Typeflag: tar.TypeSymlink, Name: "absolute", Linkname: "/etc/hosts"},
+		{Typeflag: tar.TypeLink, Name: "outside.so", Linkname: "../secret.txt"},
+	} {
+		if err := w.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+		if header.Size > 0 {
+			if _, err := w.Write([]byte(content)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempDir, "secret.txt"), []byte("secret"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second pass finds the links of the first one in place.
+	for range 2 {
+		if err := extractArchive(tarPath, destDir, "", nil); err != nil {
+			t.Fatalf("extractArchive failed: %v", err)
+		}
+		for _, name := range []string{"lib/libfoo.so", "lib/libfoo.so.1", "lib/hard.so", "bin/foo"} {
+			got, err := os.ReadFile(filepath.Join(destDir, filepath.FromSlash(name)))
+			if err != nil {
+				t.Errorf("couldn't read %s: %v", name, err)
+			} else if string(got) != content {
+				t.Errorf("%s has content %q, expected %q", name, got, content)
+			}
+		}
+		for _, name := range []string{"outside", "absolute", "outside.so"} {
+			if _, err := os.Lstat(filepath.Join(destDir, name)); !os.IsNotExist(err) {
+				t.Errorf("%s points out of the destination and must be left out", name)
+			}
+		}
+	}
+}
+
+func TestExtractArchive_TarLinksThroughLinks(t *testing.T) {
+	tempDir := t.TempDir()
+	tarPath := filepath.Join(tempDir, "links.tar")
+	destDir := filepath.Join(tempDir, "extracted")
+
+	file, err := os.Create(tarPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := tar.NewWriter(file)
+	// Each name and target looks fine, but "up" is the top of the archive.
+	for _, header := range []*tar.Header{
+		{Typeflag: tar.TypeDir, Name: "a/b/", Mode: 0755},
+		{Typeflag: tar.TypeSymlink, Name: "a/b/up", Linkname: "../.."},
+		{Typeflag: tar.TypeSymlink, Name: "a/b/up/outside", Linkname: "../.."},
+		{Typeflag: tar.TypeSymlink, Name: "through", Linkname: "a/b/up/../.."},
+	} {
+		if err := w.WriteHeader(header); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := extractArchive(tarPath, destDir, "", nil); err != nil {
+		t.Fatalf("extractArchive failed: %v", err)
+	}
+	for _, name := range []string{"outside", "through"} {
+		if target, err := os.Readlink(filepath.Join(destDir, name)); err == nil {
+			t.Errorf("%s leads out of the destination to %s", name, target)
+		}
+	}
+}
+
 func TestCountArchiveFiles_TarGz(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "count_targz_test")
 	if err != nil {

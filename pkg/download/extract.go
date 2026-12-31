@@ -148,11 +148,29 @@ func openArchive(archivePath string, password string) (*archiveInfo, error) {
 	}, nil
 }
 
-// createExtractionHandler creates a handler function for extracting files with progress tracking
-func createExtractionHandler(destDir string, totalFiles int, progressCallback ExtractProgressCallback) func(ctx context.Context, fileInfo archives.FileInfo) error {
+// extractEntries extracts every entry of an archive to a destination directory.
+// The links are made after all the files, so no file is written through a link
+// and the target of a link is already there.
+func extractEntries(extractor archives.Extractor, input io.Reader, destDir string, totalFiles int, progressCallback ExtractProgressCallback) error {
+	var links []archives.FileInfo
+	handler := createExtractionHandler(destDir, totalFiles, &links, progressCallback)
+	if err := extractor.Extract(context.Background(), input, handler); err != nil {
+		return err
+	}
+	return extractLinks(links, destDir)
+}
+
+// createExtractionHandler creates a handler function for extracting files with progress tracking.
+// It only adds links to the given list.
+func createExtractionHandler(destDir string, totalFiles int, links *[]archives.FileInfo, progressCallback ExtractProgressCallback) func(ctx context.Context, fileInfo archives.FileInfo) error {
 	var extractedFiles atomic.Int32
 	return func(ctx context.Context, fileInfo archives.FileInfo) error {
-		err := extractFile(ctx, fileInfo, destDir)
+		var err error
+		if fileInfo.LinkTarget != "" {
+			*links = append(*links, fileInfo)
+		} else {
+			err = extractFile(ctx, fileInfo, destDir)
+		}
 		if err == nil && !fileInfo.IsDir() {
 			extracted := int(extractedFiles.Add(1))
 			if progressCallback != nil && totalFiles > 0 {
@@ -188,7 +206,7 @@ func extractArchive(archivePath string, destDir string, password string, progres
 			// If counting fails, proceed without progress reporting
 			totalFiles = 0
 		}
-		return f.Extract(context.Background(), info.input, createExtractionHandler(destDir, totalFiles, progressCallback))
+		return extractEntries(f, info.input, destDir, totalFiles, progressCallback)
 	case archives.Decompressor:
 		// For single-file compression formats (gz, bz2, xz, etc.)
 		// Decompress to a file without the compression extension
@@ -237,7 +255,7 @@ func extractArchive(archivePath string, destDir string, password string, progres
 			if err != nil {
 				totalFiles = 0
 			}
-			return ext.Extract(context.Background(), io.NewSectionReader(info.file, 0, info.stat.Size()), createExtractionHandler(destDir, totalFiles, progressCallback))
+			return extractEntries(ext, io.NewSectionReader(info.file, 0, info.stat.Size()), destDir, totalFiles, progressCallback)
 		}
 	}
 
@@ -327,6 +345,104 @@ func extractFile(ctx context.Context, fileInfo archives.FileInfo, destDir string
 
 	// Set file permissions
 	return os.Chmod(destPath, fileInfo.Mode())
+}
+
+// extractLinks makes the symbolic and hard links of an archive.
+func extractLinks(links []archives.FileInfo, destDir string) error {
+	if len(links) == 0 {
+		return nil
+	}
+	root, err := os.OpenRoot(destDir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+
+	for _, link := range links {
+		if err := extractLink(root, link); err != nil {
+			return err
+		}
+	}
+
+	// A link can still lead out of the destination through another link, which
+	// only shows once all of them are there.
+	for _, link := range links {
+		if _, err := root.Stat(link.NameInArchive); err != nil && !os.IsNotExist(err) {
+			if err := root.Remove(link.NameInArchive); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// extractLink makes a single link. A link that points out of the destination is
+// left out. Where links can't be made, such as on FAT volumes or on Windows
+// without developer mode, the linked file is copied instead.
+func extractLink(root *os.Root, fileInfo archives.FileInfo) error {
+	name := filepath.Clean(fileInfo.NameInArchive)
+	target := filepath.FromSlash(fileInfo.LinkTarget)
+	isSymlink := fileInfo.Mode()&os.ModeSymlink != 0
+
+	// A hard link names its target from the top of the archive, a symbolic link
+	// from its own directory.
+	source := filepath.Clean(target)
+	if isSymlink {
+		source = filepath.Join(filepath.Dir(name), target)
+	}
+	isAbs := filepath.IsAbs(target) || strings.HasPrefix(fileInfo.LinkTarget, "/")
+	if isAbs || isUnsafeEntryPath(name) || isUnsafeEntryPath(source) {
+		return nil
+	}
+	// tar stores a file that is added twice as a hard link to itself.
+	if source == name {
+		return nil
+	}
+
+	if err := root.MkdirAll(filepath.Dir(name), 0755); err != nil {
+		return err
+	}
+	if err := root.Remove(name); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+
+	var err error
+	if isSymlink {
+		err = root.Symlink(target, name)
+	} else {
+		err = root.Link(source, name)
+	}
+	if err == nil {
+		return nil
+	}
+
+	stat, statErr := root.Stat(source)
+	if isSymlink && (statErr != nil || !stat.Mode().IsRegular()) {
+		return nil
+	}
+	return copyInRoot(root, source, name)
+}
+
+// copyInRoot copies a file of root to another name in it.
+func copyInRoot(root *os.Root, source, name string) error {
+	sourceFile, err := root.Open(source)
+	if err != nil {
+		return err
+	}
+	defer sourceFile.Close()
+
+	stat, err := sourceFile.Stat()
+	if err != nil {
+		return err
+	}
+	destFile, err := root.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, stat.Mode().Perm())
+	if err != nil {
+		return err
+	}
+	defer destFile.Close()
+
+	_, err = io.Copy(destFile, sourceFile)
+	return err
 }
 
 // isMultiPartArchive checks if a file is part of a multi-part archive
