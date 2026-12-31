@@ -142,7 +142,9 @@ func (f *Fetcher) LoadMetadata(ctx context.Context) (err error) {
 	return f.addTorrent(ctx, f.meta.Req)
 }
 
-func (f *Fetcher) Start() (err error) {
+func (f *Fetcher) Start() error { return f.start(false) }
+
+func (f *Fetcher) start(seedOnly bool) (err error) {
 	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -162,16 +164,16 @@ func (f *Fetcher) Start() (err error) {
 	if err := validateTorrentPaths(f.torrent.Info(), path, f.meta.Opts.SelectFiles); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(path, 0755); err != nil {
-		return err
+	var hashes []bool
+	if seedOnly {
+		f.torrent.DisallowDataDownload()
+		hashes, err = f.storage.bindSeed(path)
+	} else {
+		if err := os.MkdirAll(path, 0755); err != nil {
+			return err
+		}
+		hashes, err = f.storage.bind(storage.NewFileClientOpts{ClientBaseDir: path})
 	}
-	hashes, err := f.storage.bind(storage.NewFileClientOpts{
-		ClientBaseDir: path,
-		FilePathMaker: func(opts storage.FilePathMakerOpts) string {
-			_, name := torrentFileLayout(opts.Info, *opts.File)
-			return name
-		},
-	})
 	if err != nil {
 		return err
 	}
@@ -227,6 +229,11 @@ func (f *Fetcher) Start() (err error) {
 	}
 	if err := f.storage.pieceError(); err != nil {
 		return fmt.Errorf("torrent storage failed: %w", err)
+	}
+
+	if seedOnly {
+		go f.doUpload(true)
+		return nil
 	}
 
 	files := f.torrent.Files()
@@ -769,11 +776,14 @@ func (f *Fetcher) updateRes() {
 	}
 }
 
-func (f *Fetcher) Upload() (err error) {
-	if err = f.Start(); err != nil {
-		return err
+func (f *Fetcher) Upload() error {
+	err := f.start(true)
+	// A removed download directory leaves nothing to seed. Signal completion
+	// without recreating it or keeping the torrent alive on every restart.
+	if errors.Is(err, os.ErrNotExist) {
+		return f.Close()
 	}
-	return nil
+	return err
 }
 
 func (f *Fetcher) doUpload(fromUpload bool) {

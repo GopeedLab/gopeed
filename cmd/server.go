@@ -22,42 +22,17 @@ func Start(cfg *model.StartConfig) error {
 		return err
 	}
 	fmt.Println(banner)
-	downloadCfg, err := rest.Downloader.GetConfig()
-	if err != nil {
-		listener.Close()
-		return err
-	}
 	if rest.Downloader.IsFirstLoad() {
-		// Set default download config
-		if cfg.DownloadConfig != nil {
-			cfg.DownloadConfig.Merge(downloadCfg)
-			// TODO Use PatchConfig
-			rest.Downloader.PutConfig(cfg.DownloadConfig)
-			downloadCfg = cfg.DownloadConfig
+		var fallback string
+		if base.InDocker == "true" {
+			fallback = filepath.Join(filepath.Dir(cfg.StorageDir), "Downloads")
+		} else if home, err := os.UserHomeDir(); err == nil {
+			fallback = filepath.Join(home, "Downloads")
 		}
-
-		downloadDir := downloadCfg.DownloadDir
-		// Set default download dir, in docker, it will be ${exe}/Downloads, else it will be ${user}/Downloads
-		if downloadDir == "" {
-			if base.InDocker == "true" {
-				downloadDir = filepath.Join(filepath.Dir(cfg.StorageDir), "Downloads")
-			} else {
-				userDir, err := os.UserHomeDir()
-				if err == nil {
-					downloadDir = filepath.Join(userDir, "Downloads")
-				}
-			}
-			if downloadDir != "" {
-				downloadCfg.DownloadDir = downloadDir
-				rest.Downloader.PutConfig(downloadCfg)
-			}
+		if err := rest.Downloader.InitServerConfig(cfg.DownloadConfig, fallback); err != nil {
+			listener.Close()
+			return err
 		}
-
-		// The default download dir is resolved only after the core starts, so
-		// seed the built-in categories now that the dir is known. Init is
-		// idempotent and leaves an existing category list untouched.
-		downloadCfg.Init()
-		rest.Downloader.PutConfig(downloadCfg)
 	}
 	watchExit()
 

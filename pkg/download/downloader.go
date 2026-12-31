@@ -315,7 +315,9 @@ func (d *Downloader) Setup() error {
 				if uploader, ok := task.fetcher.(fetcher.Uploader); ok {
 					if err := uploader.Upload(); err != nil {
 						d.Logger.Error().Err(err).Msgf("task upload failed, task id: %s", task.ID)
+						return
 					}
+					go d.watch(task, task.fetcher)
 				}
 			}()
 		}
@@ -2010,12 +2012,40 @@ func (d *Downloader) PutConfig(v *base.DownloaderStoreConfig) error {
 	if v == nil {
 		return errors.New("config is nil")
 	}
-	next := util.DeepClone(v)
+	return d.updateConfig(func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		return util.DeepClone(v), nil
+	})
+}
+
+// InitServerConfig applies startup defaults only while the store is still fresh.
+// A write that completed after the server checked IsFirstLoad takes precedence.
+func (d *Downloader) InitServerConfig(defaults *base.DownloaderStoreConfig, fallbackDir string) error {
+	return d.updateConfig(func(current *base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error) {
+		if !current.FirstLoad {
+			return nil, nil
+		}
+		next := util.DeepClone(current)
+		if defaults != nil {
+			next = util.DeepClone(defaults).Merge(next)
+		}
+		if next.DownloadDir == "" {
+			next.DownloadDir = fallbackDir
+		}
+		return next.Init(), nil
+	})
+}
+
+func (d *Downloader) updateConfig(build func(*base.DownloaderStoreConfig) (*base.DownloaderStoreConfig, error)) error {
 	changedProtocols := []string{}
 	d.configLock.Lock()
 	if d.closed.Load() {
 		d.configLock.Unlock()
 		return errors.New("downloader is closed")
+	}
+	next, err := build(d.cfg.DownloaderStoreConfig)
+	if err != nil || next == nil {
+		d.configLock.Unlock()
+		return err
 	}
 	if next.GithubMirror == nil {
 		next.GithubMirror = util.DeepClone(d.cfg.GithubMirror)
@@ -2146,6 +2176,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}
 	watcher := &taskWatcher{fetcher: f, done: make(chan struct{})}
 	d.watchedTasks.Store(task.ID, watcher)
+	uploading := task.Uploading
 	task.lock.Unlock()
 	defer func() {
 		d.watchedTasks.CompareAndDelete(task.ID, watcher)
@@ -2153,7 +2184,7 @@ func (d *Downloader) watch(task *Task, f fetcher.Fetcher) {
 	}()
 
 	// wait task upload done
-	if task.Uploading {
+	if uploading {
 		if uploader, ok := f.(fetcher.Uploader); ok {
 			go func() {
 				err := uploader.WaitUpload()

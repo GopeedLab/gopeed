@@ -512,3 +512,38 @@ func TestFinishTaskPersistsUploadingFalseAcrossRestart(t *testing.T) {
 		t.Fatalf("restarted persisted task after FinishTask = %+v", stored)
 	}
 }
+
+func TestRestoredUploadCompletionPersists(t *testing.T) {
+	dir := t.TempDir()
+	first := newFinishTestDownloader(t, NewBoltStorage(dir), &finishTestManager{})
+	id := createFinishTestTask(t, first, "finish")
+	waitForTaskStatus(t, first, id, base.DownloadStatusDone, 3*time.Second)
+	deadline := time.Now().Add(3 * time.Second)
+	for record := storedTaskRecord(t, first, id); record.Status != base.DownloadStatusDone || !record.Uploading; record = storedTaskRecord(t, first, id) {
+		if time.Now().After(deadline) {
+			t.Fatal("seeding task not persisted")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	original := first.GetTask(id).fetcher.(*finishTestFetcher)
+	defer original.stopUploading()
+	if err := first.Close(); err != nil {
+		t.Fatal(err)
+	}
+	manager := &finishTestManager{}
+	second := newFinishTestDownloader(t, NewBoltStorage(dir), manager)
+	deadline = time.Now().Add(3 * time.Second)
+	for manager.uploads.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("upload not restored")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	second.GetTask(id).fetcher.(*finishTestFetcher).stopUploading()
+	for storedTaskRecord(t, second, id).Uploading {
+		if time.Now().After(deadline) {
+			t.Fatal("upload completion not persisted")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

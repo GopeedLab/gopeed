@@ -32,8 +32,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final registry = CapabilityRegistry(createAppCapabilityCodecs())
       ..bind(GopeedMethods.getConfig, (_) => DownloaderConfig.fromJson(config.toJson()))
-      ..bind(GopeedMethods.putConfig, (next) {
-        config.downloadDir = next.downloadDir;
+      ..bind(GopeedMethods.patchConfig, (next) {
+        config.downloadDir = next['downloadDir'] as String;
         return const RpcUnit();
       })
       ..bind(GopeedMethods.createTaskBatch, (batch) {

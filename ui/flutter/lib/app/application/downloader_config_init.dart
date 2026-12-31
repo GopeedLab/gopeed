@@ -1,5 +1,6 @@
 import 'package:path/path.dart' as path;
 
+import '../../api/config_patch.dart';
 import '../../api/model/downloader_config.dart';
 
 /// Reads the downloader config, applies first-launch defaults and persists
@@ -8,7 +9,7 @@ import '../../api/model/downloader_config.dart';
 /// wipe the user's configuration.
 Future<DownloaderConfig> loadDownloaderConfig({
   required Future<DownloaderConfig> Function() load,
-  required Future<void> Function(DownloaderConfig config) save,
+  required Future<void> Function(Map<String, dynamic> patch) save,
   required Future<String> Function() defaultDownloadDir,
   void Function(Object error, StackTrace stackTrace)? onLoadError,
   void Function(Object error, StackTrace stackTrace)? onSaveError,
@@ -22,13 +23,14 @@ Future<DownloaderConfig> loadDownloaderConfig({
     config = DownloaderConfig()..extra.analyticsEnabled = false;
     loaded = false;
   }
+  final before = configSnapshot(config);
   final changed = await initDownloaderConfig(config, defaultDownloadDir: defaultDownloadDir);
   if (loaded && changed) {
     // Persist the seeded categories so the backend can route
     // downloads to them right away instead of waiting for the settings page
     // to save the config.
     try {
-      await save(config);
+      await save(configDiff(before, configSnapshot(config)));
     } catch (error, stackTrace) {
       onSaveError?.call(error, stackTrace);
     }
