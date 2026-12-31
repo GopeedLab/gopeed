@@ -100,6 +100,29 @@ func TestParseMediaFMP4(t *testing.T) {
 	}
 }
 
+func TestParseMediaFMP4MapByterangeSize(t *testing.T) {
+	content := "#EXTM3U\n" +
+		"#EXT-X-VERSION:7\n" +
+		"#EXT-X-MAP:URI=\"media.mp4\",BYTERANGE=\"720@0\"\n" +
+		"#EXTINF:5.0,\n" +
+		"#EXT-X-BYTERANGE:1000@720\n" +
+		"media.mp4\n" +
+		"#EXT-X-ENDLIST\n"
+	media, err := ParseMedia(content, mustURL(t, "https://cdn.example.com/vod/index.m3u8"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(media.Segments) != 2 {
+		t.Fatalf("want 2 segments, got %d", len(media.Segments))
+	}
+	if media.Segments[0].Size != 720 {
+		t.Errorf("init segment size = %d, want 720", media.Segments[0].Size)
+	}
+	if got := planTotalSize(media.Segments); got != 1720 {
+		t.Errorf("planTotalSize = %d, want 1720", got)
+	}
+}
+
 func TestParseMediaMultiMapError(t *testing.T) {
 	content := "#EXTM3U\n" +
 		"#EXT-X-MAP:URI=\"init1.mp4\"\n" +

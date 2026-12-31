@@ -16,6 +16,7 @@ import (
 type fetcherData struct {
 	Connections           []*connection
 	RedirectURL           string // Saved redirect URL for resume
+	RedirectNoReferer     bool
 	IfRange               string // Strong ETag or Last-Modified validator for safe resume
 	RangeReprobeEligible  bool   // Origin advertised Range before falling back to sequential mode
 	RangeValidatorPinned  bool   // Recovered Range mode must keep the same If-Range validator
@@ -83,6 +84,7 @@ func (fm *FetcherManager) Store(f fetcher.Fetcher) (data any, err error) {
 	_f := f.(*Fetcher)
 	_f.redirectLock.Lock()
 	redirectURL := _f.redirectURL
+	redirectNoReferer := _f.redirectNoReferer
 	_f.redirectLock.Unlock()
 
 	// Build an immutable snapshot while holding the same lock used by download
@@ -114,6 +116,7 @@ func (fm *FetcherManager) Store(f fetcher.Fetcher) (data any, err error) {
 	return &fetcherData{
 		Connections:           connections,
 		RedirectURL:           redirectURL,
+		RedirectNoReferer:     redirectNoReferer,
 		IfRange:               ifRange,
 		RangeReprobeEligible:  rangeReprobeEligible,
 		RangeValidatorPinned:  rangeValidatorPinned,
@@ -167,6 +170,7 @@ func (fm *FetcherManager) Restore() (v any, f func(meta *fetcher.FetcherMeta, v 
 		// Restore redirect URL for resume
 		if fd.RedirectURL != "" {
 			fetcher.redirectURL = fd.RedirectURL
+			fetcher.redirectNoReferer = fd.RedirectNoReferer
 		}
 		fetcher.ifRange = fd.IfRange
 		fetcher.rangeReprobeEligible = fd.RangeReprobeEligible

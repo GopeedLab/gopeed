@@ -655,7 +655,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                   SettingsItem(
                     title: context.l10n.unlimitedRetries,
-                    subtitle: context.l10n.httpRetriesDescription,
+                    subtitle: context.l10n.unlimitedRetriesDescription,
                     child: shad.Switch(
                       key: const ValueKey('http-unlimited-retries-switch'),
                       value: unlimitedHttpRetries,
@@ -674,6 +674,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   if (!unlimitedHttpRetries)
                     SettingsItem(
                       title: context.l10n.maxRetriesPerConnection,
+                      subtitle: context.l10n.httpRetriesDescription,
                       child: _NumberSettingControl(
                         fieldKey: const ValueKey('http-max-retries-input'),
                         controller: _httpMaxRetriesController,

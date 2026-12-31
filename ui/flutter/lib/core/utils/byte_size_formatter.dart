@@ -6,7 +6,10 @@ abstract final class ByteSizeFormatter {
 
     var value = bytes.toDouble();
     var unitIndex = 0;
-    while (value >= 1024 && unitIndex < _units.length - 1) {
+    // Pick the unit from the value as it will be shown, so 1,048,575 bytes
+    // (1023.999 KB) reads "1 MB" and not "1024 KB".
+    while (unitIndex < _units.length - 1 &&
+        (unitIndex == 0 ? value >= 1024 : double.parse(value.toStringAsFixed(2)) >= 1024)) {
       value /= 1024;
       unitIndex++;
     }
