@@ -49,6 +49,7 @@ const usage = `Usage:
   gopeed resolve [flags] <url>
   gopeed ext eval [flags] -e <script>
   gopeed ext eval [flags] <script-file>
+  gopeed ext host --stdio [flags]
 `
 
 func parse(args []string, printers printer.Registry, help io.Writer) (cmd commandOptions, out outputOptions, err error) {
@@ -63,17 +64,23 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 				fmt.Fprint(help, usage)
 				return cmd, out, flag.ErrHelp
 			}
-			if len(args) < 2 || args[1] != "eval" {
-				return cmd, out, errors.New("expected gopeed ext eval (see gopeed --help)")
+			if len(args) < 2 || (args[1] != "eval" && args[1] != "host") {
+				return cmd, out, errors.New("expected gopeed ext eval or gopeed ext host (see gopeed --help)")
 			}
-			cmd.command, args = "eval", args[2:]
+			cmd.command, args = args[1], args[2:]
 		}
 	}
 	fs := flag.NewFlagSet(cmd.command, flag.ContinueOnError)
 	// The caller reports errors once, in the selected format.
 	fs.SetOutput(io.Discard)
 	fs.Usage = func() {}
-	fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
+	var stdio bool
+	if cmd.command == "host" {
+		fs.BoolVar(&stdio, "stdio", false, "Serve API requests as JSON lines on stdin and stdout")
+		fs.StringVar(&cmd.dir, "D", "", "Default download directory (temporary if omitted)")
+	} else {
+		fs.StringVar(&out.format, "format", printer.Default, "Output format ("+printers.Names()+")")
+	}
 	var proxyURL string
 	fs.StringVar(&proxyURL, "proxy", "", "Upstream proxy URL (http, https, socks5 or socks5h)")
 	fs.StringVar(&cmd.webview.provider, "webview-provider", "", "Use rpc to connect an external WebView")
@@ -96,7 +103,9 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 		fs.StringVar(&cmd.script, "eval", "", "Inline JavaScript")
 	} else {
 		fs.StringVar(&cmd.extension, "extension", "", "Load a local extension from this directory")
-		fs.Var(&cmd.labels, "label", "Request label (key=value, repeatable)")
+		if cmd.command != "host" {
+			fs.Var(&cmd.labels, "label", "Request label (key=value, repeatable)")
+		}
 		fs.Var(&cmd.settings, "setting", "Local extension setting (key=value, repeatable, JSON array for multiple selections)")
 	}
 
@@ -117,6 +126,12 @@ func parse(args []string, printers printer.Registry, help io.Writer) (cmd comman
 	}
 	if len(cmd.settings) > 0 && cmd.extension == "" {
 		return cmd, out, errors.New("--setting requires --extension")
+	}
+	if cmd.command == "host" {
+		if !stdio || len(positionals) != 0 {
+			return cmd, out, errors.New("expected gopeed ext host --stdio with no positional arguments")
+		}
+		return cmd, out, nil
 	}
 	if cmd.command == "eval" && cmd.script != "" {
 		if len(positionals) != 0 {

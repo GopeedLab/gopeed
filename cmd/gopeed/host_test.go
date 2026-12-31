@@ -1,0 +1,155 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/GopeedLab/gopeed/pkg/base"
+	"github.com/GopeedLab/gopeed/pkg/download"
+	"github.com/GopeedLab/gopeed/pkg/rest/model"
+)
+
+func TestHostRequiresStdio(t *testing.T) {
+	for _, args := range [][]string{
+		{"ext", "host"}, {"ext", "host", "--stdio", "url"}, {"ext", "host", "--stdio", "--label", "a=b"},
+	} {
+		if out, diag := invoke(t, 2, args...); out != "" || diag == "" {
+			t.Fatalf("%v: stdout=%q stderr=%q", args, out, diag)
+		}
+	}
+	if out, diag := invoke(t, 1, "ext", "host", "--stdio", "--extension", "missing"); out != "" || !strings.Contains(diag, "manifest.json") {
+		t.Fatalf("startup failure: stdout=%q stderr=%q", out, diag)
+	}
+}
+
+func TestHostFrames(t *testing.T) {
+	// Even a malformed line consumes one reply. A pipelined client must
+	// still be able to associate every subsequent reply with its request.
+	input := strings.Join([]string{
+		`{"broken"`,
+		`{"path":"/api/v1/info"}`,
+		`{"method":"GET","path":"https://other.invalid/api/v1/info"}`,
+		`{"method":"GET","path":"/api/v1/info?invalid=%xx"}`,
+		`{"method":"GET","path":"/api/v1/tasks/missing/status"}`,
+		`{"method":"GET","path":"/api/v1/info","data":"` + strings.Repeat("x", 128<<10) + `"}`,
+		`{"method":"GET","path":"/api/v1/config"}`,
+	}, "\r\n")
+	var out bytes.Buffer
+	if err := runHost(commandOptions{}, strings.NewReader(input), &out, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	const invalid = model.CodeInvalidParam
+	expect := []model.RespCode{invalid, invalid, invalid, invalid, model.CodeTaskNotFound, model.CodeOk, model.CodeOk}
+	for i, code := range expect {
+		line, err := out.ReadBytes('\n')
+		var reply model.Result[struct{ DownloadDir string }]
+		if err != nil || json.Unmarshal(line, &reply) != nil || reply.Code != code {
+			t.Fatalf("line %d: %q, %v", i, line, err)
+		}
+		if i == len(expect)-1 {
+			dir := reply.Data.DownloadDir
+			if _, err := os.Stat(filepath.Dir(dir)); !os.IsNotExist(err) || !filepath.IsAbs(dir) {
+				t.Fatalf("host directory was not cleaned up: %q, %v", dir, err)
+			}
+		}
+	}
+	if out.Len() != 0 {
+		t.Fatalf("unexpected trailing output: %s", &out)
+	}
+}
+
+func TestHostLazyPreview(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{
+		"manifest.json": `{"name":"gallery","title":"Gallery","version":"1","settings":[{"name":"album","type":"string"}],"scripts":[{"event":"onResolve","match":{"urls":["https://gallery.invalid/*"]},"entry":"index.js"}]}`,
+		"index.js": `gopeed.events.onResolve(ctx => {
+			console.log("extension diagnostic")
+			let count = 0
+			ctx.res = {loadFiles({folderId, cursor}) {
+				if (!folderId) return {items:[{folderId:"photos",name:gopeed.settings.album}]}
+				const name = ctx.req.labels.prefix + ++count + ".txt"
+				const url = gopeed.runtime.blob.createObjectURL(new Blob([name]))
+				return {items:[{name,req:{url}}], nextCursor: cursor ? "" : "more"}
+			}}
+		})`,
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, os.Args[0], "run-cli", "ext", "host", "--stdio", "--extension", dir, "--setting", "album=相册")
+	cmd.Dir = t.TempDir()
+	in, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var diag bytes.Buffer
+	cmd.Stderr = &diag
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		in.Close()
+		if err := cmd.Wait(); err != nil {
+			t.Errorf("%v: %s", err, &diag)
+		}
+		if !strings.Contains(diag.String(), "extension diagnostic") {
+			t.Errorf("missing extension log on stderr: %s", &diag)
+		}
+	}()
+
+	dec := json.NewDecoder(out)
+	send := func(method, path string, data any, dest any) {
+		t.Helper()
+		if err := json.NewEncoder(in).Encode(map[string]any{"method": method, "path": path, "data": data}); err != nil {
+			t.Fatal(err)
+		}
+		var reply model.Result[json.RawMessage]
+		if err := dec.Decode(&reply); err != nil {
+			t.Fatal(err)
+		}
+		if dest == nil {
+			if reply.Code == 0 {
+				t.Fatalf("%s unexpectedly succeeded", path)
+			}
+			return
+		}
+		if reply.Code != 0 || json.Unmarshal(reply.Data, dest) != nil {
+			t.Fatalf("%s: %+v", path, reply)
+		}
+	}
+	const path = "/api/v1/resolve"
+	req := base.ResolveTask{Req: &base.Request{URL: "https://gallery.invalid/demo", Labels: map[string]string{"prefix": "local-"}}}
+	var rr download.ResolveResult
+	send("POST", path+"?supportsLazyFiles=true", req, &rr)
+	if rr.PreviewID == "" || rr.Res == nil || rr.Res.LazyFiles == nil ||
+		len(rr.Res.LazyFiles.Items) != 1 || rr.Res.LazyFiles.Items[0].Name != "相册" {
+		t.Fatalf("root: %+v", rr)
+	}
+	page := download.PageRequest{ID: rr.PreviewID, Folder: rr.Res.LazyFiles.Items[0].Folder}
+	var first, second base.LazyPage
+	send("POST", path+"/files", page, &first)
+	page.Cursor = first.Next
+	send("POST", path+"/files", page, &second)
+	if first.Next == "" || second.Next != "" || len(second.Items) != 1 || second.Items[0].Name != "local-2.txt" {
+		t.Fatalf("lost preview state: %+v %+v", first, second)
+	}
+	var released any
+	send("DELETE", path+"/preview/"+rr.PreviewID, nil, &released)
+	send("POST", path+"/files", page, nil)
+}

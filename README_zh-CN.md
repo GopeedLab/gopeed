@@ -130,6 +130,8 @@ gopeed ext eval -e 'gopeed.host.env.version'
 
 指定 `--proxy http://127.0.0.1:7890` 可以让资源解析、扩展的 fetch 请求和下载使用同一代理。运行 `gopeed --help` 查看设置、标签和 WebView RPC 参数。
 
+扩展自动化测试可以启动 `gopeed ext host --stdio --extension ./my-extension`，在多次请求之间保留预览状态和 Blob URL。请求格式、下载目录和退出方式见 [stdio Host 协议](_docs/cli-stdio-host.md)。
+
 ## 🔌 浏览器扩展
 
 Gopeed 还提供了浏览器扩展用于接管浏览器下载，支持 Chrome、Edge、Firefox 等浏览器，具体请参考：[https://github.com/GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

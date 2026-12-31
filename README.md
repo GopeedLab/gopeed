@@ -130,6 +130,8 @@ All three commands accept `--format json`. A successful download writes one obje
 
 Pass `--proxy http://127.0.0.1:7890` to route resolution, extension fetches and downloads through the same proxy. Run `gopeed --help` for settings, labels and WebView RPC options.
 
+For automated extension tests, start `gopeed ext host --stdio --extension ./my-extension`. It keeps previews and Blob URLs alive across requests. See the [stdio host protocol](_docs/cli-stdio-host.md) for framing, downloads and cleanup.
+
 ## 🔌 Browser Extension
 
 Use the Gopeed browser extension to send downloads from Chrome, Edge, Firefox, and other compatible browsers directly to Gopeed: [GopeedLab/browser-extension](https://github.com/GopeedLab/browser-extension)

@@ -19,12 +19,14 @@ type webViewConfig struct {
 	provider, network, address, token string
 }
 
-func newDownloader(cmd commandOptions, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
+func newDownloader(cmd commandOptions, workDir string, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
 	provider, err := newExtensionWebViewProvider(cmd.webview)
 	if err != nil {
 		return nil, err
 	}
-	d := download.NewDownloader(&download.DownloaderConfig{WebViewProvider: provider})
+	d := download.NewDownloader(&download.DownloaderConfig{
+		StorageDir: workDir, TempDir: workDir, WebViewProvider: provider,
+	})
 	writer := zerolog.ConsoleWriter{Out: coreLogs, TimeFormat: "2006-01-02 15:04:05", NoColor: true}
 	d.Logger.Logger = d.Logger.Output(writer)
 	writer.Out = extensionLogs

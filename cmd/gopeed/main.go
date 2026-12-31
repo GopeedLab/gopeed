@@ -28,6 +28,17 @@ func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) 
 	if errors.Is(parseErr, flag.ErrHelp) {
 		return 0
 	}
+	if cmd.command == "host" {
+		if parseErr != nil {
+			fmt.Fprintln(stderr, parseErr)
+			return 2
+		}
+		if err := runHost(cmd, os.Stdin, stdout, stderr); err != nil {
+			fmt.Fprintln(stderr, err)
+			return 1
+		}
+		return 0
+	}
 	open, ok := printers[out.format]
 	if !ok {
 		fmt.Fprintf(stderr, "unknown format %q (available: %s)\n", out.format, printers.Names())
@@ -72,7 +83,7 @@ func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) 
 }
 
 func execute(cmd commandOptions, progress func(result.Progress) bool, coreLogs, extensionLogs io.Writer) (any, error) {
-	d, err := newDownloader(cmd, coreLogs, extensionLogs)
+	d, err := newDownloader(cmd, "", coreLogs, extensionLogs)
 	if err != nil {
 		return nil, err
 	}
