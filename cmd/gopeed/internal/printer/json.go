@@ -19,7 +19,7 @@ func jsonPrinter(opts Options) Printer {
 					}
 				}
 			case result.Final:
-				// Marshal before writing so an unrepresentable eval value can
+				// Marshal before writing so an unrepresentable value can
 				// still produce a single, valid failure document.
 				data, err := json.Marshal(e.Value)
 				if err != nil {

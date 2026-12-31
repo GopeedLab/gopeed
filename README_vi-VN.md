@@ -100,7 +100,6 @@ Tải tệp `gopeed-cli-v<version>-<platform>-<arch>.zip` từ GitHub Releases, 
 gopeed -D ./downloads https://example.com/demo.zip
 gopeed resolve --extension ./my-extension https://example.com/page
 gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
 ```
 
 Khi tải, CLI hiển thị tiến trình. Dùng `resolve` để xem trước danh sách tệp. Truyền thư mục chứa `manifest.json` vào `--extension`. Thêm `--format json` để lấy kết quả phân tích hoặc đường dẫn và kích thước của các tệp đã tải.

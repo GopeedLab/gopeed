@@ -11,17 +11,9 @@ import (
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
 )
 
-func TestHostEvalFileAndRPCSelection(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	file := filepath.Join(dir, "probe with spaces.js")
-	if err := os.WriteFile(file, []byte("({value: 42})"), 0600); err != nil {
+func TestHostRPCSelection(t *testing.T) {
+	if _, err := newExtensionWebViewProvider(webViewConfig{provider: "rpc", network: "tcp", address: "127.0.0.1:1"}); err != nil {
 		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	args := []string{"ext", "eval", "--webview-provider", "rpc", "--webview-network", "tcp", "--webview-address", "127.0.0.1:1", "--format", "json", file}
-	if code := runCLI(args, &stdout, &stderr, printer.Builtins()); code != 0 || strings.TrimSpace(stdout.String()) != "{\"value\":42}" {
-		t.Fatalf("code=%d response=%q diagnostics=%q", code, stdout.String(), stderr.String())
 	}
 	rpc, err := resolveRPCConfig(webViewConfig{token: "test"})
 	if err != nil || rpc.Network != "unix" || filepath.Base(rpc.Address) != "gopeed_webview.sock" || rpc.Token != "test" {
@@ -86,9 +78,8 @@ func TestHostDiagnostics(t *testing.T) {
 		code    int
 		message string
 	}{
-		{[]string{"ext", "eval", "--webview-provider", "other", "-e", "true"}, 1, "unsupported webview provider"},
-		{[]string{"ext", "eval", "--webview-provider", "rpc", "--webview-network", "tcp", "-e", "true"}, 1, "both network and address"},
-		{[]string{"ext", "eval", "-e", "true", "file.js"}, 2, "either an inline script or a file"},
+		{[]string{"resolve", "--webview-provider", "other", "url"}, 1, "unsupported webview provider"},
+		{[]string{"resolve", "--webview-provider", "rpc", "--webview-network", "tcp", "url"}, 1, "both network and address"},
 		{[]string{"resolve", "--setting", "x=1", "url"}, 2, "--setting requires --extension"},
 		{[]string{"resolve", "--extension", "missing", "url"}, 1, "manifest.json"},
 	} {

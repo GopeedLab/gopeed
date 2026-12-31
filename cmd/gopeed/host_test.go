@@ -18,21 +18,28 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/rest/model"
 )
 
-func TestHostRequiresStdio(t *testing.T) {
+func TestHostArguments(t *testing.T) {
+	if out, diag := invoke(t, 0, "host"); out != "" || diag != "" {
+		t.Fatalf("expected silent EOF: stdout=%q stderr=%q", out, diag)
+	}
+	if out, help := invoke(t, 0, "host", "--help"); out != "" || !strings.Contains(help, "stdin and stdout") || strings.Contains(help, "-format") {
+		t.Fatalf("unexpected host help: stdout=%q stderr=%q", out, help)
+	}
 	for _, args := range [][]string{
-		{"ext", "host"},
-		{"ext", "host", "--stdio", "url"},
-		{"ext", "host", "--stdio", "--label", "a=b"},
-		{"ext", "host", "--stdio", "--setting", "missing-value"},
-		{"ext", "host", "--stdio", "--proxy", "ftp://localhost"},
-		{"ext", "host", "--stdio", "--proxy", "http://user@localhost"},
-		{"ext", "host", "--stdio", "--proxy", "not-a-proxy"},
+		{"host", "--stdio"},
+		{"host", "--format", "json"},
+		{"host", "url"},
+		{"host", "--label", "a=b"},
+		{"host", "--setting", "missing-value"},
+		{"host", "--proxy", "ftp://localhost"},
+		{"host", "--proxy", "http://user@localhost"},
+		{"host", "--proxy", "not-a-proxy"},
 	} {
 		if out, diag := invoke(t, 2, args...); out != "" || diag == "" {
 			t.Fatalf("%v: stdout=%q stderr=%q", args, out, diag)
 		}
 	}
-	if out, diag := invoke(t, 1, "ext", "host", "--stdio", "--extension", "missing"); out != "" || !strings.Contains(diag, "manifest.json") {
+	if out, diag := invoke(t, 1, "host", "--extension", "missing"); out != "" || !strings.Contains(diag, "manifest.json") {
 		t.Fatalf("startup failure: stdout=%q stderr=%q", out, diag)
 	}
 }
@@ -95,7 +102,7 @@ func TestHostLazyPreview(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, os.Args[0], "run-cli", "ext", "host", "--stdio", "--extension", dir, "--setting", "album=相册")
+	cmd := exec.CommandContext(ctx, os.Args[0], "run-cli", "host", "--extension", dir, "--setting", "album=相册")
 	cmd.Dir = t.TempDir()
 	in, err := cmd.StdinPipe()
 	if err != nil {

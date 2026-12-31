@@ -2,7 +2,7 @@
 package result
 
 // A command yields zero or more Progress snapshots followed by exactly one
-// Final. Final wraps the payload so a nil eval result also ends the stream.
+// Final.
 type Event interface{ commandEvent() }
 
 func (Progress) commandEvent() {}

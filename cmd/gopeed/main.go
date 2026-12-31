@@ -89,9 +89,6 @@ func execute(cmd commandOptions, progress func(result.Progress) bool, coreLogs, 
 	}
 	defer d.Close()
 
-	if cmd.command == "eval" {
-		return eval(d, cmd.script, cmd.input)
-	}
 	if cmd.extension != "" {
 		if err := loadExtension(d, cmd.extension, cmd.settings); err != nil {
 			return nil, err

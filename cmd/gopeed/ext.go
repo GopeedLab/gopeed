@@ -96,20 +96,6 @@ func loadExtension(d *download.Downloader, dir string, overrides kvFlag) error {
 	return d.UpdateExtensionSettings(ext.Identity, settings)
 }
 
-func eval(d *download.Downloader, script, file string) (any, error) {
-	runtime, err := d.NewExtensionEngine(&download.Extension{
-		Name: "eval", Author: "gopeed", Title: "Gopeed CLI", Version: "0.0.0", DevMode: true,
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer runtime.Close()
-	if file != "" {
-		return runtime.EvalFile(file)
-	}
-	return runtime.Eval(script)
-}
-
 func newExtensionWebViewProvider(cfg webViewConfig) (enginewebview.Provider, error) {
 	switch cfg.provider {
 	case "":
