@@ -1296,7 +1296,7 @@ func (d *Downloader) Continue(filter *TaskFilter) (err error) {
 		if needPauseCount > 0 {
 			pausedCount := 0
 			for _, task := range d.tasks {
-				if task.Status == base.DownloadStatusRunning {
+				if d.taskStatus(task) == base.DownloadStatusRunning {
 					var queued bool
 					queued, err = d.doPauseForScheduling(task)
 					if err != nil {
@@ -1360,7 +1360,7 @@ func (d *Downloader) continueAll() (err error) {
 		// calculate how many tasks can be continued, can't exceed maxRunning
 		remainCount := d.remainRunningCount()
 		for _, task := range d.tasks {
-			if task.Status != base.DownloadStatusRunning && task.Status != base.DownloadStatusDone {
+			if status := d.taskStatus(task); status != base.DownloadStatusRunning && status != base.DownloadStatusDone {
 				if len(continuedTasks) < remainCount {
 					continuedTasks = append(continuedTasks, task)
 				} else {
@@ -1971,8 +1971,9 @@ func (d *Downloader) getTasksByFilter(filter *TaskFilter) []*Task {
 		if len(filter.Statuses) == 0 {
 			return true
 		}
+		current := d.taskStatus(task)
 		for _, status := range filter.Statuses {
-			if task.Status == status {
+			if current == status {
 				return true
 			}
 		}
@@ -1982,8 +1983,9 @@ func (d *Downloader) getTasksByFilter(filter *TaskFilter) []*Task {
 		if len(filter.NotStatuses) == 0 {
 			return true
 		}
+		current := d.taskStatus(task)
 		for _, status := range filter.NotStatuses {
-			if task.Status == status {
+			if current == status {
 				return false
 			}
 		}
@@ -2576,7 +2578,9 @@ func (d *Downloader) doCreate(f fetcher.Fetcher, opts *base.Options, groupID str
 
 		remainRunningCount := d.remainRunningCount()
 		if remainRunningCount == 0 {
+			task.statusLock.Lock()
 			task.Status = base.DownloadStatusWait
+			task.statusLock.Unlock()
 			d.waitTasks = append(d.waitTasks, task)
 			return
 		}
@@ -3311,7 +3315,7 @@ func (d *Downloader) checkAllMultiPartTasksDone(baseName string) (bool, []string
 
 	// Check if all related tasks are done
 	for _, task := range relatedTasks {
-		if task.Status != base.DownloadStatusDone {
+		if d.taskStatus(task) != base.DownloadStatusDone {
 			notDoneParts = append(notDoneParts, task.Meta.SingleFilepath())
 		}
 	}

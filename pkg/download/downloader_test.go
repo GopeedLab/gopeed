@@ -1358,6 +1358,55 @@ func TestDownloader_Protocol_Config(t *testing.T) {
 	}
 }
 
+func TestDownloader_ReadStatusWhilePausing(t *testing.T) {
+	manager := &generationTestManager{}
+	downloader := NewDownloader(&DownloaderConfig{FetchManagers: []fetcher.FetcherManager{manager}})
+	if err := downloader.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	defer downloader.Close()
+	// Keep the task queued, so only its status changes.
+	downloader.cfg.MaxRunning = 0
+
+	id, err := downloader.CreateDirect(&base.Request{URL: "generation://test"}, &base.Options{
+		Path: t.TempDir(),
+		Name: "generation.bin",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	running := []base.Status{base.DownloadStatusRunning}
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for _, read := range []func(){
+		func() { downloader.GetTasksByFilter(&TaskFilter{Statuses: running}) },
+		func() { downloader.GetTasksByFilter(&TaskFilter{NotStatuses: running}) },
+		func() { downloader.Continue(nil) },
+	} {
+		wg.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					read()
+				}
+			}
+		})
+	}
+	for range 500 {
+		if err := downloader.Pause(&TaskFilter{IDs: []string{id}}); err != nil && err != ErrTaskNotFound {
+			t.Error(err)
+		}
+		if err := downloader.Continue(nil); err != nil {
+			t.Error(err)
+		}
+	}
+	close(stop)
+	wg.Wait()
+}
+
 func TestDownloader_GetTasksByFilter(t *testing.T) {
 	listener := test.StartTestFileServer()
 	defer listener.Close()
