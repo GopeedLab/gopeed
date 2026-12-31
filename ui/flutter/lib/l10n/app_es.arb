@@ -264,7 +264,7 @@
   "ed2kServerMetHint": "URL Server.met o enlace de lista de servidores ed2k, uno por línea",
   "ed2kNodesDatHint": ", una por línea",
   "desktopNotification": "Notificaciones de escritorio",
-"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
   "hideMenuBarIcon": "Ocultar el ícono de la barra de menús",
   "backgroundLocationKeepAlive": "Descargar Antecedentes Mantener Alive",
   "backgroundContinuedProcessing": "Procesamiento continuo (iOS 26+)",

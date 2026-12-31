@@ -263,7 +263,7 @@
   "ed2kServerMetHint": "Server.met URL vagy ed2k szerverlista hivatkozás, soronként egy",
   "ed2kNodesDatHint": "nodes.dat elérési út vagy URL, soronként egy",
   "desktopNotification": "Asztali értesítések",
-"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
   "hideMenuBarIcon": "Ukutya sína ikonjának eltukálása",
   "backgroundLocationKeepAlive": "háttér letöltése Keep Alive",
   "notificationTaskDone": "Feladat befejezve",

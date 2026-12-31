@@ -263,7 +263,7 @@
   "ed2kServerMetHint": "Сервер.met URL або ed2k посилання на сервер, один за рядок",
   "ed2kNodesDatHint": "nodes.dat шлях або URL, один за рядок",
   "desktopNotification": "Сповіщення",
-"startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead."
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
   "hideMenuBarIcon": "Сховати іконку меню",
   "backgroundLocationKeepAlive": "Фонове завантаження",
   "notificationTaskDone": "Завдання завершено",
