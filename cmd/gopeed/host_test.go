@@ -52,7 +52,7 @@ func TestHostFrames(t *testing.T) {
 		`{"path":"/api/v1/info"}`,
 		`{"method":"GET","path":"https://other.invalid/api/v1/info"}`,
 		`{"method":"GET","path":"/api/v1/info?invalid=%xx"}`,
-		`{"method":"GET","path":"/api/v1/tasks/missing/status"}`,
+		`{"method":"GET","path":"/api/v1/tasks/missing%40test%2Fid/status"}`,
 		`{"method":"GET","path":"/api/v1/info","data":"` + strings.Repeat("x", 128<<10) + `"}`,
 		`{"method":"GET","path":"/api/v1/config"}`,
 	}, "\r\n")
@@ -172,7 +172,11 @@ func TestHostDownload(t *testing.T) {
 	// Keep the Blob alive from resolve through creation, even when the
 	// caller uses separate API requests and no explicit task path.
 	output := t.TempDir()
-	opts := commandOptions{extension: "../../pkg/download/testdata/extensions/blob", dir: output}
+	proxy, err := parseProxy("http://127.0.0.1:7890")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := commandOptions{extension: "../../pkg/download/testdata/extensions/blob", dir: output, proxy: proxy}
 	input, writer := io.Pipe()
 	reader, out := io.Pipe()
 	done := make(chan error, 1)
@@ -199,6 +203,11 @@ func TestHostDownload(t *testing.T) {
 		if err := dec.Decode(&reply); err != nil || reply.Code != model.CodeOk {
 			t.Fatalf("%s: %v %s", path, err, reply.Msg)
 		}
+	}
+	var cfg base.DownloaderStoreConfig
+	call("GET", "config", nil, &cfg)
+	if cfg.DownloadDir != output || len(cfg.Categories) == 0 || cfg.Proxy == nil || !cfg.Proxy.Enable || cfg.Proxy.Host != proxy.Host {
+		t.Fatalf("expected configured directory, categories and proxy, got %q %d %+v", cfg.DownloadDir, len(cfg.Categories), cfg.Proxy)
 	}
 	var rr download.ResolveResult
 	call("POST", "resolve", base.ResolveTask{Req: &base.Request{URL: "https://example.com/blob"}}, &rr)

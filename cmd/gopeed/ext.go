@@ -19,8 +19,8 @@ type webViewConfig struct {
 	provider, network, address, token string
 }
 
-func newDownloader(cmd commandOptions, workDir string, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
-	provider, err := newExtensionWebViewProvider(cmd.webview)
+func newDownloader(webview webViewConfig, workDir string, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
+	provider, err := newExtensionWebViewProvider(webview)
 	if err != nil {
 		return nil, err
 	}
@@ -33,16 +33,6 @@ func newDownloader(cmd commandOptions, workDir string, coreLogs, extensionLogs i
 	d.ExtensionLogger.Logger = d.ExtensionLogger.Output(writer)
 	if err := d.Setup(); err != nil {
 		return nil, err
-	}
-	if cmd.proxy != nil {
-		patch, err := json.Marshal(map[string]any{"proxy": cmd.proxy})
-		if err == nil {
-			err = d.PatchConfig(patch)
-		}
-		if err != nil {
-			d.Close()
-			return nil, err
-		}
 	}
 	return d, nil
 }

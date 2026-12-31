@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/GopeedLab/gopeed/pkg/api"
+	"github.com/GopeedLab/gopeed/pkg/base"
 	"github.com/GopeedLab/gopeed/pkg/rest/model"
 )
 
@@ -22,7 +23,7 @@ func runHost(cmd commandOptions, stdin io.Reader, stdout, stderr io.Writer) (err
 		return err
 	}
 	defer func() { err = errors.Join(err, os.RemoveAll(dir)) }()
-	d, err := newDownloader(cmd, dir, stderr, stderr)
+	d, err := newDownloader(cmd.webview, dir, stderr, stderr)
 	if err != nil {
 		return err
 	}
@@ -35,7 +36,9 @@ func runHost(cmd commandOptions, stdin io.Reader, stdout, stderr io.Writer) (err
 			return err
 		}
 	}
-	if err := d.InitServerConfig(nil, output); err != nil {
+	// Apply startup defaults together. A separate proxy patch would mark the
+	// store as initialized before the download directory is configured.
+	if err := d.InitServerConfig(&base.DownloaderStoreConfig{Proxy: cmd.proxy}, output); err != nil {
 		return err
 	}
 	if cmd.extension != "" {

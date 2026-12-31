@@ -83,11 +83,17 @@ func runCLI(args []string, stdout, stderr io.Writer, printers printer.Registry) 
 }
 
 func execute(cmd commandOptions, progress func(result.Progress) bool, coreLogs, extensionLogs io.Writer) (any, error) {
-	d, err := newDownloader(cmd, "", coreLogs, extensionLogs)
+	d, err := newDownloader(cmd.webview, "", coreLogs, extensionLogs)
 	if err != nil {
 		return nil, err
 	}
 	defer d.Close()
+
+	if cmd.proxy != nil {
+		if err := d.InitServerConfig(&base.DownloaderStoreConfig{Proxy: cmd.proxy}, ""); err != nil {
+			return nil, err
+		}
+	}
 
 	if cmd.extension != "" {
 		if err := loadExtension(d, cmd.extension, cmd.settings); err != nil {
