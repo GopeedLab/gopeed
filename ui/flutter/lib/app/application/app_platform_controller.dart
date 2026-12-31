@@ -215,9 +215,20 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
       _trayLocaleConfig = extra.locale;
       // Mark as initialized since we've handled this state
       _trayInitialized = true;
+      // Also ensure the window is visible when hiding the menu bar icon,
+      // to prevent the user from getting stuck with no way to reopen.
+      if (_hideTaskbarEntry) {
+        await windowManager.setSkipTaskbar(false);
+        _hideTaskbarEntry = false;
+      }
     } else if (!hideIcon && _hideMenuBarIcon) {
       // Tray was hidden, now need to show it
       await _initTray(extra);
+      // Ensure the window is visible when showing the menu bar icon
+      if (_hideTaskbarEntry) {
+        await windowManager.setSkipTaskbar(false);
+        _hideTaskbarEntry = false;
+      }
     } else if (!_trayInitialized) {
       // First time initialization on startup
       _trayInitialized = true;
@@ -225,9 +236,19 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
         _hideMenuBarIcon = true;
         _trayLocaleConfig = extra.locale;
         // Don't create tray - it will be hidden
+        // Also ensure the window is visible to prevent getting stuck
+        if (_hideTaskbarEntry) {
+          await windowManager.setSkipTaskbar(false);
+          _hideTaskbarEntry = false;
+        }
         return;
       }
       await _initTray(extra);
+      // Ensure the window is visible after initial tray creation
+      if (_hideTaskbarEntry) {
+        await windowManager.setSkipTaskbar(false);
+        _hideTaskbarEntry = false;
+      }
     }
   }
 
@@ -248,6 +269,9 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     
     // On macOS, skip tray initialization if hideMenuBarIcon is enabled
     if (Util.isMacos() && extra?.hideMenuBarIcon == true) {
+      // Destroy any existing tray and remove listener to avoid duplication
+      await trayManager.destroy();
+      trayManager.removeListener(this);
       _hideMenuBarIcon = true;
       _trayLocaleConfig = localeConfig;
       return;
