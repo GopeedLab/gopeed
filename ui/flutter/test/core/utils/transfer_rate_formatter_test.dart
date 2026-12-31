@@ -11,4 +11,10 @@ void main() {
     expect(TransferRateFormatter.format(10 * 1024 * 1024).text, '10 MB/s');
     expect(TransferRateFormatter.format(2 * 1024 * 1024 * 1024).text, '2 GB/s');
   });
+
+  test('moves to the next unit when the rounded rate reaches 1024', () {
+    expect(TransferRateFormatter.format(1024 * 1024 - 1).text, '1 MB/s');
+    expect(TransferRateFormatter.format(1024 * 1024 - 6).text, '1023.99 KB/s');
+    expect(TransferRateFormatter.format(1024 * 1024 * 1024 - 1).text, '1 GB/s');
+  });
 }

@@ -10,4 +10,13 @@ void main() {
     expect(ByteSizeFormatter.format(32 * 1024 * 1024), '32 MB');
     expect(ByteSizeFormatter.format(2 * 1024 * 1024 * 1024), '2 GB');
   });
+
+  test('moves to the next unit when the rounded value reaches 1024', () {
+    expect(ByteSizeFormatter.format(1024), '1 KB');
+    expect(ByteSizeFormatter.format(1024 * 1024 - 1), '1 MB');
+    expect(ByteSizeFormatter.format(1024 * 1024 - 6), '1023.99 KB');
+    expect(ByteSizeFormatter.format(1024 * 1024 * 1024 - 1), '1 GB');
+    expect(ByteSizeFormatter.format(1024 * 1024 * 1024 * 1024 - 1), '1 TB');
+    expect(ByteSizeFormatter.format(1024 * 1024 * 1024 * 1024 * 1024 - 1), '1024 TB');
+  });
 }

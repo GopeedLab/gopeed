@@ -22,6 +22,7 @@ import (
 	"github.com/GopeedLab/gopeed/pkg/base"
 	fhttp "github.com/GopeedLab/gopeed/pkg/protocol/http"
 	"github.com/GopeedLab/gopeed/pkg/util"
+	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/htmlindex"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	unicodeenc "golang.org/x/text/encoding/unicode"
@@ -436,9 +437,8 @@ func decodeFilenameParam(filename string) string {
 
 	// Handle RFC 2047 encoded words (=?charset?encoding?text?=)
 	if strings.HasPrefix(filename, "=?") {
-		decoder := new(mime.WordDecoder)
-		normalizedFilename := strings.ReplaceAll(filename, "=?UTF8?", "=?UTF-8?")
-		if decoded, err := decoder.DecodeHeader(normalizedFilename); err == nil && decoded != normalizedFilename {
+		decoder := &mime.WordDecoder{CharsetReader: encodedWordReader}
+		if decoded, err := decoder.DecodeHeader(filename); err == nil && decoded != filename {
 			return decoded
 		}
 	}
@@ -454,6 +454,24 @@ func decodeFilenameParam(filename string) string {
 	}
 
 	return decoded
+}
+
+// encodedWordReader decodes the charsets that mime.WordDecoder does not know,
+// such as GBK, Shift_JIS and the "UTF8" alias.
+func encodedWordReader(charset string, input io.Reader) (io.Reader, error) {
+	enc, err := htmlindex.Get(charset)
+	if err != nil {
+		return nil, err
+	}
+	switch enc {
+	case unicodeenc.UTF8:
+		// Keep the bytes: a character may be split across two encoded words.
+		return input, nil
+	case encoding.Replacement:
+		// Known but undecodable, every name would become "\uFFFD".
+		return nil, fmt.Errorf("unsupported charset %q", charset)
+	}
+	return enc.NewDecoder().Reader(input), nil
 }
 
 // htmlEntityReplacer replaces every entity in a single left-to-right pass, so an
