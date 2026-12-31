@@ -1,8 +1,11 @@
 # Agent icon assets
 
-The SVG assets in this directory are sourced from
+The SVG assets in this directory, except `atomcode.svg`, are sourced from
 [`@lobehub/icons-static-svg` 1.94.0](https://www.npmjs.com/package/@lobehub/icons-static-svg),
 published by the [Lobe Icons](https://github.com/lobehub/lobe-icons) project under the MIT License.
+
+`atomcode.svg` is the icon of the [AtomCode](https://github.com/atomgit-atomcode/atomcode) project,
+published under the MIT License.
 
 Product mappings used by Gopeed:
 

@@ -278,6 +278,7 @@ func ParseMedia(content string, baseURL *url.URL) (*Media, error) {
 				if init.Byterange == nil {
 					return nil, fmt.Errorf("invalid EXT-X-MAP BYTERANGE: %s", attrs["BYTERANGE"])
 				}
+				init.Size = init.Byterange.Length
 			}
 			if init.Key != nil && init.Key.IV == nil {
 				// RFC 8216 only defines sequence-derived IVs for media
@@ -393,14 +394,38 @@ func parseByteRange(value string, defaultOffset int64) *ByteRange {
 func resolveURL(baseURL *url.URL, ref string) string {
 	refURL, err := url.Parse(ref)
 	if err != nil {
-		// url.Parse rejects a relative path whose first segment has a colon,
-		// such as "10:00:00.ts". A leading "./" makes it unambiguous
-		// (RFC 3986 section 4.2).
-		if refURL, err = url.Parse("./" + ref); err != nil {
-			return ref
+		// url.Parse also rejects bare "%" characters that do not form a valid
+		// escape (such as "100%.ts"). Escape only the invalid "%" signs so the
+		// reference still resolves against baseURL instead of being returned
+		// as a relative string that cannot be fetched. References that were
+		// already valid, including "%20", never reach this branch.
+		if refURL, err = url.Parse(escapeInvalidPercents(ref)); err != nil {
+			// url.Parse rejects a relative path whose first segment has a colon,
+			// such as "10:00:00.ts". A leading "./" makes it unambiguous
+			// (RFC 3986 section 4.2).
+			if refURL, err = url.Parse("./" + escapeInvalidPercents(ref)); err != nil {
+				return ref
+			}
 		}
 	}
 	return baseURL.ResolveReference(refURL).String()
+}
+
+func escapeInvalidPercents(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && (i+2 >= len(s) || !isHexDigit(s[i+1]) || !isHexDigit(s[i+2])) {
+			b.WriteString("%25")
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
 // parseAttributes parses an HLS attribute list like FOO="bar",NUM=42.

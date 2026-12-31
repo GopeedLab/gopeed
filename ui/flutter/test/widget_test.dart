@@ -1820,6 +1820,9 @@ void main() {
       find.descendant(of: httpBlock, matching: find.textContaining('Each connection retries on its own.')),
       findsOneWidget,
     );
+    expect(find.text('Keep retrying'), findsOneWidget);
+    final retryDescription = find.text('Automatically retry even if all connections fail.');
+    expect(retryDescription, findsOneWidget);
     expect(tester.widget<AppTextField>(maxRetries).controller!.text, '5');
 
     await tester.ensureVisible(maxRetries);
@@ -1837,6 +1840,8 @@ void main() {
     expect(http().toJson(), isNot(contains('unlimitedRetries')));
     expect(http().toJson(), isNot(contains('maxRetryDelaySeconds')));
     expect(maxRetries, findsNothing);
+    expect(retryDescription, findsOneWidget);
+    expect(find.textContaining('Each connection retries on its own.'), findsNothing);
 
     final connections = find.byKey(const ValueKey('http-connections-input'));
     await tester.ensureVisible(connections);
@@ -2294,6 +2299,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mcp-agent-claude-code')));
     await tester.pumpAndSettle();
     expect(find.textContaining('claude mcp add --transport http'), findsOneWidget);
+    final atomCodeButton = find.byKey(const ValueKey('mcp-agent-atomcode'));
+    await tester.ensureVisible(atomCodeButton);
+    await tester.tap(atomCodeButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bearer ••••••••'), findsOneWidget);
+    await tester.tap(copySnippet);
+    await tester.pump();
+    expect(
+      clipboardText,
+      'atomcode mcp add --transport http --scope user gopeed http://192.168.1.20:4321/mcp \\\n'
+      "  --header 'Authorization: Bearer token'",
+    );
     await tester.tap(find.byKey(const ValueKey('close-mcp-agent-setup')));
     await tester.pumpAndSettle();
 
@@ -2548,6 +2565,7 @@ void main() {
     expect(find.byKey(const ValueKey('mcp-agent-zcode')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-deepseek-harness')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-pi')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mcp-agent-atomcode')), findsOneWidget);
     expect(find.byTooltip('DeepSeek Harness'), findsOneWidget);
     expect(find.text('Codex · MCP'), findsOneWidget);
     expect(find.text('Cursor'), findsNothing);

@@ -387,6 +387,7 @@ type Fetcher struct {
 	file                 targetFile
 	fileMu               sync.Mutex
 	redirectURL          string
+	redirectNoReferer    bool
 	redirectLock         sync.Mutex
 	ifRange              string
 	rangeReprobeEligible bool
@@ -621,7 +622,7 @@ func (f *Fetcher) Resolve(req *base.Request) (resultErr error) {
 	f.meta.Res = res
 
 	// Save redirect URL for later connections
-	f.redirectURL = resp.Request.URL.String()
+	f.updateRedirectURL(resp.Request)
 
 	// IMPORTANT: Keep the response body open for downloading in Start phase
 	// This is crucial for one-time URLs that can only be accessed once
@@ -1679,7 +1680,7 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 				resp = fallbackResp
 				// Update the redirect URL from the response
 				if resp.Request != nil && resp.Request.URL != nil {
-					f.updateRedirectURL(resp.Request.URL.String())
+					f.updateRedirectURL(resp.Request)
 				}
 			} else {
 				// Fallback also failed, return the original error
@@ -1768,7 +1769,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 			f.connMu.Unlock()
 		}
 	}
-	if !rangeRequested && resp.StatusCode == base.HttpCodeOK {
+	if !rangeRequested {
+		// A sequential retry writes from byte zero. Accept an unsolicited
+		// 206 only if its range covers the entire resource.
+		if resp.StatusCode == base.HttpCodePartialContent {
+			expectedResponseLength, _, err = validateRangeResponse(resp, 0, nil, f.knownSize())
+			if err != nil {
+				resp.Body.Close()
+				return err
+			}
+		}
 		f.connMu.Lock()
 		if f.rangeReprobeEligible {
 			// This full response might itself become the retained prefix if its
@@ -1777,7 +1787,7 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		}
 		f.connMu.Unlock()
 	}
-	if !f.meta.Res.Range && resp.StatusCode == base.HttpCodeOK {
+	if !f.meta.Res.Range && (!rangeRequested || resp.StatusCode == base.HttpCodeOK) {
 		// The server may switch encodings between Resolve and a full retry.
 		if resp.Uncompressed {
 			intentionalRestart = true
@@ -1912,16 +1922,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 
 		if err != nil {
 			if err == io.EOF {
-				if intentionalRestart && resp.ContentLength < 0 {
-					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
-						return asTerminal(err)
-					}
-				}
 				if expectedResponseLength >= 0 && responseBytesRead != expectedResponseLength {
 					if rangeRequested && responseBytesRead < expectedResponseLength {
 						return fmt.Errorf("%w: response body length %d, expected %d", errIncompleteResponse, responseBytesRead, expectedResponseLength)
 					}
 					return fmt.Errorf("%w: response body length %d, expected %d", errInvalidRangeResponse, responseBytesRead, expectedResponseLength)
+				}
+				if intentionalRestart && resp.ContentLength < 0 {
+					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
+						return asTerminal(err)
+					}
 				}
 				return nil
 			}
@@ -2693,7 +2703,7 @@ func (f *Fetcher) Patch(req *base.Request, opts *base.Options) error {
 		if req.URL != "" {
 			f.meta.Req.URL = req.URL
 			// Clear redirect URL when URL is changed, so new requests use the new URL
-			f.updateRedirectURL("")
+			f.updateRedirectURL(nil)
 		}
 		if req.Extra != nil {
 			if err := base.ParseReqExtra[fhttp.ReqExtra](req); err != nil {

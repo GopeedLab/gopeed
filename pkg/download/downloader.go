@@ -11,8 +11,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -3397,8 +3399,9 @@ func (d *Downloader) collectMultiPartFiles(firstPartPath string) []string {
 		// 7z: .7z.001, .7z.002, etc.
 		files = d.collectSequentialFiles(dir, partInfo.BaseName, ".%03d")
 	case strings.Contains(partInfo.Pattern, ".part"):
-		// RAR new style
-		files = d.collectRarNewStyleFiles(dir, partInfo.BaseName)
+		// RAR new style, numbered at the width of the first volume
+		number := regexp.MustCompile(partInfo.Pattern).FindStringSubmatch(filepath.Base(firstPartPath))[2]
+		files = d.collectRarNewStyleFiles(dir, partInfo.BaseName, len(number))
 	case partInfo.Pattern == "rar-old-style" || strings.Contains(partInfo.Pattern, ".r("):
 		// RAR old style
 		files = d.collectRarOldStyleFiles(dir, partInfo.BaseName)
@@ -3432,26 +3435,26 @@ func (d *Downloader) collectSequentialFiles(dir, baseName, format string) []stri
 	return files
 }
 
-// collectRarNewStyleFiles collects RAR new style part files
-func (d *Downloader) collectRarNewStyleFiles(dir, baseName string) []string {
+// collectRarNewStyleFiles collects the RAR new style volumes numbered at the
+// given width
+func (d *Downloader) collectRarNewStyleFiles(dir, baseName string, width int) []string {
 	var files []string
-	partNum := 1
 
-	for {
-		singleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%d.rar", partNum))
-		doubleDigitPath := filepath.Join(dir, baseName+fmt.Sprintf(".part%02d.rar", partNum))
-
-		if _, err := os.Stat(singleDigitPath); err == nil {
-			files = append(files, singleDigitPath)
-		} else if _, err := os.Stat(doubleDigitPath); err == nil {
-			files = append(files, doubleDigitPath)
-		} else {
-			break
+	for partNum := 1; ; partNum++ {
+		// part10 and up may belong to a wider set of the same name, so keep them
+		// if one is there
+		for wider := width + 1; wider <= len(strconv.Itoa(partNum)); wider++ {
+			if _, err := os.Stat(rarVolumePath(dir, baseName, wider, 1)); err == nil {
+				return files
+			}
 		}
-		partNum++
-	}
 
-	return files
+		partPath := rarVolumePath(dir, baseName, width, partNum)
+		if _, err := os.Stat(partPath); err != nil {
+			return files
+		}
+		files = append(files, partPath)
+	}
 }
 
 // collectRarOldStyleFiles collects RAR old style part files
