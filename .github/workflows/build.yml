@@ -452,6 +452,8 @@ jobs:
           # Resolve the packager from the same commit as the CLI.
           cat > "$distributor_package/pubspec_overrides.yaml" <<'EOF'
           dependency_overrides:
+            # The distributor lockfile pins archive 3.4.10, which uses typed data views removed in Dart 3.5.
+            archive: 3.6.1
             flutter_app_packager:
               path: ../flutter_app_packager
           EOF
