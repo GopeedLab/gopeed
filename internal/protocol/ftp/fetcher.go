@@ -9,6 +9,7 @@
 package ftp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -247,7 +248,7 @@ func (f *Fetcher) remotePath(t *target, index int) string {
 		return t.path
 	}
 	file := f.meta.Res.Files[index]
-	return path.Join(t.path, file.Path, file.Name)
+	return path.Join(t.path, cmp.Or(file.RemotePath, path.Join(file.Path, file.Name)))
 }
 
 // plan splits every selected file into segments of at least minSegmentSize,

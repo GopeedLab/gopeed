@@ -52,6 +52,9 @@ type ServerOptions struct {
 	// RefuseDelay holds every 421 refusal back this long, like a server
 	// that answers slowly when it is full.
 	RefuseDelay time.Duration
+	// Fs replaces the temp directory, for names that the host disk cannot
+	// hold.
+	Fs afero.Fs
 	// RequireSessionReuse makes every data connection resume the TLS
 	// session of the control connection that opened it, as ProFTPD's
 	// mod_tls does by default. A data connection that does not is refused.
@@ -469,7 +472,11 @@ func (d *mainDriver) AuthUser(_ ftpserver.ClientContext, user, pass string) (ftp
 	d.srv.mu.Lock()
 	d.srv.logins++
 	d.srv.mu.Unlock()
-	return &clientDriver{Fs: afero.NewBasePathFs(afero.NewOsFs(), d.srv.Root), srv: d.srv}, nil
+	fs := d.srv.opts.Fs
+	if fs == nil {
+		fs = afero.NewBasePathFs(afero.NewOsFs(), d.srv.Root)
+	}
+	return &clientDriver{Fs: fs, srv: d.srv}, nil
 }
 
 func (d *mainDriver) GetTLSConfig() (*tls.Config, error) {
