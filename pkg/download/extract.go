@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/mholt/archives"
 	"golang.org/x/text/encoding/simplifiedchinese"
@@ -72,14 +73,24 @@ type ArchivePartInfo struct {
 // ExtractProgressCallback is called to report extraction progress
 type ExtractProgressCallback func(extractedFiles int, totalFiles int, progress int)
 
-// newZipFormat creates a Zip format with proper character encoding support.
-// It uses GB18030 encoding to handle Chinese characters in filenames that may
-// be encoded with legacy GBK/GB18030 instead of UTF-8.
-func newZipFormat() archives.Zip {
-	return archives.Zip{
-		// GB18030 is a superset of GBK and handles Chinese characters correctly
-		TextEncoding: simplifiedchinese.GB18030,
-	}
+// zipFormat is a Zip format with proper character encoding support. Names that
+// are not valid UTF-8 are read as GB18030, a superset of the legacy GBK. The UTF-8
+// flag of an entry can't decide this, because macOS and Info-ZIP write UTF-8
+// names without setting it.
+type zipFormat struct {
+	archives.Zip
+}
+
+func (z zipFormat) Extract(ctx context.Context, archive io.Reader, handleFile archives.FileHandler) error {
+	return z.Zip.Extract(ctx, archive, func(ctx context.Context, fileInfo archives.FileInfo) error {
+		if !utf8.ValidString(fileInfo.NameInArchive) {
+			name, err := simplifiedchinese.GB18030.NewDecoder().String(fileInfo.NameInArchive)
+			if err == nil {
+				fileInfo.NameInArchive = name
+			}
+		}
+		return handleFile(ctx, fileInfo)
+	})
 }
 
 // isArchiveFile checks if a file is a supported archive format
@@ -137,7 +148,7 @@ func openArchive(archivePath string, password string) (*archiveInfo, error) {
 	// For ZIP files, configure character encoding to handle non-UTF8 filenames
 	// This is essential for Chinese characters encoded in GBK/GB18030
 	if _, ok := format.(archives.Zip); ok {
-		format = newZipFormat()
+		format = zipFormat{}
 	}
 
 	return &archiveInfo{
