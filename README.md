@@ -113,23 +113,28 @@ After installation, use the returned identity with `get_extension`. For a resolv
 
 ### 🛠️ Command-line tool
 
-Download `gopeed-cli-v<version>-<platform>-<arch>.zip` for your platform and run `gopeed` (`gopeed.exe` on Windows) inside the extracted folder. Intel Macs use `macos-amd64` and Apple Silicon uses `macos-arm64`.
+Download files from the terminal or preview the files behind a link.
 
-Use `--webview-provider rpc` to connect an extension to an external WebView service.
+Download the `gopeed-cli-*.zip` archive for your platform from [GitHub Releases](https://github.com/GopeedLab/gopeed/releases), unzip it and add the folder containing `gopeed` (`gopeed.exe` on Windows) to your `PATH`.
 
 ```sh
-gopeed -D ./downloads https://example.com/demo.zip
-gopeed resolve --extension ./my-extension https://example.com/page
-gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
+# Download to the current directory
+gopeed https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Choose a download directory
+gopeed -D ./downloads https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Use up to 32 HTTP connections
+gopeed -C 32 https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Preview files without downloading
+gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Show help
+gopeed --help
 ```
 
-By default, downloads refresh the progress bar in place on stdout. The final line shows the saving directory on success or the reason on failure. Use `resolve` to preview filenames and sizes. Pass the directory containing a manifest to `--extension` to load it for one invocation. Downloads save all files returned by the extension in the same session.
-
-Downloads and `resolve` accept `--format json`. A successful download writes one object to stdout, for example `{"status":"completed","files":[{"path":"/downloads/demo.zip","relativePath":"demo.zip","size":1024}]}`. Use the absolute `path` to read a saved file and `size` for its byte count. For files inside the output directory, `relativePath` gives the actual saved name and subdirectories with `/` separators on every platform. `resolve` returns the resolved resource. A failed operation returns `{"status":"failed","error":"…"}` and exits with a nonzero status. In JSON mode, logs go to stderr. Add `--verbose` to see the progress bar on stderr during the download.
-
-Pass `--proxy http://127.0.0.1:7890` to route resolution, extension fetches and downloads through the same proxy. Run `gopeed --help` for settings, labels and WebView RPC options.
-
-For automated extension tests, start `gopeed host --extension ./my-extension`. It keeps previews and Blob URLs alive across requests. See the [stdio host protocol](_docs/cli-stdio-host.md) for framing, downloads and cleanup.
+See the [CLI guide](_docs/cli.md) for scripting, proxies and extensions.
 
 ## 🔌 Browser Extension
 
