@@ -278,6 +278,7 @@ func ParseMedia(content string, baseURL *url.URL) (*Media, error) {
 				if init.Byterange == nil {
 					return nil, fmt.Errorf("invalid EXT-X-MAP BYTERANGE: %s", attrs["BYTERANGE"])
 				}
+				init.Size = init.Byterange.Length
 			}
 			if init.Key != nil && init.Key.IV == nil {
 				// RFC 8216 only defines sequence-derived IVs for media
