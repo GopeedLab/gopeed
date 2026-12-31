@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -19,7 +20,13 @@ import (
 
 func TestHostRequiresStdio(t *testing.T) {
 	for _, args := range [][]string{
-		{"ext", "host"}, {"ext", "host", "--stdio", "url"}, {"ext", "host", "--stdio", "--label", "a=b"},
+		{"ext", "host"},
+		{"ext", "host", "--stdio", "url"},
+		{"ext", "host", "--stdio", "--label", "a=b"},
+		{"ext", "host", "--stdio", "--setting", "missing-value"},
+		{"ext", "host", "--stdio", "--proxy", "ftp://localhost"},
+		{"ext", "host", "--stdio", "--proxy", "http://user@localhost"},
+		{"ext", "host", "--stdio", "--proxy", "not-a-proxy"},
 	} {
 		if out, diag := invoke(t, 2, args...); out != "" || diag == "" {
 			t.Fatalf("%v: stdout=%q stderr=%q", args, out, diag)
@@ -152,4 +159,72 @@ func TestHostLazyPreview(t *testing.T) {
 	var released any
 	send("DELETE", path+"/preview/"+rr.PreviewID, nil, &released)
 	send("POST", path+"/files", page, nil)
+}
+
+func TestHostDownload(t *testing.T) {
+	// Keep the Blob alive from resolve through creation, even when the
+	// caller uses separate API requests and no explicit task path.
+	output := t.TempDir()
+	opts := commandOptions{extension: "../../pkg/download/testdata/extensions/blob", dir: output}
+	input, writer := io.Pipe()
+	reader, out := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		err := runHost(opts, input, out, io.Discard)
+		input.CloseWithError(err)
+		out.CloseWithError(err)
+		done <- err
+	}()
+	defer func() {
+		writer.Close()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+		reader.Close()
+	}()
+	enc, dec := json.NewEncoder(writer), json.NewDecoder(reader)
+	call := func(method, path string, data, dest any) {
+		t.Helper()
+		if err := enc.Encode(map[string]any{"method": method, "path": "/api/v1/" + path, "data": data}); err != nil {
+			t.Fatal(err)
+		}
+		reply := model.Result[any]{Data: dest}
+		if err := dec.Decode(&reply); err != nil || reply.Code != model.CodeOk {
+			t.Fatalf("%s: %v %s", path, err, reply.Msg)
+		}
+	}
+	var rr download.ResolveResult
+	call("POST", "resolve", base.ResolveTask{Req: &base.Request{URL: "https://example.com/blob"}}, &rr)
+	if rr.Res == nil || len(rr.Res.Files) != 1 {
+		t.Fatalf("expected one file, got %+v", rr)
+	}
+	file := rr.Res.Files[0]
+	var id string
+	call("POST", "tasks", map[string]any{"req": file.Req, "opts": base.Options{Name: file.Name}}, &id)
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		var task struct{ Status string }
+		call("GET", "tasks/"+id+"/status", nil, &task)
+		if task.Status == "done" {
+			break
+		}
+		if task.Status == "error" || time.Now().After(deadline) {
+			t.Fatalf("download %s: %s", id, task.Status)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	content, err := os.ReadFile(filepath.Join(output, "hello.txt"))
+	if err != nil || string(content) != "hello world" {
+		t.Fatalf("saved file %q: %v", content, err)
+	}
+}
+
+func TestHostBrokenPipe(t *testing.T) {
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	request := strings.NewReader(`{"method":"GET","path":"/api/v1/info"}`)
+	if err := runHost(commandOptions{}, request, writer, io.Discard); !errors.Is(err, io.ErrClosedPipe) {
+		t.Fatalf("broken stdout: %v", err)
+	}
 }
