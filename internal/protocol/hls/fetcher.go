@@ -50,12 +50,14 @@ func copyReqExtra(extra *ReqExtra) *ReqExtra {
 // into the same directory never share segment files) and survives restarts
 // through the persisted state. StagingDir pins the absolute folder so user
 // renames or moves of the task output do not orphan the staged segments.
+// ReservedPath is the empty output file this task created to hold its name.
 type fetcherState struct {
-	MediaURL   string     `json:"mediaURL"`
-	OutputName string     `json:"outputName"`
-	Segments   []*Segment `json:"segments"`
-	StagingID  string     `json:"stagingID,omitempty"`
-	StagingDir string     `json:"stagingDir,omitempty"`
+	MediaURL     string     `json:"mediaURL"`
+	OutputName   string     `json:"outputName"`
+	Segments     []*Segment `json:"segments"`
+	StagingID    string     `json:"stagingID,omitempty"`
+	StagingDir   string     `json:"stagingDir,omitempty"`
+	ReservedPath string     `json:"reservedPath,omitempty"`
 }
 
 // Stats is the protocol task statistics snapshot.
@@ -133,6 +135,7 @@ type Fetcher struct {
 	closed         bool
 	lastStats      Stats
 	lastDownloaded int64
+	reservedPath   string // persisted as fetcherState.ReservedPath
 
 	impSession *httpclient.ImpersonationSession
 }
@@ -436,6 +439,10 @@ func (f *Fetcher) Start() (err error) {
 		f.mu.Unlock()
 		return errors.New("hls fetcher is not resolved")
 	}
+	if err := f.reserveOutputLocked(); err != nil {
+		f.mu.Unlock()
+		return err
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	run := &hlsRun{
@@ -495,6 +502,7 @@ func (f *Fetcher) Close() error {
 	if f.state != nil {
 		tempDir = f.resolveStagingDirLocked()
 	}
+	reservedPath := f.reservedPath
 	f.mu.Unlock()
 
 	if run != nil {
@@ -508,6 +516,7 @@ func (f *Fetcher) Close() error {
 	if tempDir != "" {
 		os.RemoveAll(tempDir)
 	}
+	removeIfEmpty(reservedPath)
 	return nil
 }
 
@@ -830,13 +839,9 @@ func (f *Fetcher) merge(run *hlsRun) error {
 		os.Remove(partPath)
 		return err
 	}
-	// Remove-then-rename keeps this idempotent: if a previous merge already
-	// renamed its output before a crash lost the bookkeeping, re-merging
-	// must still succeed.
-	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
-		os.Remove(partPath)
-		return err
-	}
+	// Rename replaces the reserved output file, or the output of a previous
+	// merge whose bookkeeping was lost in a crash. Removing the target first
+	// would free its name for another task.
 	if err := os.Rename(partPath, target); err != nil {
 		os.Remove(partPath)
 		return err
@@ -884,6 +889,41 @@ func (f *Fetcher) resolveStagingDirLocked() string {
 		f.state.StagingDir = filepath.Join(dir, tempDirPrefix+f.state.StagingID)
 	}
 	return f.state.StagingDir
+}
+
+// reserveOutputLocked creates the output file, which otherwise only appears
+// when the segments are merged. The engine picks a free name by looking at the
+// files on disk, so without it a second task with the same name would get the
+// same path and overwrite the first result. Must be called with f.mu held.
+func (f *Fetcher) reserveOutputLocked() error {
+	target := f.meta.SingleFilepath()
+	if f.reservedPath != "" && f.reservedPath != target {
+		// The task was renamed or moved while it was paused.
+		removeIfEmpty(f.reservedPath)
+		f.reservedPath = ""
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(target, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0666)
+	if err != nil {
+		if os.IsExist(err) {
+			return nil
+		}
+		return err
+	}
+	f.reservedPath = target
+	return file.Close()
+}
+
+// removeIfEmpty removes a reserved output file nothing was merged into.
+func removeIfEmpty(name string) {
+	if name == "" {
+		return
+	}
+	if info, err := os.Stat(name); err == nil && info.Mode().IsRegular() && info.Size() == 0 {
+		os.Remove(name)
+	}
 }
 
 // prefetchSize probes segment Content-Length via HEAD. Any failure resets all

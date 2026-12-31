@@ -68,7 +68,9 @@ func (fm *FetcherManager) Store(f fetcher.Fetcher) (data any, err error) {
 	// lock and serializes the returned value afterwards, while Resolve/Patch/
 	// Start mutate the live state under the fetcher mutex: return a snapshot
 	// copy taken under that mutex, mirroring the HTTP protocol's Store.
-	return cloneState(_f.state), nil
+	state := cloneState(_f.state)
+	state.ReservedPath = _f.reservedPath
+	return state, nil
 }
 
 func cloneState(state *fetcherState) *fetcherState {
@@ -88,6 +90,7 @@ func (fm *FetcherManager) Restore() (v any, f func(meta *fetcher.FetcherMeta, v 
 		restored.meta = meta
 		if state, ok := v.(*fetcherState); ok && state.MediaURL != "" {
 			restored.state = state
+			restored.reservedPath = state.ReservedPath
 		}
 		// Setup is invoked by the engine (restoreFetcher) after this builder
 		// returns; ReqExtra parsing happens there as well.
