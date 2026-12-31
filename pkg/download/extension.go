@@ -396,7 +396,23 @@ func (d *Downloader) resolveWithExtensions(req *base.Request, extensions []*Exte
 			if ctx.Res == nil {
 				return
 			}
-			if len(ctx.Res.Files) > 0 {
+			// An extension later in the chain may replace a previous result.
+			if p != nil && ctx.Res != res {
+				p.lazy = nil
+			}
+			// Only the host can supply a lazy preview page and its handles.
+			ctx.Res.LazyFiles = nil
+			if ctx.Res.LoadFiles != nil && p != nil {
+				if strings.TrimSpace(ctx.Res.Name) == "" {
+					ctx.Res.Name = ""
+				}
+				p.captureLoader(ctx.Res, req, gopeed.session, ext.Identity)
+				p.providerIdentity, p.providerTitle = ext.Identity, ext.Title
+				ctx.Res.LoadFiles, ctx.Res.OnOptionsChange = nil, nil
+				if ctx.Res.Files == nil {
+					ctx.Res.SanitizeExtensionResult()
+				}
+			} else if len(ctx.Res.Files) > 0 {
 				if err := ctx.Res.Validate(); err != nil {
 					gopeed.Logger.logger.Warn().Err(err).Msgf("[%s] resource invalid", ext.buildIdentity())
 					return
@@ -422,6 +438,9 @@ func (d *Downloader) resolveWithExtensions(req *base.Request, extensions []*Exte
 			res = ctx.Res
 		},
 	)
+	if err == nil && p != nil && p.lazy != nil && res != nil && res.Files != nil {
+		return nil, errors.New("use either loadFiles or files")
+	}
 	return
 }
 

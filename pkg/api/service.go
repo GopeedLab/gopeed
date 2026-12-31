@@ -52,6 +52,8 @@ func NewService(downloader *download.Downloader) (*Service, error) {
 		newRoute(http.MethodGet, "/api/v1/info", service.info),
 		newRoute(http.MethodPost, "/api/v1/resolve", service.resolve),
 		newRoute(http.MethodPost, "/api/v1/resolve/options", service.previewOptions),
+		newRoute(http.MethodPost, "/api/v1/resolve/files", service.loadFiles),
+		newRoute(http.MethodPost, "/api/v1/resolve/selection", service.loadSelection),
 		newRoute(http.MethodDelete, "/api/v1/resolve/preview/{id}", service.releasePreview),
 		newRoute(http.MethodDelete, "/api/v1/resolve/{id}", service.releaseResolve),
 		newRoute(http.MethodPost, "/api/v1/tasks", service.createTask),
@@ -148,11 +150,36 @@ func (s *Service) resolve(ctx *Context) *Response {
 	if response := decodeRequest(ctx.Body, &request); response != nil {
 		return response
 	}
+	request.SupportsLazyFiles = ctx.Query.Get("supportsLazyFiles") == "true"
 	result, err := s.Downloader.ResolveTask(request)
 	if err != nil {
 		return newErrorResponse(err.Error())
 	}
 	return newOKResponse(result)
+}
+
+func (s *Service) loadFiles(ctx *Context) *Response {
+	var input download.PageRequest
+	if response := decodeRequest(ctx.Body, &input); response != nil {
+		return response
+	}
+	out, err := s.Downloader.LoadFiles(input)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newOKResponse(out)
+}
+
+func (s *Service) loadSelection(ctx *Context) *Response {
+	var input download.SelectionRequest
+	if response := decodeRequest(ctx.Body, &input); response != nil {
+		return response
+	}
+	out, err := s.Downloader.LoadSelection(input)
+	if err != nil {
+		return newErrorResponse(err.Error())
+	}
+	return newOKResponse(out)
 }
 
 func (s *Service) previewOptions(ctx *Context) *Response {

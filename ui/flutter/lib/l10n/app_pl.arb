@@ -394,6 +394,7 @@
   "resolvedFiles": "Lista plików",
   "waitingToResolve": "Oczekiwanie na analizę",
   "resolvingResource": "Analizowanie zasobu",
+  "selectedFileCount": "Wybrano {count}",
   "resolvedFileCount": "{count} plików rozwiązanych",
   "resolvedCategoryDirectory": "Zostanie zapisane w {path}",
   "resourceHasNoFiles": "Zasób nie ma listy plików do wyboru",

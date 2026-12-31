@@ -394,6 +394,7 @@
   "resolvedFiles": "Danh sách tệp",
   "waitingToResolve": "Đang chờ phân tích",
   "resolvingResource": "Đang phân tích tài nguyên",
+  "selectedFileCount": "Đã chọn {count}",
   "resolvedFileCount": "{count} tập tin được giải quyết",
   "resolvedCategoryDirectory": "Sẽ được lưu vào {path}",
   "resourceHasNoFiles": "Không thể chọn danh sách tập tin",

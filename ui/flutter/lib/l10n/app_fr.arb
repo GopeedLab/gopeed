@@ -398,6 +398,7 @@
   "resolvedFiles": "Liste des fichiers",
   "waitingToResolve": "En attente d’analyse",
   "resolvingResource": "Analyse de la ressource",
+  "selectedFileCount": "{count, plural, =1{1 sélectionné} other{{count} sélectionnés}}",
   "resolvedFileCount": "{count} résolus",
   "resolvedCategoryDirectory": "Sera enregistré dans {path}",
   "resourceHasNoFiles": "La ressource n'a pas de liste de fichiers sélectionnable",

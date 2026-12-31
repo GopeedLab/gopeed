@@ -398,6 +398,7 @@
   "resolvedFiles": "Llista de fitxers",
   "waitingToResolve": "Esperant l’anàlisi",
   "resolvingResource": "S’està analitzant el recurs",
+  "selectedFileCount": "Selecció de {count}",
   "resolvedFileCount": "{count, plural, =1{1 fitxer resolt} other{{count} fitxers resolts}}",
   "resolvedCategoryDirectory": "Es desarà a {path}",
   "resourceHasNoFiles": "El recurs no té cap llista de fitxers per seleccionar",

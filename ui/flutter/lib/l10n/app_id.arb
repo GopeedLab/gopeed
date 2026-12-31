@@ -394,6 +394,7 @@
   "resolvedFiles": "Daftar berkas",
   "waitingToResolve": "Menunggu pemrosesan",
   "resolvingResource": "Memproses sumber daya",
+  "selectedFileCount": "{count} dipilih",
   "resolvedFileCount": "{count} terselesaikan",
   "resolvedCategoryDirectory": "Akan disimpan ke {path}",
   "resourceHasNoFiles": "Sumber daya tidak memiliki daftar berkas yang dapat dipilih",

@@ -394,6 +394,7 @@
   "resolvedFiles": "Dosya listesi",
   "waitingToResolve": "Çözümleme bekleniyor",
   "resolvingResource": "Kaynak çözümleniyor",
+  "selectedFileCount": "{count} seçildi",
   "resolvedFileCount": "{count} dosyaları çözüldü",
   "resolvedCategoryDirectory": "Şuraya kaydedilecek: {path}",
   "resourceHasNoFiles": "Kaynak, uygun olmayan dosya listesine sahiptir",

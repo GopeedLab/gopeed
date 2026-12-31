@@ -76,10 +76,19 @@ Future<ResolveResult> resolve(ResolveTask resolveTask) {
     throw ArgumentError('resolve request is required');
   }
   return _parse<ResolveResult>(
-    () => _request('api/v1/resolve', method: 'POST', data: resolveTask),
+    () => _request('api/v1/resolve', method: 'POST', data: resolveTask, queryParameters: {'supportsLazyFiles': 'true'}),
     (data) => ResolveResult.fromJson(data as Map<String, dynamic>),
   );
 }
+
+Future<Map<String, dynamic>> loadFiles(Map<String, dynamic> input) => _parse<Map<String, dynamic>>(
+  () => _request('api/v1/resolve/files', method: 'POST', data: input),
+  (data) => data as Map<String, dynamic>,
+);
+Future<Map<String, dynamic>> loadSelection(Map<String, dynamic> input) => _parse<Map<String, dynamic>>(
+  () => _request('api/v1/resolve/selection', method: 'POST', data: input),
+  (data) => data as Map<String, dynamic>,
+);
 
 Future<Map<String, dynamic>> updateResolveOptions(Map<String, dynamic> input) => _parse<Map<String, dynamic>>(
   () => _request('api/v1/resolve/options', method: 'POST', data: input),

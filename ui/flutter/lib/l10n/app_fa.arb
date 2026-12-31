@@ -394,6 +394,7 @@
   "resolvedFiles": "فهرست فایل‌ها",
   "waitingToResolve": "در انتظار پردازش",
   "resolvingResource": "در حال پردازش منبع",
+  "selectedFileCount": "{count} انتخاب شد",
   "resolvedFileCount": "{count} فایل شناسایی شد",
   "resolvedCategoryDirectory": "در {path} ذخیره می‌شود",
   "resourceHasNoFiles": "منبع هیچ لیست فایل قابل انتخاب ندارد",

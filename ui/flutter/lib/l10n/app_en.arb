@@ -432,6 +432,7 @@
   "resolvedFiles": "File List",
   "waitingToResolve": "Waiting to resolve",
   "resolvingResource": "Resolving resource",
+  "selectedFileCount": "{count} selected",
   "resolvedFileCount": "{count, plural, =1{1 file resolved} other{{count} files resolved}}",
   "resolvedCategoryDirectory": "Will be saved to {path}",
   "@resolvedCategoryDirectory": {
@@ -602,6 +603,13 @@
   "@unableReadTorrent": {
     "placeholders": {
       "error": {}
+    }
+  },
+  "@selectedFileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@resolvedFileCount": {

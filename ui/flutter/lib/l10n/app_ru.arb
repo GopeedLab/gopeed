@@ -394,6 +394,7 @@
   "resolvedFiles": "Список файлов",
   "waitingToResolve": "Ожидание анализа",
   "resolvingResource": "Анализ ресурса",
+  "selectedFileCount": "Выбрано {count}",
   "resolvedFileCount": "{count} файлов, разрешенных",
   "resolvedCategoryDirectory": "Будет сохранено в {path}",
   "resourceHasNoFiles": "Ресурс не имеет выбираемого списка файлов",

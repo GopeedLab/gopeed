@@ -394,6 +394,7 @@
   "resolvedFiles": "கோப்புப் பட்டியல்",
   "waitingToResolve": "பகுப்பாய்விற்காகக் காத்திருக்கிறது",
   "resolvingResource": "வளத்தைப் பகுப்பாய்வு செய்கிறது",
+  "selectedFileCount": "{count} தேர்ந்தெடுக்கப்பட்டது",
   "resolvedFileCount": "{count} கோப்புகள் தீர்க்கப்பட்டன",
   "resolvedCategoryDirectory": "{path} இல் சேமிக்கப்படும்",
   "resourceHasNoFiles": "வளத்தில் தேர்ந்தெடுக்கக்கூடிய கோப்பு பட்டியல் இல்லை",

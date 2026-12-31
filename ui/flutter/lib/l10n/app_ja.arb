@@ -394,6 +394,7 @@
   "resolvedFiles": "ファイル一覧",
   "waitingToResolve": "解析待ち",
   "resolvingResource": "リソースを解析中",
+  "selectedFileCount": "{count} 件を選択中",
   "resolvedFileCount": "{count} 件のファイルを検出",
   "resolvedCategoryDirectory": "{path} に保存されます",
   "resourceHasNoFiles": "選択可能なファイルはありません",

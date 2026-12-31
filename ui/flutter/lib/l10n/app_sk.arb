@@ -417,6 +417,7 @@
   "resolvedFiles": "Zoznam súborov",
   "waitingToResolve": "Čaká na spracovanie",
   "resolvingResource": "Spracovanie zdroja",
+  "selectedFileCount": "Vybrané {count}",
   "resolvedFileCount": "{count, plural, =1{vyriešený 1 súbor} other{vyriešených {count} súborov}}",
   "resolvedCategoryDirectory": "Uloží sa do {path}",
   "resourceHasNoFiles": "Zdroj nemá žiadny vyberateľný zoznam súborov",

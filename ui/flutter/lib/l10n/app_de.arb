@@ -394,6 +394,7 @@
   "resolvedFiles": "Dateiliste",
   "waitingToResolve": "Warten auf Auflösung",
   "resolvingResource": "Ressource wird aufgelöst",
+  "selectedFileCount": "{count} ausgewählt",
   "resolvedFileCount": "{count}-Dateien behoben",
   "resolvedCategoryDirectory": "Wird in {path} gespeichert",
   "resourceHasNoFiles": "Die Ressource verfügt über keine auswählbare Dateiliste",

@@ -398,6 +398,7 @@
   "resolvedFiles": "파일 목록",
   "waitingToResolve": "분석 대기 중",
   "resolvingResource": "리소스 분석 중",
+  "selectedFileCount": "{count}개 선택됨",
   "resolvedFileCount": "파일 {count}개 분석됨",
   "resolvedCategoryDirectory": "{path}에 저장됩니다",
   "resourceHasNoFiles": "이 리소스에는 선택할 수 있는 파일 목록이 없습니다",

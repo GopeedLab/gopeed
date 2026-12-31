@@ -16,6 +16,8 @@ abstract final class GopeedMethods {
   static const triggerProtocolJob = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.protocol.job.trigger');
   static const getMirrorCandidates = RpcMethod<Map<String, dynamic>, List<String>>('gopeed.mirrors.candidates');
   static const resolve = RpcMethod<ResolveTask, ResolveResult>('gopeed.resolve');
+  static const loadFiles = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.files');
+  static const loadSelection = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.selection');
   static const updateResolveOptions = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.options');
   static const releasePreview = RpcMethod<String, RpcUnit>('gopeed.resolve.preview.release');
   static const releaseResolve = RpcMethod<String, RpcUnit>('gopeed.releaseResolve');
@@ -53,6 +55,9 @@ class GopeedService {
   Future<List<String>> getMirrorCandidates(String provider, String url) =>
       _invoker.invoke(GopeedMethods.getMirrorCandidates, {'provider': provider, 'url': url});
   Future<ResolveResult> resolve(ResolveTask request) => _invoker.invoke(GopeedMethods.resolve, request);
+  Future<Map<String, dynamic>> loadFiles(Map<String, dynamic> input) => _invoker.invoke(GopeedMethods.loadFiles, input);
+  Future<Map<String, dynamic>> loadSelection(Map<String, dynamic> input) =>
+      _invoker.invoke(GopeedMethods.loadSelection, input);
   Future<Map<String, dynamic>> updateResolveOptions(Map<String, dynamic> input) =>
       _invoker.invoke(GopeedMethods.updateResolveOptions, input);
   Future<void> releasePreview(String id) async => _invoker.invoke(GopeedMethods.releasePreview, id);

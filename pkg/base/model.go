@@ -166,9 +166,34 @@ func (p *RequestProxy) ToHandler() func(r *http.Request) (*url.URL, error) {
 	return util.BypassLoopback(http.ProxyURL(util.BuildProxyUrl(p.Scheme, p.Host, p.Usr, p.Pwd)))
 }
 
+// LazyItem describes one direct child. Directories have a Folder handle,
+// files have an Index (including zero) and an independent request.
+type LazyItem struct {
+	Key           string     `json:"key,omitempty"`
+	Ctime         *time.Time `json:"ctime,omitempty"`
+	Options       []*Setting `json:"options,omitempty"`
+	SizeEstimated bool       `json:"sizeEstimated,omitempty"`
+	Thumbnail     string     `json:"thumbnail,omitempty"`
+	Name          string     `json:"name"`
+	Folder        string     `json:"folderId,omitempty"`
+	Index         *int       `json:"index,omitempty"`
+	Path          string     `json:"path,omitempty"`
+	Size          int64      `json:"size,omitempty"`
+	Req           *Request   `json:"req,omitempty"`
+}
+
+// LazyPage contains one directory page. Next is scoped to this directory and preview.
+type LazyPage struct {
+	Items []*LazyItem `json:"items"`
+	Next  string      `json:"nextCursor,omitempty"`
+}
+
 // Resource download resource
 type Resource struct {
-	OnOptionsChange any `json:"onOptionsChange,omitempty"`
+	LoadFiles       any       `json:"loadFiles,omitempty"`
+	LazyFiles       *LazyPage `json:"lazyFiles,omitempty"`
+	InitialLevel    int       `json:"initialLevel,omitempty"`
+	OnOptionsChange any       `json:"onOptionsChange,omitempty"`
 	// if name is not empty, the resource is a folder and the name is the folder name
 	Name string `json:"name"`
 	Size int64  `json:"size"`
@@ -291,8 +316,9 @@ func ParseOptExtra[E any](opts *Options) error {
 
 // ResolveTask keeps preview routing separate from the persisted file request.
 type ResolveTask struct {
-	ID  string   `json:"id,omitempty"`
-	Req *Request `json:"req"`
+	SupportsLazyFiles bool     `json:"-"`
+	ID                string   `json:"id,omitempty"`
+	Req               *Request `json:"req"`
 }
 
 type CreateTaskBatch struct {

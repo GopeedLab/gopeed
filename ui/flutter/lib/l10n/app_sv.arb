@@ -398,6 +398,7 @@
   "resolvedFiles": "Fillista",
   "waitingToResolve": "Väntar på att läsa in filinformation",
   "resolvingResource": "Läser in filinformation",
+  "selectedFileCount": "{count} markerade",
   "resolvedFileCount": "{count, plural, =1{1 fil hittades} other{{count} filer hittades}}",
   "resolvedCategoryDirectory": "Sparas i {path}",
   "resourceHasNoFiles": "Det finns inga filer att välja för den här resursen",

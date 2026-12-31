@@ -11,13 +11,33 @@ class Resource {
   bool range;
   List<FileInfo> files;
   String hash;
+  int? initialLevel;
+  Map<String, dynamic>? lazyFiles;
   List<Setting>? options;
 
-  Resource({this.name = "", this.size = 0, this.range = false, required this.files, this.hash = "", this.options});
+  Resource({
+    this.name = "",
+    this.size = 0,
+    this.range = false,
+    required this.files,
+    this.hash = "",
+    this.options,
+    this.initialLevel,
+    this.lazyFiles,
+  });
 
-  factory Resource.fromJson(Map<String, dynamic> json) => _$ResourceFromJson(json);
+  factory Resource.fromJson(Map<String, dynamic> json) {
+    final page = json['lazyFiles'] as Map<String, dynamic>?;
+    if (page == null) return _$ResourceFromJson(json);
+    if (json['files'] != null) throw const FormatException('Conflicting file lists');
+    return _$ResourceFromJson({...json, 'files': <dynamic>[]});
+  }
 
-  Map<String, dynamic> toJson() => _$ResourceToJson(this);
+  Map<String, dynamic> toJson() {
+    final data = _$ResourceToJson(this);
+    if (lazyFiles != null) data.remove('files');
+    return data;
+  }
 }
 
 @JsonSerializable(explicitToJson: true)
