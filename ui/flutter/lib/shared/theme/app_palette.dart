@@ -312,7 +312,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       searchHint: searchHint ?? this.searchHint,
       headerDivider: headerDivider ?? this.headerDivider,
       captionButtonHover: captionButtonHover ?? this.captionButtonHover,
-      warning: warning ?? this.warning,
+      warning: warning,
       captionButtonCloseHover: captionButtonCloseHover ?? this.captionButtonCloseHover,
     );
   }
