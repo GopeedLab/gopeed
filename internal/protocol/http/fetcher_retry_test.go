@@ -501,7 +501,11 @@ func TestFetcher_OutageRecovers(t *testing.T) {
 // the allowance of every unfinished connection, not only of the one that
 // recovered. Two retries are allowed. The first chunk recovers on its second
 // retry; the second chunk keeps failing until after the first one has
-// completed, and then needs two more retries, which only the reset gives it.
+// completed, and then needs one more retry, which only the reset gives it. Its
+// own allowance is two retries, and requests already in flight when the first
+// chunk recovered may be charged to it, so the second chunk has to be served
+// within two requests of the recovery: a third would only pass when every
+// earlier request happened to land before the reset.
 func TestFetcher_OneRecoveryResetsEveryAllowance(t *testing.T) {
 	payload := testPayload(512 * 1024)
 	var aRequests, bFailuresAfterA atomic.Int32
@@ -517,7 +521,7 @@ func TestFetcher_OneRecoveryResetsEveryAllowance(t *testing.T) {
 			aDone.Store(true)
 			return
 		}
-		if !aDone.Load() || bFailuresAfterA.Add(1) <= 2 {
+		if !aDone.Load() || bFailuresAfterA.Add(1) <= 1 {
 			w.WriteHeader(gohttp.StatusBadGateway)
 			return
 		}
