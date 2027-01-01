@@ -2179,7 +2179,14 @@ func (f *Fetcher) beginUnknownSizeSequentialResource() error {
 		f.connMu.Unlock()
 		return errTargetFileNotOpen
 	}
+	// Truncate the file to zero and sync to ensure old data is flushed from
+	// OS buffers before new writes start from byte zero. This is critical on CI
+	// where coverage instrumentation changes goroutine scheduling timing.
 	err := f.file.Truncate(0)
+	// Sync before releasing the file lock so the file size change is persisted.
+	if file, ok := f.file.(*os.File); ok {
+		_ = file.Sync() // ignore sync errors, will still close
+	}
 	f.fileMu.Unlock()
 	if err != nil {
 		f.connMu.Unlock()
@@ -2568,12 +2575,20 @@ func (f *Fetcher) onDownloadComplete() {
 	}
 	f.connMu.Unlock()
 
-	// Close the file before signaling completion
-	// This ensures the file handle is released before Wait() returns
+	// Sync and close the file before signaling completion
+	// This ensures all buffered data is written to disk before Wait() returns
+	// so tests can reliably read the file from another goroutine.
 	f.fileMu.Lock()
 	if f.file != nil {
 		if finalErr == nil {
 			f.completeFileLocked()
+		}
+		// Sync before close to flush OS buffers, ensuring file content is
+		// visible to readers (like tests) before the file handle is released.
+		// This is critical on CI where coverage instrumentation changes
+		// goroutine scheduling timing.
+		if file, ok := f.file.(*os.File); ok {
+			_ = file.Sync() // ignore sync errors, will still close
 		}
 		f.file.Close()
 		f.file = nil

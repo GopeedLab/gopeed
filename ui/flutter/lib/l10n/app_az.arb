@@ -277,6 +277,8 @@
   "ed2kServerMetHint": "Server.met URL-i və ya ed2k server siyahısı keçidi, hər sətirdə bir dənə",
   "ed2kNodesDatHint": "nodes.dat yolu və ya URL-i, hər sətirdə bir dənə",
   "desktopNotification": "Masaüstü Bildirişləri",
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
+  "hideMenuBarIcon": "Menü çubuğu ikonasını gizle",
   "backgroundLocationKeepAlive": "Fon Endirmələri",
   "notificationTaskDone": "Tapşırıq tamamlandı",
   "notificationTaskError": "Tapşırıq xətası",

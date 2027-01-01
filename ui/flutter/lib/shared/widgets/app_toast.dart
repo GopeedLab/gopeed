@@ -3,7 +3,7 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
 import '../theme/app_palette.dart';
 
-enum AppToastType { info, success, error }
+enum AppToastType { info, success, error, warning }
 
 /// Shows the application's shared toast presentation.
 ///
@@ -35,6 +35,7 @@ class AppToastContent extends StatelessWidget {
     final palette = AppPalette.of(context);
     final borderColor = switch (type) {
       AppToastType.error => palette.error.withValues(alpha: 0.55),
+      AppToastType.warning => palette.warning.withValues(alpha: 0.55),
       AppToastType.success || AppToastType.info => palette.border,
     };
     return Container(

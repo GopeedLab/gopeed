@@ -263,6 +263,8 @@
   "ed2kServerMetHint": "Server.met URL veya ed2k sunucu listesi bağlantısı, bir satır başına",
   "ed2kNodesDatHint": "düğümler.dat yol veya URL, bir satır başına",
   "desktopNotification": "Masaüstü Bildirimleri",
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
+  "hideMenuBarIcon": "Menü çubuğu ikonunu gizle",
   "backgroundLocationKeepAlive": "Arka Planda İndirmeyi Sürdür",
   "notificationTaskDone": "Görev tamamlandı",
   "notificationTaskError": "Görev hatası",

@@ -211,6 +211,7 @@ ExtraConfig _$ExtraConfigFromJson(Map<String, dynamic> json) => ExtraConfig(
   notifyWhenNewVersion: json['notifyWhenNewVersion'] as bool? ?? true,
   desktopNotification: json['desktopNotification'] as bool? ?? true,
   showDownloadProgressWindow: json['showDownloadProgressWindow'] as bool? ?? true,
+  hideMenuBarIcon: json['hideMenuBarIcon'] as bool? ?? false,
   backgroundLocationKeepAlive: json['backgroundLocationKeepAlive'] as bool? ?? false,
   backgroundContinuedProcessing: json['backgroundContinuedProcessing'] as bool? ?? false,
   windowState: json['windowState'] == null
@@ -241,6 +242,7 @@ Map<String, dynamic> _$ExtraConfigToJson(ExtraConfig instance) => <String, dynam
   'notifyWhenNewVersion': instance.notifyWhenNewVersion,
   'desktopNotification': instance.desktopNotification,
   'showDownloadProgressWindow': instance.showDownloadProgressWindow,
+  'hideMenuBarIcon': instance.hideMenuBarIcon,
   'backgroundLocationKeepAlive': instance.backgroundLocationKeepAlive,
   'backgroundContinuedProcessing': instance.backgroundContinuedProcessing,
   'windowState': instance.windowState.toJson(),

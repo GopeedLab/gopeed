@@ -264,6 +264,8 @@
   "ed2kServerMetHint": "URL till server.met eller ed2k-länk till en serverlista, en per rad",
   "ed2kNodesDatHint": "Sökväg eller URL till nodes.dat, en per rad",
   "desktopNotification": "Skrivbordsaviseringar",
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
+  "hideMenuBarIcon": "Dölj menyknappen",
   "backgroundLocationKeepAlive": "Hämtningar i bakgrunden",
   "backgroundContinuedProcessing": "Fortsatt bearbetning (iOS 26 eller senare)",
   "notificationTaskDone": "Uppgiften är klar",

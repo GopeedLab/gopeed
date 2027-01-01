@@ -31,6 +31,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.accentOn,
     required this.error,
     required this.success,
+    required this.warning,
     required this.toggleBg,
     required this.toggleIcon,
     required this.itemActiveBg,
@@ -78,6 +79,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     accentOn: Color(0xFFF4F7F6),
     error: Color(0xFFBA1A1A),
     success: Color(0xFF2E7D32),
+    warning: Color(0xFFFFC107),
     toggleBg: Color(0xFFFFFFFF),
     toggleIcon: Color(0xFF5F6368),
     itemActiveBg: Color(0x0F191C1D),
@@ -123,6 +125,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
     accentOn: const Color(0xFF09090B),
     error: const Color(0xFFFFB4AB),
     success: const Color(0xFF81C784),
+    warning: const Color(0xFFFFC107),
     toggleBg: Colors.white.withValues(alpha: 0.08),
     toggleIcon: const Color(0xFFA1A1AA),
     itemActiveBg: Colors.white.withValues(alpha: 0.08),
@@ -194,6 +197,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color accentOn;
   final Color error;
   final Color success;
+  final Color warning;
   final Color toggleBg;
   final Color toggleIcon;
   final Color itemActiveBg;
@@ -308,6 +312,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       searchHint: searchHint ?? this.searchHint,
       headerDivider: headerDivider ?? this.headerDivider,
       captionButtonHover: captionButtonHover ?? this.captionButtonHover,
+      warning: warning,
       captionButtonCloseHover: captionButtonCloseHover ?? this.captionButtonCloseHover,
     );
   }
@@ -359,6 +364,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
       searchHint: Color.lerp(searchHint, other.searchHint, t)!,
       headerDivider: Color.lerp(headerDivider, other.headerDivider, t)!,
       captionButtonHover: Color.lerp(captionButtonHover, other.captionButtonHover, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
       captionButtonCloseHover: Color.lerp(captionButtonCloseHover, other.captionButtonCloseHover, t)!,
     );
   }

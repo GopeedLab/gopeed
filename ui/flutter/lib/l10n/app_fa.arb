@@ -263,6 +263,8 @@
   "ed2kServerMetHint": "Server.met یا لینک لیست سرور ed2k، یکی در هر خط",
   "ed2kNodesDatHint": "، یکی در هر خط",
   "desktopNotification": "اعلان‌های دسکتاپ",
+  "startupWindowMenuBarHiddenWarning": "Cannot run as menu bar app with hidden menu bar icon. Showing the window instead.",
+  "hideMenuBarIcon": "نمایش ندادن نماد نوار منو",
   "backgroundLocationKeepAlive": "فعال نگه‌داشتن در پس‌زمینه",
   "notificationTaskDone": "وظیفه تکمیل شد",
   "notificationTaskError": "خطای وظیفه",
