@@ -2,38 +2,88 @@ package rest
 
 import (
 	"compress/gzip"
-	"io"
 	"net/http"
 	"strconv"
 	"strings"
 )
 
 type gzipResponseWriter struct {
-	io.Writer
 	http.ResponseWriter
+	gz          *gzip.Writer
+	statusCode  int
+	wroteHeader bool
+	committed   bool
 }
 
-func (g gzipResponseWriter) Write(b []byte) (int, error) {
-	return g.Writer.Write(b)
+func (g *gzipResponseWriter) WriteHeader(statusCode int) {
+	if g.committed || g.wroteHeader {
+		return
+	}
+	if statusCode >= 100 && statusCode < 200 {
+		g.ResponseWriter.WriteHeader(statusCode)
+		return
+	}
+	if statusCode == http.StatusNoContent || statusCode == http.StatusNotModified {
+		g.committed = true
+		g.ResponseWriter.WriteHeader(statusCode)
+		return
+	}
+	g.statusCode = statusCode
+	g.wroteHeader = true
+}
+
+func (g *gzipResponseWriter) Write(b []byte) (int, error) {
+	if len(b) == 0 {
+		return 0, nil
+	}
+	if !g.committed {
+		statusCode := http.StatusOK
+		if g.wroteHeader {
+			statusCode = g.statusCode
+		}
+		h := g.ResponseWriter.Header()
+		h.Del("Content-Length")
+		h.Set("Content-Encoding", "gzip")
+		if h.Get("Content-Type") == "" {
+			h.Set("Content-Type", http.DetectContentType(b))
+		}
+		g.committed = true
+		g.ResponseWriter.WriteHeader(statusCode)
+		g.gz = gzip.NewWriter(g.ResponseWriter)
+	}
+	if g.gz == nil {
+		return g.ResponseWriter.Write(b)
+	}
+	return g.gz.Write(b)
+}
+
+func (g *gzipResponseWriter) close() error {
+	if g.gz != nil {
+		return g.gz.Close()
+	}
+	if g.wroteHeader && !g.committed {
+		g.committed = true
+		g.ResponseWriter.WriteHeader(g.statusCode)
+	}
+	return nil
 }
 
 func gzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Add("Vary", "Accept-Encoding")
-		// Range responses carry the byte length of the requested slice in
-		// Content-Length even when Content-Encoding is set, so compressing them
-		// produces a body shorter than the advertised length. Serve those as-is.
-		if !acceptsGzip(r.Header) || r.Header.Get("Range") != "" {
+		// HEAD responses carry no body, and Range responses carry the byte
+		// length of the requested slice in Content-Length even when
+		// Content-Encoding is set, so compressing them produces a body shorter
+		// than the advertised length. Serve both as-is.
+		if r.Method == http.MethodHead || !acceptsGzip(r.Header) || r.Header.Get("Range") != "" {
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		w.Header().Set("Content-Encoding", "gzip")
+		gw := &gzipResponseWriter{ResponseWriter: w}
+		defer gw.close()
 
-		gz := gzip.NewWriter(w)
-		defer gz.Close()
-
-		next.ServeHTTP(gzipResponseWriter{Writer: gz, ResponseWriter: w}, r)
+		next.ServeHTTP(gw, r)
 	})
 }
 
