@@ -42,5 +42,5 @@ func extractRarMultiPart(firstPartPath string, destDir string, password string, 
 	}
 
 	// Reset and extract with progress tracking
-	return rar.Extract(context.Background(), nil, createExtractionHandler(destDir, totalFiles, progressCallback))
+	return extractEntries(rar, nil, destDir, totalFiles, progressCallback)
 }
