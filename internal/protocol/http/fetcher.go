@@ -55,10 +55,12 @@ var (
 	errIncompleteResponse      = errors.New("incomplete HTTP response")
 	errPrefetchFileUnavailable = errors.New("prefetch temporary file is not available")
 	errTargetFileNotOpen       = errors.New("target file is not open")
+	errResourceChanged         = errors.New("the file on the server has changed since the download started")
 )
 
 func isRangeIntegrityError(err error) bool {
-	return errors.Is(err, errRangeRequestIgnored) || errors.Is(err, errInvalidRangeResponse)
+	return errors.Is(err, errRangeRequestIgnored) || errors.Is(err, errInvalidRangeResponse) ||
+		errors.Is(err, errResourceChanged)
 }
 
 func isTerminalRangeError(err error) bool {
@@ -357,6 +359,10 @@ type Fetcher struct {
 	// re-download instead of skipping connections that already
 	// reported Completed.
 	checksumFailed atomic.Bool
+
+	// confirmChange marks a retry after an attempt that found another file on
+	// the server. If the retry finds it too, the download restarts from zero.
+	confirmChange bool
 
 	// Start pending mechanism
 	startPending   atomic.Bool
@@ -920,6 +926,69 @@ func (f *Fetcher) cleanupPrefetchFile() {
 	f.rangePending.Store(false)
 }
 
+// attemptFoundChange reports whether the attempt that just ended failed because
+// the server has another file, so that the remaining chunks can never be
+// completed. A request that still got the old file, for example from another
+// mirror, or a failure for any other reason speaks against it.
+func (f *Fetcher) attemptFoundChange() bool {
+	f.connMu.Lock()
+	defer f.connMu.Unlock()
+	if !f.meta.Res.Range || f.retry == nil || f.retry.hasSucceeded() {
+		return false
+	}
+	found := false
+	for _, conn := range f.connections {
+		if conn.Completed || conn.State == connCompleted {
+			continue
+		}
+		if !errors.Is(conn.lastErr, errResourceChanged) {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+// restartChangedResource waits for the resumed connections. If a retry confirms
+// that the server has replaced the file, it drops the old data, prepares a fresh
+// download within the same Start cycle and returns true.
+func (f *Fetcher) restartChangedResource(ctx context.Context) bool {
+	f.wg.Wait()
+	if !f.confirmChange || ctx.Err() != nil || !f.attemptFoundChange() {
+		return false
+	}
+
+	f.fileMu.Lock()
+	truncated := f.file != nil && f.file.Truncate(0) == nil
+	f.fileMu.Unlock()
+	if !truncated {
+		// The attempt ends with the change error, and the next one tries again.
+		return false
+	}
+
+	f.prepareFullRedownload()
+	f.connMu.Lock()
+	// The first Range response tells the size, date and validator of the new file.
+	f.setResourceSizeLocked(0, false)
+	f.meta.Res.Files[0].Ctime = nil
+	f.ifRange = ""
+	f.retry = f.newRetryPolicy(f.resolveStreaming)
+	f.connMu.Unlock()
+	f.slowStart = newSlowStartController(f.slowStart.maxConnections)
+	return true
+}
+
+// setMissingDateLocked takes the file date from header if Resolve found none or
+// it belonged to a replaced file. The caller holds connMu.
+func (f *Fetcher) setMissingDateLocked(header http.Header) {
+	if len(f.meta.Res.Files) == 0 || f.meta.Res.Files[0].Ctime != nil {
+		return
+	}
+	if t, err := http.ParseTime(header.Get(base.HttpHeaderLastModified)); err == nil {
+		f.meta.Res.Files[0].Ctime = &t
+	}
+}
+
 // prepareFullRedownload resets all fetcher connection and prefetch state
 // after a checksum mismatch so the subsequent Start takes the fresh-start path.
 func (f *Fetcher) prepareFullRedownload() {
@@ -1014,6 +1083,7 @@ func (f *Fetcher) doStart() error {
 
 	// If retrying after error, reset connection states for retry
 	fullRedownload := false
+	f.confirmChange = false
 	if state == stateError {
 		fullRedownload = f.checksumFailed.Swap(false)
 		if fullRedownload {
@@ -1033,6 +1103,9 @@ func (f *Fetcher) doStart() error {
 			// "Completed" only means the download loop finished, not
 			// that the bytes were verified correct.
 			shouldReset := fullRedownload || (!conn.Completed && conn.State != connCompleted)
+			if errors.Is(conn.lastErr, errResourceChanged) {
+				f.confirmChange = true
+			}
 			if shouldReset {
 				if fullRedownload || !f.hasSequentialPrefixLocked(conn) {
 					f.resetConnectionForRestart(conn)
@@ -1136,8 +1209,11 @@ func (f *Fetcher) downloadLoop(done chan struct{}) {
 
 	defer func() {
 		// Update file last modified time before closing
-		if f.config.UseServerCtime && f.meta.Res.Files[0].Ctime != nil {
-			setft.SetFileTime(f.meta.SingleFilepath(), time.Now(), *f.meta.Res.Files[0].Ctime, *f.meta.Res.Files[0].Ctime)
+		f.connMu.Lock()
+		ctime := f.meta.Res.Files[0].Ctime
+		f.connMu.Unlock()
+		if f.config.UseServerCtime && ctime != nil {
+			setft.SetFileTime(f.meta.SingleFilepath(), time.Now(), *ctime, *ctime)
 		}
 
 		// Signal that downloadLoop has exited
@@ -1172,8 +1248,11 @@ func (f *Fetcher) downloadLoop(done chan struct{}) {
 		}
 		f.resumeConnections()
 		if !canRecoverRange {
-			f.waitForCompletion(ctx)
-			return
+			if !f.restartChangedResource(ctx) {
+				f.waitForCompletion(ctx)
+				return
+			}
+			f.expandConnections()
 		}
 	}
 
@@ -1669,6 +1748,9 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 
 	if resp.StatusCode != base.HttpCodeOK && resp.StatusCode != base.HttpCodePartialContent {
 		resp.Body.Close()
+		if rangeRequested && f.rangeBeyondChangedFile(resp) {
+			return errResourceChanged
+		}
 		originalErr := NewRequestError(resp.StatusCode)
 
 		// Check if this might be a redirect URL expiration error
@@ -1686,6 +1768,9 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 				// Fallback also failed, return the original error
 				if fallbackResp != nil {
 					fallbackResp.Body.Close()
+				}
+				if errors.Is(fallbackErr, errResourceChanged) {
+					return fallbackErr
 				}
 				return originalErr
 			}
@@ -1720,8 +1805,14 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		} else {
 			if err := f.fallbackToSequentialDownload(conn, extractIfRangeValidator(resp.Header)); err != nil {
 				resp.Body.Close()
+				if current := extractIfRangeValidator(resp.Header); ifRange != "" && current != "" && current != ifRange {
+					return errResourceChanged
+				}
 				return fmt.Errorf("%w: expected 206 Partial Content, got 200 OK", err)
 			}
+			f.connMu.Lock()
+			f.setMissingDateLocked(resp.Header)
+			f.connMu.Unlock()
 			intentionalRestart = true
 		}
 	}
@@ -1736,6 +1827,17 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 			if err := f.resolveOpenEndedRange(conn, responseTotal); err != nil {
 				resp.Body.Close()
 				return asTerminal(err)
+			}
+			if rangeStart == 0 {
+				// Nothing is kept from an earlier response, so the remaining
+				// requests belong to this one.
+				f.connMu.Lock()
+				if f.ifRange == "" {
+					f.ifRange = extractIfRangeValidator(resp.Header)
+					f.rangeValidatorPinned = f.ifRange != ""
+				}
+				f.setMissingDateLocked(resp.Header)
+				f.connMu.Unlock()
 			}
 		}
 		if confirmingRange {
@@ -2054,16 +2156,32 @@ func parseRangeResponse(resp *http.Response) (int64, int64, int64, error) {
 	return start, end, total, nil
 }
 
+// rangeBeyondChangedFile reports whether the server refused a range because the
+// file has another size now, as told by "Content-Range: bytes */size".
+func (f *Fetcher) rangeBeyondChangedFile(resp *http.Response) bool {
+	if resp.StatusCode != http.StatusRequestedRangeNotSatisfiable {
+		return false
+	}
+	total, ok := strings.CutPrefix(resp.Header.Get(base.HttpHeaderContentRange), "bytes */")
+	if !ok {
+		return false
+	}
+	size, err := strconv.ParseInt(strings.TrimSpace(total), 10, 64)
+	return err == nil && f.hasKnownSize() && size != f.knownSize()
+}
+
 func validateRangeResponse(resp *http.Response, requestedStart int64, requestedEnd *int64, totalSize int64) (int64, int64, error) {
 	start, end, total, err := parseRangeResponse(resp)
 	if err != nil {
 		return 0, 0, err
 	}
+	// A replaced file can also end before the requested range does, so its size
+	// is checked first.
+	if totalSize > 0 && total != totalSize {
+		return 0, 0, fmt.Errorf("%w: %w: Content-Range total %d does not match resource size %d", errResourceChanged, errInvalidRangeResponse, total, totalSize)
+	}
 	if start != requestedStart || (requestedEnd != nil && end != *requestedEnd) || (requestedEnd == nil && end != total-1) {
 		return 0, 0, fmt.Errorf("%w: Content-Range %d-%d does not match requested range", errInvalidRangeResponse, start, end)
-	}
-	if totalSize > 0 && total != totalSize {
-		return 0, 0, fmt.Errorf("%w: Content-Range total %d does not match resource size %d", errInvalidRangeResponse, total, totalSize)
 	}
 
 	return end - start + 1, total, nil

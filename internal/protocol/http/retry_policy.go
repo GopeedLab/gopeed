@@ -50,6 +50,7 @@ type retryPolicy struct {
 	mu        sync.Mutex
 	members   map[*connection]*retryMember
 	exhausted bool // no connection can recover; the attempt has failed
+	succeeded bool // some request of the attempt got a valid 200 or 206
 	changed   chan struct{}
 }
 
@@ -158,6 +159,7 @@ func (p *retryPolicy) success(c *connection) {
 	m := p.memberLocked(c)
 	m.state = retryHealthy
 	m.failures = 0
+	p.succeeded = true
 	if !p.exhausted {
 		for _, other := range p.members {
 			other.used = 0
@@ -167,6 +169,13 @@ func (p *retryPolicy) success(c *connection) {
 		}
 	}
 	p.notifyLocked()
+}
+
+// hasSucceeded reports whether any request of the attempt got a valid 200 or 206.
+func (p *retryPolicy) hasSucceeded() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.succeeded
 }
 
 // next records that the last request of c failed and decides whether and when
