@@ -656,7 +656,28 @@ jobs:
           cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk dist/Gopeed-v$VERSION-android-armeabi-v7a.apk
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk dist/Gopeed-v$VERSION-android-arm64-v8a.apk
           cp build/app/outputs/flutter-apk/app-x86_64-release.apk dist/Gopeed-v$VERSION-android-x86_64.apk
+      - name: Verify Android packages
+        env:
+          VERSION: ${{ needs.get-release.outputs.version }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          for apk in ui/flutter/dist/*.apk; do
+            "$tools/apksigner" verify --print-certs "$apk"
+            package=$("$tools/aapt" dump badging "$apk" | grep '^package:')
+            echo "$package"
+            grep -F "name='com.gopeed.gopeed'" <<< "$package"
+            grep -F "versionName='$VERSION'" <<< "$package"
+          done
+      - name: Stage Android packages for verification
+        if: github.event.inputs.test == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: ui/flutter/dist/*.apk
+          compression-level: 0
+          if-no-files-found: error
       - name: Upload
+        if: github.event.inputs.test != 'true'
         uses: shogo82148/actions-upload-release-asset@v1.10.7
         with:
           upload_url: ${{ needs.get-release.outputs.upload_url }}
