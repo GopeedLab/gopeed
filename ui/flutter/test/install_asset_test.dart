@@ -20,4 +20,20 @@ void main() {
     expect(await target.readAsBytes(), original);
     expect(dir.listSync(), hasLength(1));
   });
+
+  test('installAsset skips rewriting when existing target already matches asset MD5', () async {
+    final dir = await Directory.systemTemp.createTemp('gopeed-host-');
+    addTearDown(() => dir.delete(recursive: true));
+    final target = File(path.join(dir.path, 'host'));
+    const asset = 'assets/icon/icon.svg';
+
+    await Util.installAsset(asset, target.path);
+    final sentinelTime = DateTime.utc(2020, 1, 1);
+    await target.setLastModified(sentinelTime);
+
+    await Util.installAsset(asset, target.path);
+
+    expect((await target.lastModified()).toUtc(), sentinelTime);
+    expect(dir.listSync(), hasLength(1));
+  });
 }
