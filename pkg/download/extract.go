@@ -287,6 +287,16 @@ func isUnsafeEntryPath(cleanPath string) bool {
 	return cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) || filepath.IsAbs(cleanPath)
 }
 
+// extractedFolderMode returns the permissions for a folder of an archive. Its
+// owner must be able to enter it and to write the files into it, but it can be
+// read-only in the archive, and Java stores no permissions in its zips, which
+// archive/zip reads as rw-rw-rw-.
+func extractedFolderMode(mode os.FileMode) os.FileMode {
+	perm := mode.Perm() | 0o700
+	// Whoever can read the folder can enter it too.
+	return perm | perm&0o444>>2
+}
+
 // extractFile handles extracting a single file from an archive
 func extractFile(ctx context.Context, fileInfo archives.FileInfo, destDir string) error {
 	cleanPath := filepath.Clean(fileInfo.NameInArchive)
@@ -295,7 +305,7 @@ func extractFile(ctx context.Context, fileInfo archives.FileInfo, destDir string
 	}
 
 	if fileInfo.IsDir() {
-		return os.MkdirAll(filepath.Join(destDir, cleanPath), fileInfo.Mode())
+		return os.MkdirAll(filepath.Join(destDir, cleanPath), extractedFolderMode(fileInfo.Mode()))
 	}
 
 	destPath := filepath.Join(destDir, cleanPath)

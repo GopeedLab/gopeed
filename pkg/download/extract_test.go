@@ -945,6 +945,113 @@ func TestOpenArchive_FileStatError(t *testing.T) {
 	}
 }
 
+// An archive can hold read-only folders, and some tools store no permissions for
+// a folder or leave out the execute bit. The files in it must still be extracted.
+func TestExtractArchive_FolderPermissions(t *testing.T) {
+	const (
+		madeByFAT  = 0 << 8
+		madeByUnix = 3 << 8
+	)
+	writeZip := func(madeBy uint16, attrs uint32) func(io.Writer) error {
+		return func(out io.Writer) error {
+			w := zip.NewWriter(out)
+			for _, name := range []string{"app/", "app/data/"} {
+				if _, err := w.CreateHeader(&zip.FileHeader{Name: name, CreatorVersion: madeBy, ExternalAttrs: attrs}); err != nil {
+					return err
+				}
+			}
+			f, err := w.Create("app/data/file.txt")
+			if err != nil {
+				return err
+			}
+			if _, err := f.Write([]byte("content")); err != nil {
+				return err
+			}
+			return w.Close()
+		}
+	}
+	writeTar := func(mode int64) func(io.Writer) error {
+		return func(out io.Writer) error {
+			w := tar.NewWriter(out)
+			for _, name := range []string{"app/", "app/data/"} {
+				if err := w.WriteHeader(&tar.Header{Typeflag: tar.TypeDir, Name: name, Mode: mode}); err != nil {
+					return err
+				}
+			}
+			if err := w.WriteHeader(&tar.Header{Name: "app/data/file.txt", Mode: 0o644, Size: int64(len("content"))}); err != nil {
+				return err
+			}
+			if _, err := w.Write([]byte("content")); err != nil {
+				return err
+			}
+			return w.Close()
+		}
+	}
+
+	tests := []struct {
+		name  string
+		file  string
+		write func(io.Writer) error
+	}{
+		{"zip without permissions, as Java writes it", "test.zip", writeZip(madeByFAT, 0)},
+		{"zip with a read-only Windows folder", "test.zip", writeZip(madeByFAT, 0x11)},
+		{"zip without the execute bit", "test.zip", writeZip(madeByUnix, 0o600<<16)},
+		{"zip with mode 0", "test.zip", writeZip(madeByUnix, 0)},
+		{"tar with a read-only folder", "test.tar", writeTar(0o555)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			archivePath := filepath.Join(t.TempDir(), tt.file)
+			destDir := filepath.Join(t.TempDir(), "extracted")
+			out, err := os.Create(archivePath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.write(out); err != nil {
+				t.Fatal(err)
+			}
+			if err := out.Close(); err != nil {
+				t.Fatal(err)
+			}
+
+			if err := extractArchive(archivePath, destDir, "", nil); err != nil {
+				t.Fatalf("extractArchive failed: %v", err)
+			}
+
+			content, err := os.ReadFile(filepath.Join(destDir, "app", "data", "file.txt"))
+			if err != nil || string(content) != "content" {
+				t.Errorf("unexpected content %q: %v", content, err)
+			}
+			// root can write into any folder, so look at the permissions as well
+			for _, dir := range []string{"app", filepath.Join("app", "data")} {
+				info, err := os.Stat(filepath.Join(destDir, dir))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if perm := info.Mode().Perm(); perm&0o700 != 0o700 {
+					t.Errorf("folder %q has permissions %v, its owner can't use it", dir, perm)
+				}
+			}
+		})
+	}
+}
+
+func TestExtractedFolderMode(t *testing.T) {
+	for mode, want := range map[os.FileMode]os.FileMode{
+		os.ModeDir | 0o755: 0o755,
+		os.ModeDir | 0o700: 0o700,
+		os.ModeDir | 0o750: 0o750,
+		os.ModeDir | 0o555: 0o755,
+		os.ModeDir | 0o666: 0o777,
+		os.ModeDir | 0o644: 0o755,
+		os.ModeDir:         0o700,
+	} {
+		if got := extractedFolderMode(mode); got != want {
+			t.Errorf("extractedFolderMode(%v) = %v, want %v", mode, got, want)
+		}
+	}
+}
+
 func TestExtractArchive_FilePermissions(t *testing.T) {
 	tempDir, err := os.MkdirTemp("", "extract_perms_test")
 	if err != nil {

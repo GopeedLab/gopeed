@@ -50,7 +50,7 @@ func extractSevenZipMultiPart(firstPartPath string, destDir string, password str
 		destPath := filepath.Join(destDir, cleanName)
 
 		if f.FileInfo().IsDir() {
-			if err := os.MkdirAll(destPath, f.Mode()); err != nil {
+			if err := os.MkdirAll(destPath, extractedFolderMode(f.Mode())); err != nil {
 				return err
 			}
 			continue
