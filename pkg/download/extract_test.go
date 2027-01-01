@@ -3,6 +3,7 @@ package download
 import (
 	"archive/tar"
 	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -349,6 +350,67 @@ func createTestZipWithChineseFilenames(path string) error {
 	}
 
 	return w.Close()
+}
+
+// Zips made by macOS and Info-ZIP hold UTF-8 names without the UTF-8 flag.
+func TestExtractArchive_ZipUTF8NamesWithoutFlag(t *testing.T) {
+	names := []string{"Café menu.txt", "Übersicht/Résumé.txt", "報告書.txt", "báo cáo.txt", "测试文件.txt"}
+
+	var archive bytes.Buffer
+	w := zip.NewWriter(&archive)
+	for _, name := range names {
+		f, err := w.CreateHeader(&zip.FileHeader{Name: name, NonUTF8: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Write([]byte(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(t *testing.T, destDir string) {
+		for _, name := range names {
+			content, err := os.ReadFile(filepath.Join(destDir, filepath.FromSlash(name)))
+			if err != nil {
+				t.Errorf("%q was not extracted under its own name: %v", name, err)
+			} else if string(content) != name {
+				t.Errorf("%q has content %q", name, content)
+			}
+		}
+	}
+
+	t.Run("single file", func(t *testing.T) {
+		dir := t.TempDir()
+		zipPath := filepath.Join(dir, "names.zip")
+		if err := os.WriteFile(zipPath, archive.Bytes(), 0644); err != nil {
+			t.Fatal(err)
+		}
+		destDir := filepath.Join(dir, "extracted")
+		if err := extractArchive(zipPath, destDir, "", nil); err != nil {
+			t.Fatal(err)
+		}
+		check(t, destDir)
+	})
+
+	t.Run("multi part", func(t *testing.T) {
+		dir := t.TempDir()
+		half := archive.Len() / 2
+		firstPart := filepath.Join(dir, "names.zip.001")
+		if err := os.WriteFile(firstPart, archive.Bytes()[:half], 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "names.zip.002"), archive.Bytes()[half:], 0644); err != nil {
+			t.Fatal(err)
+		}
+		destDir := filepath.Join(dir, "extracted")
+		if err := extractMultiPartArchive(firstPart, destDir, "", nil); err != nil {
+			t.Fatal(err)
+		}
+		check(t, destDir)
+	})
 }
 
 func TestOpenArchive_NonExistentFile(t *testing.T) {
