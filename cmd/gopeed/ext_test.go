@@ -161,7 +161,7 @@ func TestOrdinaryDownload(t *testing.T) {
 func TestCLIUsage(t *testing.T) {
 	for _, args := range [][]string{{"--help"}, {"resolve", "--help"}} {
 		_, help := invoke(t, 0, args...)
-		if !strings.Contains(help, "json, text") {
+		if !strings.Contains(help, "json, jsonl, text") {
 			t.Fatal(help)
 		}
 	}
@@ -208,7 +208,7 @@ func TestAdditionalPrinter(t *testing.T) {
 		}
 	}
 	var help bytes.Buffer
-	if code := runCLI([]string{"--help"}, io.Discard, &help, printers); code != 0 || !strings.Contains(help.String(), "json, sample, text") {
+	if code := runCLI([]string{"--help"}, io.Discard, &help, printers); code != 0 || !strings.Contains(help.String(), "json, jsonl, sample, text") {
 		t.Fatal(help.String())
 	}
 }
