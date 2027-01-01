@@ -670,7 +670,7 @@ jobs:
           done
       - name: Stage Android packages for verification
         if: github.event.inputs.test == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: android-apks
           path: ui/flutter/dist/*.apk
