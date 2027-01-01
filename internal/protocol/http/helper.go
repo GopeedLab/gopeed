@@ -395,9 +395,16 @@ func appendFilenameExtension(filename, contentType string) string {
 	if len(ext) > 1 && len(ext) <= 20 {
 		return filename
 	}
-	// The first registered extension for text/plain is .asc.
-	if mediaType == "text/plain" {
+	// The first registered extension can be an uncommon alias, such as .jfif for JPEG.
+	switch mediaType {
+	case "text/plain":
 		return filename + ".txt"
+	case "image/jpeg":
+		return filename + ".jpg"
+	case "text/html":
+		return filename + ".html"
+	case "video/mp4":
+		return filename + ".mp4"
 	}
 	return filename + extensions[0]
 }

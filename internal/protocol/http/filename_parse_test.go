@@ -273,6 +273,24 @@ func TestAppendFilenameExtension(t *testing.T) {
 			want:        "README.txt",
 		},
 		{
+			name:        "uses .jpg for JPEG images",
+			filename:    "photo",
+			contentType: "image/jpeg",
+			want:        "photo.jpg",
+		},
+		{
+			name:        "uses .html for HTML pages",
+			filename:    "about",
+			contentType: "text/html; charset=utf-8",
+			want:        "about.html",
+		},
+		{
+			name:        "uses .mp4 for MP4 videos",
+			filename:    "clip",
+			contentType: "video/mp4",
+			want:        "clip.mp4",
+		},
+		{
 			name:        "ignores unknown content type",
 			filename:    "download",
 			contentType: "application/x-gopeed-unknown",
