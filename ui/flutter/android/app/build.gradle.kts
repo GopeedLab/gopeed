@@ -8,6 +8,41 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Android compares only integers. Reserve three digits for prereleases and keep
+// Flutter's per-ABI offsets separate from the shared pubspec build number.
+fun androidVersionCode(name: String): Int {
+    val pattern = Regex("""(\d{1,3})\.(\d{1,2})\.(\d{1,2})(?:-(alpha|beta|rc)\.([1-9]\d?))?""")
+    val (major, minor, patch, channel, serial) =
+        pattern.matchEntire(name)?.destructured
+            ?: error("Unsupported Android version '$name'. Expected x.y.z or x.y.z-(alpha|beta|rc).N")
+
+    val stage = when (channel) {
+        "alpha" -> serial.toInt()
+        "beta" -> 100 + serial.toInt()
+        "rc" -> 200 + serial.toInt()
+        else -> 999
+    }
+    val release = major.toLong() * 10_000 + minor.toInt() * 100 + patch.toInt()
+    val code = release * 1_000 + stage
+    require(code + 4_000 <= 2_100_000_000L) { "Android version code too large for $name" }
+    return code.toInt()
+}
+
+// Exercise the same calculation as defaultConfig without building a separate APK for each case.
+tasks.register("checkAndroidVersionCodes") {
+    doLast {
+        val versions = listOf(
+            "2.1.0", "2.1.1-alpha.1", "2.1.1-beta.99", "2.1.1-rc.1",
+            "2.1.1-rc.2", "2.1.1-rc.10", "2.1.1", "2.2.0", "3.0.0",
+        )
+        val codes = versions.map { androidVersionCode(it) }
+        check(codes.first() > 4_006 && codes.zipWithNext().all { (a, b) -> a < b })
+        for (invalid in listOf("2.1.0-rc.100", "2.1.100", "210.0.0", "2.1.0-preview")) {
+            check(runCatching { androidVersionCode(invalid) }.isFailure) { "Unexpected version: $invalid" }
+        }
+    }
+}
+
 val apkKeyPassword = System.getenv("APK_KEY_PASSWORD")
 val apkStorePassword = System.getenv("APK_STORE_PASSWORD")
 
@@ -33,7 +68,7 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        versionCode = flutter.versionCode
+        versionCode = androidVersionCode(flutter.versionName)
         versionName = flutter.versionName
     }
 
