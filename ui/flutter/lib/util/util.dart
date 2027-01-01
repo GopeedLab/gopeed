@@ -188,6 +188,6 @@ class Util {
   }
 
   static Future<String> _md5File(File file) async {
-    return file.openRead().transform(md5).first.toString();
+    return (await file.openRead().transform(md5).first).toString();
   }
 }
