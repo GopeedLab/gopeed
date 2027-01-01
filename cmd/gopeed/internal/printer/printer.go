@@ -28,7 +28,7 @@ type Printer struct {
 type Registry map[string]func(Options) Printer
 
 func Builtins() Registry {
-	return Registry{"text": textPrinter, "json": jsonPrinter}
+	return Registry{"text": textPrinter, "json": jsonPrinter, "jsonl": jsonlPrinter}
 }
 
 func (r Registry) Names() string {

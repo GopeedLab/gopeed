@@ -130,9 +130,19 @@ gopeed -C 32 https://www.rfc-editor.org/rfc/rfc9110.txt
 # Preview files without downloading
 gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
 
+# Stream progress and the final result as JSON Lines
+gopeed --format jsonl https://www.rfc-editor.org/rfc/rfc9110.txt
+
 # Show help
 gopeed --help
 ```
+
+`--format jsonl` writes one JSON object per line to stdout. Task events use
+`started`, `progress`, `completed` and `failed` values for `event`, with
+`taskId`, `name`, `taskCount`, `state`, `downloaded`, `total`, `speed` and,
+when known, `etaSeconds`. A final `result` line carries the command result
+under `value` (or a failure object with `status` and `error`). Diagnostics stay
+on stderr.
 
 ## 🔌 Browser Extension
 
