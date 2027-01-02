@@ -68,7 +68,17 @@ func (f *Fetcher) stat(s *session, p string) (isDir bool, size int64, mtime *tim
 				t := entry.Time
 				mtime = &t
 			}
-			return false, int64(entry.Size), mtime, nil
+			// The size fact may be approximate (RFC 3659, 7.5.7): ProFTPD
+			// and Pure-FTPd give a link's own length. SIZE is exact and is
+			// what fetchSegment checks. A server may refuse SIZE for a file.
+			size = int64(entry.Size)
+			s.deadline()
+			if exact, err := s.FileSize(p); err == nil {
+				size = exact
+			} else if replyCode(err) == 0 {
+				return false, 0, nil, err
+			}
+			return false, size, mtime, nil
 		}
 		// A link: SIZE below follows it on the server.
 	}
