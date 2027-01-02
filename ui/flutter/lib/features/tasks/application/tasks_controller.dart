@@ -25,6 +25,41 @@ class TasksState {
 
   Iterable<TaskRecord> get allTasks => tasks.expand((task) => [task, ...task.members]);
 
+  /// Byte-weighted progress of active downloads. Unknown totals and idle queues
+  /// have no reliable percentage to display.
+  double? get activeDownloadProgress {
+    var totalBytes = 0.0;
+    var downloadedBytes = 0.0;
+    var unknownTotal = false;
+
+    void includeTask(TaskRecord task) {
+      if (task.isGroup) {
+        for (final member in task.members) {
+          includeTask(member);
+          if (unknownTotal) return;
+        }
+        return;
+      }
+      if (task.status != TaskStatus.downloading || task.waiting) return;
+      final size = task.totalBytes;
+      if (size == null || size <= 0) {
+        unknownTotal = true;
+        return;
+      }
+      // Accumulate as doubles so several large tasks cannot overflow an int.
+      totalBytes += size.toDouble();
+      downloadedBytes += (task.downloadedBytes ?? 0).clamp(0, size).toDouble();
+    }
+
+    for (final task in tasks) {
+      includeTask(task);
+      if (unknownTotal) return null;
+    }
+    if (totalBytes == 0) return null;
+    // Match per-task progress: reserve completion for the backend's done state.
+    return (downloadedBytes / totalBytes).clamp(0.0, 0.99);
+  }
+
   TaskRecord? findTask(String id) => allTasks.where((task) => task.id == id).firstOrNull;
 
   TasksState copyWith({

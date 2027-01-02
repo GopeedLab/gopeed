@@ -34,6 +34,7 @@ import '../../util/scheme_register/scheme_register.dart';
 import '../rpc/host_rpc_service.dart';
 import '../router/app_router.dart';
 import 'app_runtime_controller.dart';
+import 'taskbar_progress_controller.dart';
 
 final appPlatformControllerProvider = AsyncNotifierProvider<AppPlatformController, AppPlatformState>(
   AppPlatformController.new,
@@ -144,6 +145,7 @@ class AppPlatformController extends AsyncNotifier<AppPlatformState> with WindowL
     windowManager.addListener(this);
     await _initMainWindow(extra);
     await windowManager.setPreventClose(true);
+    ref.listen(taskbarProgressControllerProvider, (_, _) {});
     await AppWindowCapabilityHost.instance.start(LocalAppCapabilities.instance.registry);
     await _initTray();
     await _initHostRpc();
