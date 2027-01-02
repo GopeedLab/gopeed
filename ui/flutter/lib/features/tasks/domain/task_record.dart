@@ -82,6 +82,9 @@ class TaskRecord {
     required this.storagePath,
     required this.files,
     required this.uploading,
+    this.needsPreparation = false,
+    this.parentId = '',
+    this.extractStatus = api_task.ExtractStatus.none,
     this.isFolder = false,
     this.isGroup = false,
     this.members = const [],
@@ -133,6 +136,9 @@ class TaskRecord {
   final bool waiting;
   final List<TaskFileNode> files;
   final bool uploading;
+  final bool needsPreparation;
+  final String parentId;
+  final api_task.ExtractStatus extractStatus;
   final bool isFolder;
   final bool isGroup;
   final List<TaskRecord> members;
@@ -141,6 +147,16 @@ class TaskRecord {
 
   bool get canUpdateUrl =>
       !isGroup && protocol == api_task.Protocol.http && (status == TaskStatus.paused || status == TaskStatus.failed);
+
+  bool get canRename {
+    if (isGroup || parentId.isNotEmpty) return false;
+    if (status != TaskStatus.completed) return false;
+    if (uploading || needsPreparation) return false;
+    if (protocol == api_task.Protocol.bt) return false;
+    if (extractStatus != api_task.ExtractStatus.none && extractStatus != api_task.ExtractStatus.done) return false;
+    if (!isFolder && files.length > 1) return false;
+    return true;
+  }
 
   bool get canPause => isGroup ? members.any((task) => task.canPause) : status == TaskStatus.downloading;
   bool get canResume =>
@@ -199,6 +215,9 @@ class TaskRecord {
       uploadSpeedBytes: task.progress.uploadSpeed,
       files: _fileNodes(task.meta.res?.files, task.meta.opts.selectFiles),
       uploading: task.uploading,
+      needsPreparation: task.needsPreparation,
+      parentId: task.parentId,
+      extractStatus: task.progress.extractStatus,
       isFolder: task.meta.res?.name.isNotEmpty ?? false,
       protocol: task.protocol,
       requestHeaders: _requestHeaders(task.meta.req.extra),

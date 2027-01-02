@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../l10n/l10n.dart';
 import '../../../../shared/theme/app_design_tokens.dart';
+import '../../../../shared/theme/app_palette.dart';
 import '../../domain/task_record.dart';
 import '../task_record_localizations.dart';
 import 'task_failure_details.dart';
@@ -9,10 +10,11 @@ import 'task_failure_indicator.dart';
 import 'task_info_row.dart';
 
 class TaskInfoSummary extends StatelessWidget {
-  const TaskInfoSummary({super.key, required this.task, this.compact = false});
+  const TaskInfoSummary({super.key, required this.task, this.compact = false, this.nameAction});
 
   final TaskRecord? task;
   final bool compact;
+  final Widget? nameAction;
 
   @override
   Widget build(BuildContext context) {
@@ -28,10 +30,29 @@ class TaskInfoSummary extends StatelessWidget {
     final failureReason = compact ? null : task?.localizedFailure(l10n);
     Widget row({required String label, required String? value, bool error = false}) =>
         TaskInfoRow(label: label, value: value ?? '', error: error, bottomPadding: spacing);
+    final nameValue = task?.name ?? '';
+    final nameRow = nameAction == null
+        ? TaskInfoRow(label: l10n.name, value: nameValue, bottomPadding: spacing, scrollValue: compact)
+        : TaskInfoRow.custom(
+            label: l10n.name,
+            bottomPadding: spacing,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    nameValue,
+                    style: TextStyle(color: AppPalette.of(context).textPrimary, fontSize: 12, height: 1.35),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                nameAction!,
+              ],
+            ),
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TaskInfoRow(label: l10n.name, value: task?.name ?? '', bottomPadding: spacing, scrollValue: compact),
+        nameRow,
         if (compact && task != null && task.status == TaskStatus.failed)
           TaskInfoRow.custom(
             label: l10n.status,

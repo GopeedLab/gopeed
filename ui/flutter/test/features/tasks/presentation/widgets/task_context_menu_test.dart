@@ -14,6 +14,8 @@ import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 import '../../../../support/context_menu_event.dart';
 
 void main() {
+  _registerContextMenuEligibilityTests();
+
   testWidgets('status window action targets each selected task independently', (tester) async {
     final calls = <String, int>{};
     await tester.pumpWidget(_host(calls));
@@ -81,6 +83,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('task-context-details')));
     await tester.pumpAndSettle();
     expect(calls, {'paused.details': 1});
+  });
+
+  testWidgets('rename action is enabled only for finished tasks', (tester) async {
+    final calls = <String, int>{};
+    await tester.pumpWidget(_host(calls));
+    await tester.pumpAndSettle();
+
+    await _open(tester, 'downloading');
+    expect(_button(tester, 'rename').enabled, isFalse);
+
+    await _open(tester, 'completed');
+    expect(_button(tester, 'rename').enabled, isTrue);
+    await tester.tap(find.byKey(const ValueKey('task-context-rename')));
+    await tester.pumpAndSettle();
+    expect(calls, {'completed.rename': 1});
   });
 
   testWidgets('Web cancels only task and popup contextmenu events and cleans up after removal', (tester) async {
@@ -175,6 +192,7 @@ Widget _host(Map<String, int> calls, {bool showTasks = true}) {
               for (final (id, status, top) in [
                 ('paused', TaskStatus.paused, 20.0),
                 ('downloading', TaskStatus.downloading, 100.0),
+                ('completed', TaskStatus.completed, 180.0),
               ])
                 Positioned(
                   left: 20,
@@ -203,7 +221,7 @@ Widget _host(Map<String, int> calls, {bool showTasks = true}) {
                 ),
             const Positioned(
               left: 20,
-              top: 220,
+              top: 260,
               width: 240,
               child: AppTextField(initialValue: 'https://example.com/download'),
             ),
@@ -230,7 +248,101 @@ TaskContextActions _actions(String id, Map<String, int> calls) {
     onPause: () => record('pause'),
     onResume: () => record('resume'),
     onDelete: () => record('delete'),
+    onRename: () => record('rename'),
     onUpdateUrl: () => record('updateUrl'),
     onToggleUpdateListener: () => record('listen'),
   );
+}
+
+TaskRecord _customTask({
+  TaskStatus status = TaskStatus.completed,
+  api_task.Protocol? protocol = api_task.Protocol.http,
+  api_task.ExtractStatus extractStatus = api_task.ExtractStatus.none,
+  String parentId = '',
+  bool needsPreparation = false,
+  bool uploading = false,
+  bool isFolder = false,
+  List<TaskFileNode> files = const [],
+}) => TaskRecord(
+  id: 'custom',
+  name: 'movie.mp4',
+  status: status,
+  downloaded: '1 MB',
+  url: 'https://example.com/movie.mp4',
+  storagePath: '/downloads/movie.mp4',
+  files: files,
+  uploading: uploading,
+  uploadSpeed: uploading ? '0 B/s' : null,
+  protocol: protocol,
+  extractStatus: extractStatus,
+  parentId: parentId,
+  needsPreparation: needsPreparation,
+  isFolder: isFolder,
+);
+
+Future<void> _openSingle(WidgetTester tester, TaskRecord task, Map<String, int> calls) async {
+  await tester.pumpWidget(_hostSingle(task, calls));
+  await tester.pumpAndSettle();
+  await tester.tapAt(tester.getCenter(find.byKey(const ValueKey('custom'))), buttons: kSecondaryMouseButton);
+  await tester.pumpAndSettle();
+  expect(find.byKey(const ValueKey('task-context-details')), findsOneWidget);
+}
+
+Widget _hostSingle(TaskRecord task, Map<String, int> calls) {
+  return shad.ShadcnApp(
+    disableBrowserContextMenu: false,
+    theme: AppTheme.light().copyWith(platform: () => TargetPlatform.windows),
+    materialTheme: AppTheme.materialLight(),
+    home: AppComponentThemes(
+      child: shad.Scaffold(
+        child: Stack(
+          children: [
+            Positioned(
+              left: 20,
+              top: 20,
+              child: TaskContextMenu(
+                task: task,
+                actions: _actions('custom', calls),
+                child: const SizedBox(
+                  key: ValueKey('custom'),
+                  width: 240,
+                  height: 64,
+                  child: ColoredBox(color: Color(0xFFFFFFFF)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+void _registerContextMenuEligibilityTests() {
+  final cases = <(String, TaskRecord, bool)>[
+    ('completed http file', _customTask(), true),
+    ('failed task', _customTask(status: TaskStatus.failed), false),
+    ('paused task', _customTask(status: TaskStatus.paused), false),
+    ('bt single file', _customTask(protocol: api_task.Protocol.bt, files: const [TaskFileNode(path: '', name: 'movie.mp4', sizeBytes: 1)]), false),
+    ('group member', _customTask(parentId: 'group'), false),
+    ('unprepared task', _customTask(needsPreparation: true), false),
+    ('uploading task', _customTask(uploading: true), false),
+    ('queued extraction', _customTask(extractStatus: api_task.ExtractStatus.queued), false),
+    ('waiting parts extraction', _customTask(extractStatus: api_task.ExtractStatus.waitingParts), false),
+    ('extracting archive', _customTask(extractStatus: api_task.ExtractStatus.extracting), false),
+    ('extraction error', _customTask(extractStatus: api_task.ExtractStatus.error), false),
+    ('completed extraction', _customTask(extractStatus: api_task.ExtractStatus.done), true),
+    ('multi-file non-folder', _customTask(files: const [
+      TaskFileNode(path: '', name: 'a.mp4', sizeBytes: 1),
+      TaskFileNode(path: '', name: 'b.mp4', sizeBytes: 1),
+    ]), false),
+  ];
+  for (final (label, task, enabled) in cases) {
+    testWidgets('rename menu eligibility: $label', (tester) async {
+      final calls = <String, int>{};
+      await _openSingle(tester, task, calls);
+      expect(_button(tester, 'rename').enabled, enabled);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

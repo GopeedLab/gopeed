@@ -51,6 +51,7 @@ class TaskDetailsPage extends ConsumerWidget {
                   rethrow;
                 }
               },
+              onRename: (name) => ref.read(tasksControllerProvider.notifier).renameTask(task.id, name),
             ),
     );
   }
