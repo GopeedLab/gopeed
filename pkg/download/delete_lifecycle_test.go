@@ -257,3 +257,70 @@ func TestFailedDeleteCanBeRetriedWithoutRevivingOldRun(t *testing.T) {
 		t.Fatal("failed deletion could not be retried")
 	}
 }
+
+func createRunningTasks(t *testing.T, m *generationTestManager, count int) (*Downloader, []string) {
+	t.Helper()
+	m.holdOpen = true
+	d := NewDownloader(&DownloaderConfig{Storage: NewMemStorage(), StorageDir: t.TempDir(), TempDir: t.TempDir(), FetchManagers: []fetcher.FetcherManager{m}})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	d.cfg.MaxRunning = count
+	ids := make([]string, count)
+	for i := range ids {
+		id, err := d.CreateDirect(&base.Request{URL: "generation://delete"}, &base.Options{Path: t.TempDir(), Name: "delete.bin"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[i] = id
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for m.starts.Load() < int32(count) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d of %d tasks started", m.starts.Load(), count)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return d, ids
+}
+
+func TestDeleteLeavesReturnedTaskListIntact(t *testing.T) {
+	d, ids := createRunningTasks(t, &generationTestManager{}, 3)
+	tasks := d.GetTasks()
+	if err := d.Delete(&TaskFilter{IDs: ids[:1]}, false); err != nil {
+		t.Fatal(err)
+	}
+	for i, task := range tasks {
+		if task.ID != ids[i] {
+			t.Errorf("task %d of the returned list = %s, want %s", i, task.ID, ids[i])
+		}
+	}
+	if got := len(d.GetTasks()); got != 2 {
+		t.Errorf("tasks after delete = %d, want 2", got)
+	}
+}
+
+func TestPauseAllDuringDeletePausesEveryTask(t *testing.T) {
+	release := make(chan struct{})
+	var once sync.Once
+	m := &generationTestManager{pauseStarted: make(chan struct{}), pauseRelease: release}
+	d, ids := createRunningTasks(t, m, 3)
+	defer once.Do(func() { close(release) })
+
+	paused := make(chan error, 1)
+	go func() { paused <- d.Pause(nil) }()
+	waitDeleteTest(t, m.pauseStarted)
+	if err := d.Delete(&TaskFilter{IDs: ids[:1]}, false); err != nil {
+		t.Fatal(err)
+	}
+	once.Do(func() { close(release) })
+	if err := <-paused; err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids[1:] {
+		if status := d.taskStatus(d.GetTask(id)); status != base.DownloadStatusPause {
+			t.Errorf("task %s status = %s, want pause", id, status)
+		}
+	}
+}

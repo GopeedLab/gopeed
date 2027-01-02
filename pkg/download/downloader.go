@@ -1256,7 +1256,7 @@ func (d *Downloader) pauseAll() (err error) {
 		d.waitTasks = d.waitTasks[:0]
 	}()
 
-	for _, task := range d.tasks {
+	for _, task := range d.GetTasks() {
 		if err = d.doPause(task); err != nil {
 			return
 		}
@@ -1450,7 +1450,9 @@ func (d *Downloader) Delete(filter *TaskFilter, force bool) error {
 			groupIDs = append(groupIDs, task.ParentID)
 		}
 	}
-	kept := d.tasks[:0]
+	// GetTasks hands out d.tasks itself, so removing in place would shift a
+	// list that is being read.
+	kept := make([]*Task, 0, len(d.tasks))
 	for _, task := range d.tasks {
 		if !deleted[task.ID] {
 			kept = append(kept, task)
@@ -1852,7 +1854,7 @@ func (d *Downloader) Close() error {
 // pauseFailedTasks releases the fetchers of failed tasks, which pauseAll skips.
 // A task that failed before its first start still holds its resolve data open.
 func (d *Downloader) pauseFailedTasks() (err error) {
-	for _, task := range d.tasks {
+	for _, task := range d.GetTasks() {
 		task.statusLock.Lock()
 		failed := task.Status == base.DownloadStatusError
 		task.statusLock.Unlock()
@@ -1874,7 +1876,9 @@ func (d *Downloader) Clear() error {
 			return err
 		}
 	}
+	d.lock.Lock()
 	d.tasks = make([]*Task, 0)
+	d.lock.Unlock()
 	d.extensionsMu.Lock()
 	d.extensions = make([]*Extension, 0)
 	d.extensionsMu.Unlock()
