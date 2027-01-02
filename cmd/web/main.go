@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/GopeedLab/gopeed/cmd"
+	"github.com/GopeedLab/gopeed/internal/webview/goprovider"
 	"github.com/GopeedLab/gopeed/pkg/rest/model"
 )
 
@@ -18,6 +19,10 @@ import (
 var dist embed.FS
 
 func main() {
+	os.Exit(goprovider.RunMainThreadLoop(run))
+}
+
+func run() int {
 	sub, err := fs.Sub(dist, "dist")
 	if err != nil {
 		panic(err)
@@ -62,11 +67,13 @@ func main() {
 		WebFS:             sub,
 		WebFSImmutable:    true,
 		WebAuth:           webAuth,
+		WebViewProvider:   goprovider.New(),
 	}
 	if err := cmd.Start(cfg); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return 1
 	}
+	return 0
 }
 
 func isNotBlank(str *string) bool {
