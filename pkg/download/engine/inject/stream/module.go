@@ -21,6 +21,7 @@ type Config struct {
 	Producers       *production.Registry
 	CreateObjectURL func(opts *ObjectURLOptions, open ObjectURLOpener) (string, error)
 	RevokeObjectURL func(url string) error
+	PinObjectURL    func(string) func()
 }
 
 type ObjectURLOptions struct {

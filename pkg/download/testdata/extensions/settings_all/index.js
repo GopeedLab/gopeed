@@ -8,6 +8,9 @@ gopeed.events.onResolve(async function (ctx) {
     if (gopeed.settings.boolean != null) {
         throw new Error("boolean is not null");
     }
+    if (gopeed.settings.password != null) {
+        throw new Error("password is not null");
+    }
 
     if (gopeed.settings.stringDefault !== "default") {
         throw new Error("string default value is incorrect");
@@ -18,6 +21,9 @@ gopeed.events.onResolve(async function (ctx) {
     if (gopeed.settings.booleanDefault !== true) {
         throw new Error("boolean default value is incorrect");
     }
+    if (gopeed.settings.passwordDefault !== "secret-default") {
+        throw new Error("password default value is incorrect");
+    }
 
     if (gopeed.settings.stringValued !== "valued") {
         throw new Error("string value is incorrect");
@@ -27,6 +33,9 @@ gopeed.events.onResolve(async function (ctx) {
     }
     if (gopeed.settings.booleanValued !== true) {
         throw new Error("boolean value is incorrect");
+    }
+    if (gopeed.settings.passwordValued !== "s3cret") {
+        throw new Error("password value is incorrect");
     }
 
     ctx.res = {

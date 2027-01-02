@@ -2,6 +2,20 @@ import 'dart:convert';
 
 enum AppWindowType { main, createTask, downloadProgress }
 
+enum CreateTaskSource {
+  manual,
+  browser,
+  deepLink,
+  clipboard;
+
+  static CreateTaskSource fromValue(Object? value) => switch (value) {
+    'browser' => CreateTaskSource.browser,
+    'deepLink' => CreateTaskSource.deepLink,
+    'clipboard' => CreateTaskSource.clipboard,
+    _ => CreateTaskSource.manual,
+  };
+}
+
 class BrowserPanel {
   const BrowserPanel(this.requestId, {this.events = false});
   final String requestId;
@@ -16,12 +30,17 @@ class AppWindowPayload {
   factory AppWindowPayload.downloadProgress(String taskId) =>
       AppWindowPayload(type: AppWindowType.downloadProgress, data: {'taskId': taskId});
 
-  factory AppWindowPayload.createTask({Map<String, dynamic>? createTask, BrowserPanel? panel}) => AppWindowPayload(
+  factory AppWindowPayload.createTask({
+    Map<String, dynamic>? createTask,
+    BrowserPanel? panel,
+    CreateTaskSource source = CreateTaskSource.manual,
+  }) => AppWindowPayload(
     type: AppWindowType.createTask,
     data: {
       'createTask': ?createTask,
       if (panel != null) 'requestId': panel.requestId,
       if (panel?.events == true) 'events': true,
+      'source': source.name,
     },
   );
 
@@ -52,6 +71,8 @@ class AppWindowPayload {
   final Map<String, dynamic> data;
 
   String get taskId => data['taskId'] is String ? data['taskId'] as String : '';
+
+  CreateTaskSource get source => CreateTaskSource.fromValue(data['source']);
 
   BrowserPanel? get browserPanel {
     final id = data['requestId'];

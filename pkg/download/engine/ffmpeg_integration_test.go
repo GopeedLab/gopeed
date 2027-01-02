@@ -3,8 +3,11 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
+	"github.com/GopeedLab/gopeed/internal/blob"
 	"github.com/GopeedLab/gopeed/internal/production"
+	"github.com/GopeedLab/gopeed/pkg/base"
 	media "github.com/GopeedLab/gopeed/pkg/download/engine/ffmpeg"
 	"github.com/GopeedLab/gopeed/pkg/download/engine/inject/stream"
 	"io"
@@ -609,5 +612,66 @@ func TestFFmpegStartRejectsInvalidConvertOptions(t *testing.T) {
 	}
 	if fmt.Sprint(result) != "true" {
 		t.Fatalf("invalid conversion options were not rejected at start: %v", result)
+	}
+}
+
+func TestFFmpegSeekableBlobInputs(t *testing.T) {
+	r := blob.NewRegistry(t.TempDir())
+	defer r.Close()
+	var pinned, active, opened atomic.Int32
+	cfg := &stream.Config{PinObjectURL: func(raw string) func() {
+		release := r.Pin(raw)
+		if release == nil {
+			return nil
+		}
+		pinned.Add(1)
+		active.Add(1)
+		return func() { release(); active.Add(-1) }
+	}}
+	e := NewEngine(&Config{
+		StreamConfig: cfg,
+		ProxyConfig:  &base.DownloaderProxyConfig{Enable: true, Scheme: "http", Host: "127.0.0.1:1"},
+	})
+	defer e.Close()
+	for _, name := range []string{"video", "audio"} {
+		data, err := os.ReadFile("testdata/ffmpeg/" + name + ".mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "video" {
+			// Push the tail moov beyond the initial HTTP read, forcing a backwards seek.
+			pos := bytes.Index(data, []byte("moov")) - 4
+			if pos < 0 {
+				t.Fatal("missing moov")
+			}
+			padding := make([]byte, 2<<20)
+			binary.BigEndian.PutUint32(padding, uint32(len(padding)))
+			copy(padding[4:], "free")
+			data = append(data[:pos:pos], append(padding, data[pos:]...)...)
+		}
+		url, err := r.CreateOpener(func(ctx context.Context, q blob.OpenRequest) (io.ReadCloser, error) {
+			if active.Load() == 0 || q.End < q.Offset {
+				return nil, fmt.Errorf("unexpected range %+v", q)
+			}
+			opened.Add(1)
+			return io.NopCloser(bytes.NewReader(data[q.Offset : q.End+1])), nil
+		}, &blob.CreateOptions{Size: int64(len(data)), Range: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.Runtime.Set(name+"URL", url)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	result, err := e.RunStringContext(ctx, `(async()=>{
+ const stream=__gopeed_ffmpeg.merge({inputs:()=>({video:{url:videoURL},audio:{url:audioURL}})});
+ return new Uint8Array(await new Response(stream).arrayBuffer());
+ })()`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, ok := result.([]byte)
+	if !ok || !bytes.Contains(out, []byte("moof")) || pinned.Load() != 2 || active.Load() != 0 || opened.Load() < 3 {
+		t.Fatal("invalid merge or input lifetime", len(out), pinned.Load(), active.Load(), opened.Load())
 	}
 }

@@ -24,6 +24,7 @@ import (
 var script string
 
 type Config struct {
+	PinObjectURL     func(string) func()
 	TempFiles        *tempfiles.Scope
 	Producers        *production.Registry
 	TempDir          string
@@ -165,6 +166,7 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 		mu.Unlock()
 		go func() {
 			var inputs [3]media.Input
+			var releases []func()
 			var runErr error
 			defer func() {
 				if v := recover(); v != nil {
@@ -178,6 +180,9 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 					if in != nil {
 						in.Close()
 					}
+				}
+				for _, release := range releases {
+					release()
 				}
 				w.CloseWithError(runErr)
 			}()
@@ -195,6 +200,11 @@ func Enable(vm *goja.Runtime, loop *eventloop.EventLoop, cfg *Config) error {
 				if source == nil {
 					inputs[i] = j.streams[i]
 				} else {
+					if cfg.PinObjectURL != nil {
+						if release := cfg.PinObjectURL(source.URL); release != nil {
+							releases = append(releases, release)
+						}
+					}
 					inputs[i], runErr = media.OpenSpoolingHTTP(ctx, client, *source, spoolDir, cfg.TempFiles)
 					if runErr != nil {
 						return

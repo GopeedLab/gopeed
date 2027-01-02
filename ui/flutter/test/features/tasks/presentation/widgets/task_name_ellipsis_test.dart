@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:gopeed/features/tasks/presentation/widgets/task_card/task_name_ellipsis.dart';
+import 'package:gopeed/shared/widgets/task_name_ellipsis.dart';
 
 /// A fake type scale: every rune is 10 px wide, the ellipsis included, so a
 /// width can be reasoned about without a font.

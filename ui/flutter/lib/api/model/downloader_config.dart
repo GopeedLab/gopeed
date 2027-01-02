@@ -19,6 +19,7 @@ class DownloaderConfig {
   bool autoStartTasks;
   bool autoDeleteMissingFileTasks;
   List<DownloadCategory> categories;
+  List<HttpHeaderRule> httpHeaderRules;
   bool autoCategorize;
 
   DownloaderConfig({
@@ -27,6 +28,7 @@ class DownloaderConfig {
     this.autoStartTasks = false,
     this.autoDeleteMissingFileTasks = false,
     this.categories = const [],
+    this.httpHeaderRules = const [],
     this.autoCategorize = false,
   });
 
@@ -229,7 +231,12 @@ class ExtraConfig {
   WindowStateConfig windowState;
   Map<String, String> bookmarks;
   List<String> createHistory;
+
+  /// Directories the user submitted tasks to, newest first, see
+  /// [normalizeRecentDownloadDirectories].
+  List<String> recentDownloadDirectories;
   bool runAsMenubarApp;
+
   /// Null until the user picks one, see [resolveStartupWindowMode].
   @JsonKey(unknownEnumValue: StartupWindowMode.normal, includeIfNull: false)
   StartupWindowMode? startupWindowMode;
@@ -254,6 +261,7 @@ class ExtraConfig {
     WindowStateConfig? windowState,
     this.bookmarks = const {},
     this.createHistory = const [],
+    this.recentDownloadDirectories = const [],
     this.runAsMenubarApp = false,
     this.startupWindowMode,
     this.analyticsEnabled = true,
@@ -283,6 +291,18 @@ class WindowStateConfig {
       json == null ? WindowStateConfig() : _$WindowStateConfigFromJson(json);
 
   Map<String, dynamic> toJson() => _$WindowStateConfigToJson(this);
+}
+
+@JsonSerializable()
+class HttpHeaderRule {
+  String pattern;
+  Map<String, String> headers;
+
+  HttpHeaderRule({this.pattern = '', Map<String, String>? headers}) : headers = headers ?? {};
+
+  factory HttpHeaderRule.fromJson(Map<String, dynamic> json) => _$HttpHeaderRuleFromJson(json);
+
+  Map<String, dynamic> toJson() => _$HttpHeaderRuleToJson(this);
 }
 
 @JsonSerializable()
@@ -423,6 +443,23 @@ void rebaseSeededBuiltinCategoryPaths(DownloaderConfig config, {required String 
     }
     category.path = path.join(to, dirName);
   }
+}
+
+/// The number of recently used download directories kept in the config.
+const kMaxRecentDownloadDirectories = 10;
+
+/// Normalizes the recently used download directories: trims every entry, drops
+/// empty ones and duplicates while keeping the first (newest) occurrence, and
+/// keeps at most [kMaxRecentDownloadDirectories] entries.
+List<String> normalizeRecentDownloadDirectories(Iterable<String> raw) {
+  final result = <String>[];
+  for (final item in raw) {
+    final value = item.trim();
+    if (value.isEmpty || result.contains(value)) continue;
+    result.add(value);
+    if (result.length >= kMaxRecentDownloadDirectories) break;
+  }
+  return result;
 }
 
 /// Rewrites the windows separator of [value] to the forward slash the path

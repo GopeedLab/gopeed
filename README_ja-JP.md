@@ -94,18 +94,26 @@ Gopeed を AI Agent と連携すると、自然言語でダウンロードを管
 
 ### 🛠️ コマンドラインツール
 
-GitHub Releases から対象環境の `gopeed-cli-v<version>-<platform>-<arch>.zip` をダウンロードし、展開したフォルダーの `gopeed`（Windows では `gopeed.exe`）を実行します。Intel Mac は `macos-amd64`、Apple Silicon は `macos-arm64` を選びます。
+Gopeed を使うと、ターミナルからファイルをダウンロードしたり、ダウンロード前にファイル一覧を確認したりできます。
+
+[GitHub Releases](https://github.com/GopeedLab/gopeed/releases) からお使いの環境に合う `gopeed-cli-*.zip` をダウンロードして展開し、`gopeed`（Windows では `gopeed.exe`）があるフォルダーを `PATH` に追加します。
 
 ```sh
-gopeed -D ./downloads https://example.com/demo.zip
-gopeed resolve --extension ./my-extension https://example.com/page
-gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
+# 現在のディレクトリにダウンロード
+gopeed https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 保存先を指定
+gopeed -D ./downloads https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 最大 32 本の HTTP 接続を使用
+gopeed -C 32 https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# ファイル一覧のみを確認
+gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# ヘルプを表示
+gopeed --help
 ```
-
-ダウンロード中は進捗が表示されます。`resolve` で対象ファイルを確認できます。`--extension` には `manifest.json` を含むディレクトリを指定します。`--format json` を付けると、解析結果や保存したファイルのパスとサイズを取得できます。
-
-解析とダウンロードにプロキシを使うには `--proxy http://127.0.0.1:7890` を指定します。拡張機能から WebView を使うには `--webview-provider rpc` で外部サービスに接続します。すべてのオプションは `gopeed --help` で確認できます。
 
 ## 📱 WeChat 公式アカウント
 

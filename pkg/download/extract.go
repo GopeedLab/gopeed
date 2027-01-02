@@ -2,6 +2,7 @@ package download
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -280,10 +281,16 @@ func countArchiveFiles(archivePath string, password string) (int, error) {
 	return count, err
 }
 
+// isUnsafeEntryPath reports whether a cleaned entry path leaves the destination.
+// Names that only start with dots, like "...And Justice.txt", are fine.
+func isUnsafeEntryPath(cleanPath string) bool {
+	return cleanPath == ".." || strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) || filepath.IsAbs(cleanPath)
+}
+
 // extractFile handles extracting a single file from an archive
 func extractFile(ctx context.Context, fileInfo archives.FileInfo, destDir string) error {
 	cleanPath := filepath.Clean(fileInfo.NameInArchive)
-	if strings.HasPrefix(cleanPath, "..") || filepath.IsAbs(cleanPath) {
+	if isUnsafeEntryPath(cleanPath) {
 		return nil
 	}
 
@@ -350,7 +357,7 @@ func getArchivePartInfo(filename string) ArchivePartInfo {
 
 			// Determine the first part path based on pattern
 			dir := filepath.Dir(filename)
-			info.FirstPartPath = determineFirstPartPath(dir, info.BaseName, pattern.String())
+			info.FirstPartPath = determineFirstPartPath(dir, info.BaseName, matches[2], pattern.String())
 
 			return info
 		}
@@ -398,18 +405,24 @@ func parsePartNumber(s string, partNum *int) (int, error) {
 }
 
 // determineFirstPartPath determines the path to the first part of a multi-part archive
-func determineFirstPartPath(dir, baseName, pattern string) string {
+func determineFirstPartPath(dir, baseName, number, pattern string) string {
 	switch {
 	case strings.Contains(pattern, `.7z)`):
 		// 7z multi-part: first part is .7z.001
 		return filepath.Join(dir, baseName+".001")
 	case strings.Contains(pattern, `.part`):
-		// RAR new style: first part is .part01.rar or .part1.rar
-		// Try both single and double digit formats
-		if _, err := os.Stat(filepath.Join(dir, baseName+".part1.rar")); err == nil {
-			return filepath.Join(dir, baseName+".part1.rar")
+		// RAR new style: first part is .part1.rar, .part01.rar or .part001.rar.
+		// A leading zero in the input gives the width away. part10 can follow
+		// part1 or part01, so the widest first volume present wins.
+		if !strings.HasPrefix(number, "0") {
+			for width := len(number); width > 0; width-- {
+				path := rarVolumePath(dir, baseName, width, 1)
+				if _, err := os.Stat(path); err == nil {
+					return path
+				}
+			}
 		}
-		return filepath.Join(dir, baseName+".part01.rar")
+		return rarVolumePath(dir, baseName, len(number), 1)
 	case strings.Contains(pattern, `.r(`):
 		// RAR old style: first part is .rar (not .r00)
 		return filepath.Join(dir, baseName+".rar")
@@ -422,6 +435,11 @@ func determineFirstPartPath(dir, baseName, pattern string) string {
 	default:
 		return ""
 	}
+}
+
+// rarVolumePath returns the path of a .partN.rar volume, N padded to width
+func rarVolumePath(dir, baseName string, width, number int) string {
+	return filepath.Join(dir, baseName+fmt.Sprintf(".part%0*d.rar", width, number))
 }
 
 // isFirstPart checks if the given file is the first part of a multi-part archive

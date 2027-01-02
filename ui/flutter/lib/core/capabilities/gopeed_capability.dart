@@ -16,6 +16,10 @@ abstract final class GopeedMethods {
   static const triggerProtocolJob = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.protocol.job.trigger');
   static const getMirrorCandidates = RpcMethod<Map<String, dynamic>, List<String>>('gopeed.mirrors.candidates');
   static const resolve = RpcMethod<ResolveTask, ResolveResult>('gopeed.resolve');
+  static const loadFiles = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.files');
+  static const loadSelection = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.selection');
+  static const updateResolveOptions = RpcMethod<Map<String, dynamic>, Map<String, dynamic>>('gopeed.resolve.options');
+  static const releasePreview = RpcMethod<String, RpcUnit>('gopeed.resolve.preview.release');
   static const releaseResolve = RpcMethod<String, RpcUnit>('gopeed.releaseResolve');
   static const createTask = RpcMethod<CreateTask, String>('gopeed.task.create');
   static const createTaskBatch = RpcMethod<CreateTaskBatch, CreateTaskBatchResult>('gopeed.task.createBatch');
@@ -30,7 +34,7 @@ abstract final class GopeedMethods {
   static const deleteTask = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.delete');
   static const deleteTasks = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.task.deleteBatch');
   static const getConfig = RpcMethod<RpcUnit, DownloaderConfig>('gopeed.config.get');
-  static const putConfig = RpcMethod<DownloaderConfig, RpcUnit>('gopeed.config.put');
+  static const patchConfig = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.config.patch');
   static const installExtension = RpcMethod<InstallExtension, String>('gopeed.extension.install');
   static const getExtensions = RpcMethod<RpcUnit, List<Extension>>('gopeed.extension.list');
   static const updateExtensionSettings = RpcMethod<Map<String, dynamic>, RpcUnit>('gopeed.extension.updateSettings');
@@ -51,6 +55,12 @@ class GopeedService {
   Future<List<String>> getMirrorCandidates(String provider, String url) =>
       _invoker.invoke(GopeedMethods.getMirrorCandidates, {'provider': provider, 'url': url});
   Future<ResolveResult> resolve(ResolveTask request) => _invoker.invoke(GopeedMethods.resolve, request);
+  Future<Map<String, dynamic>> loadFiles(Map<String, dynamic> input) => _invoker.invoke(GopeedMethods.loadFiles, input);
+  Future<Map<String, dynamic>> loadSelection(Map<String, dynamic> input) =>
+      _invoker.invoke(GopeedMethods.loadSelection, input);
+  Future<Map<String, dynamic>> updateResolveOptions(Map<String, dynamic> input) =>
+      _invoker.invoke(GopeedMethods.updateResolveOptions, input);
+  Future<void> releasePreview(String id) async => _invoker.invoke(GopeedMethods.releasePreview, id);
   Future<void> releaseResolve(String id) async => _invoker.invoke(GopeedMethods.releaseResolve, id);
 
   Future<String> createTask(CreateTask request) => _invoker.invoke(GopeedMethods.createTask, request);
@@ -91,7 +101,7 @@ class GopeedService {
 
   Future<DownloaderConfig> getConfig() => _invoker.invoke(GopeedMethods.getConfig, const RpcUnit());
 
-  Future<void> putConfig(DownloaderConfig config) async => _invoker.invoke(GopeedMethods.putConfig, config);
+  Future<void> patchConfig(Map<String, dynamic> config) async => _invoker.invoke(GopeedMethods.patchConfig, config);
 
   Future<String> installExtension(InstallExtension request) => _invoker.invoke(GopeedMethods.installExtension, request);
 

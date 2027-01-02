@@ -121,6 +121,37 @@ void main() {
     expect(decoded.deviceId, 'client-id');
   });
 
+  test('recent download directories round-trip and legacy configs read as empty', () {
+    expect(ExtraConfig().recentDownloadDirectories, isEmpty);
+    expect(ExtraConfig.fromJson({}).recentDownloadDirectories, isEmpty);
+
+    final config = ExtraConfig()..recentDownloadDirectories = ['/downloads', '/tmp'];
+    expect(ExtraConfig.fromJson(config.toJson()).recentDownloadDirectories, ['/downloads', '/tmp']);
+
+    final legacy = config.toJson()..remove('recentDownloadDirectories');
+    expect(ExtraConfig.fromJson(legacy).recentDownloadDirectories, isEmpty);
+  });
+
+  test('normalizeRecentDownloadDirectories trims, dedupes, keeps order and caps at ten', () {
+    expect(normalizeRecentDownloadDirectories(['  /a  ', '/b', '/a', '', '  ']), ['/a', '/b']);
+    final many = [for (var index = 0; index < 12; index++) '/dir-$index'];
+    final normalized = normalizeRecentDownloadDirectories(many);
+    expect(normalized, hasLength(kMaxRecentDownloadDirectories));
+    expect(normalized.first, '/dir-0');
+    expect(normalized.last, '/dir-9');
+  });
+
+  test('the auto close switch is session-only and ignores any legacy persisted value', () {
+    final legacy = ExtraConfig.fromJson({'autoCloseWhenAllTasksDone': true, 'desktopNotification': false});
+    expect(legacy.desktopNotification, isFalse);
+    expect(legacy.toJson(), isNot(contains('autoCloseWhenAllTasksDone')));
+
+    final savedJson = DownloaderConfig().toJson();
+    (savedJson['extra'] as Map<String, dynamic>)['autoCloseWhenAllTasksDone'] = true;
+    final restored = DownloaderConfig.fromJson(savedJson);
+    expect(restored.toJson()['extra'], isNot(contains('autoCloseWhenAllTasksDone')));
+  });
+
   test('the interface scale defaults to the system density and round-trips', () {
     expect(ExtraConfig().uiScalePercent, 100);
     expect(ExtraConfig.fromJson({}).uiScalePercent, 100);

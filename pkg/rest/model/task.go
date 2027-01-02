@@ -2,10 +2,7 @@ package model
 
 import "github.com/GopeedLab/gopeed/pkg/base"
 
-type ResolveTask struct {
-	ID  string        `json:"id,omitempty"`
-	Req *base.Request `json:"req"`
-}
+type ResolveTask = base.ResolveTask
 
 type PatchTask struct {
 	Req  *base.Request `json:"req"`

@@ -398,6 +398,9 @@ func (f *Fetcher) run(ctx context.Context, t *target, files map[int]*os.File, do
 	defer close(done)
 	err := f.download(ctx, t, files)
 	for _, file := range files {
+		if err == nil {
+			f.ctl.Complete(file)
+		}
 		if cerr := file.Close(); cerr != nil && err == nil {
 			err = cerr
 		}

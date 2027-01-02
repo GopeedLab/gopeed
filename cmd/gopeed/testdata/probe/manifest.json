@@ -1,0 +1,8 @@
+{
+  "name": "cli-probe",
+  "title": "CLI runtime probe",
+  "version": "1.0.0",
+  "scripts": [
+    { "event": "onResolve", "match": { "urls": ["https://probe.invalid/*"] }, "entry": "index.js" }
+  ]
+}

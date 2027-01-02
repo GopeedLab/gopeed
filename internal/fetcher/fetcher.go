@@ -54,6 +54,12 @@ type Uploader interface {
 	WaitUpload() error
 }
 
+// Finisher is implemented by protocols that can stop post-download activity
+// such as seeding while keeping the completed task and its files intact.
+type Finisher interface {
+	Finish() error
+}
+
 type DownloadCounter interface {
 	ReceivedBytes() int64
 }

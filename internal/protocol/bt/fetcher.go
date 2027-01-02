@@ -142,7 +142,9 @@ func (f *Fetcher) LoadMetadata(ctx context.Context) (err error) {
 	return f.addTorrent(ctx, f.meta.Req)
 }
 
-func (f *Fetcher) Start() (err error) {
+func (f *Fetcher) Start() error { return f.start(false) }
+
+func (f *Fetcher) start(seedOnly bool) (err error) {
 	defer func() { err = fetcher.WithCommonErrorCode(err) }()
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -162,18 +164,31 @@ func (f *Fetcher) Start() (err error) {
 	if err := validateTorrentPaths(f.torrent.Info(), path, f.meta.Opts.SelectFiles); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(path, 0755); err != nil {
-		return err
+	var hashes []bool
+	if seedOnly {
+		f.torrent.DisallowDataDownload()
+		hashes, err = f.storage.bindSeed(path)
+	} else {
+		if err := os.MkdirAll(path, 0755); err != nil {
+			return err
+		}
+		hashes, err = f.storage.bind(storage.NewFileClientOpts{ClientBaseDir: path})
 	}
-	hashes, err := f.storage.bind(storage.NewFileClientOpts{
-		ClientBaseDir: path,
-		FilePathMaker: func(opts storage.FilePathMakerOpts) string {
-			_, name := torrentFileLayout(opts.Info, *opts.File)
-			return name
-		},
-	})
 	if err != nil {
 		return err
+	}
+	if hashes == nil && f.storage.pieceError() != nil {
+		// A previous Start failed on a storage state transition error, such as
+		// a part file that could not be promoted over an existing final file.
+		// Stop writes and re-verify after dropping cached handles so
+		// MarkComplete or MarkNotComplete re-evaluates the conflict against
+		// the files the user left behind, clearing the error only if that
+		// transition succeeds.
+		f.torrent.DisallowDataDownload()
+		if err := f.storage.closeWriters(); err != nil {
+			return fmt.Errorf("torrent storage failed: %w", err)
+		}
+		hashes = f.storage.retryVerification()
 	}
 	if hashes != nil {
 		// File storage infers completion from final file names and sizes. Verify
@@ -212,6 +227,14 @@ func (f *Fetcher) Start() (err error) {
 			f.torrent.Piece(i).UpdateCompletion()
 		}
 	}
+	if err := f.storage.pieceError(); err != nil {
+		return fmt.Errorf("torrent storage failed: %w", err)
+	}
+
+	if seedOnly {
+		go f.doUpload(true)
+		return nil
+	}
 
 	files := f.torrent.Files()
 	// If the user does not specify the file to download, all files will be downloaded by default
@@ -245,6 +268,12 @@ func (f *Fetcher) Pause() (err error) {
 	}
 	f.torrent.DisallowDataDownload()
 	return
+}
+
+// Finish stops seeding and disconnects the torrent while leaving the
+// completed task record and downloaded files untouched.
+func (f *Fetcher) Finish() error {
+	return f.Close()
 }
 
 func (f *Fetcher) Close() (err error) {
@@ -553,7 +582,15 @@ func (f *Fetcher) Wait() error {
 func (f *Fetcher) finishDownload() (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if !f.torrentReady.Load() || f.meta.Opts == nil || len(f.meta.Opts.SelectFiles) == 0 || !f.isDoneLocked() {
+	if !f.torrentReady.Load() || f.meta.Opts == nil || len(f.meta.Opts.SelectFiles) == 0 {
+		return false, nil
+	}
+	if f.storage != nil {
+		if err := f.storage.pieceError(); err != nil {
+			return false, fmt.Errorf("torrent storage failed: %w", err)
+		}
+	}
+	if !f.isDoneLocked() {
 		return false, nil
 	}
 	selected := make(map[int]bool, len(f.meta.Opts.SelectFiles))
@@ -640,6 +677,9 @@ func (f *Fetcher) isDone() bool {
 
 func (f *Fetcher) isDoneLocked() bool {
 	if f.meta.Opts == nil || f.torrent == nil {
+		return false
+	}
+	if f.storage != nil && f.storage.pieceError() != nil {
 		return false
 	}
 	for _, index := range f.meta.Opts.SelectFiles {
@@ -736,11 +776,14 @@ func (f *Fetcher) updateRes() {
 	}
 }
 
-func (f *Fetcher) Upload() (err error) {
-	if err = f.Start(); err != nil {
-		return err
+func (f *Fetcher) Upload() error {
+	err := f.start(true)
+	// A removed download directory leaves nothing to seed. Signal completion
+	// without recreating it or keeping the torrent alive on every restart.
+	if errors.Is(err, os.ErrNotExist) {
+		return f.Close()
 	}
-	return nil
+	return err
 }
 
 func (f *Fetcher) doUpload(fromUpload bool) {

@@ -40,6 +40,35 @@ func readTestFrame(t *testing.T, r io.Reader) []byte {
 	return buf
 }
 
+// Released browser extensions send ping/create without hello or request IDs.
+// The first response must belong to the first call, with no extra frames.
+func TestLegacyNativeSession(t *testing.T) {
+	var input, output bytes.Buffer
+	sendTestFrame(t, &input, map[string]any{"method": "ping"})
+	const task = "eyJyZXEiOnsidXJsIjoiaHR0cHM6Ly9leGFtcGxlLm9yZy9hIn19"
+	sendTestFrame(t, &input, map[string]any{"method": "create", "params": task, "meta": map[string]bool{"silent": true}})
+	handlers := map[string]func(*Message) (any, error){
+		"ping": func(*Message) (any, error) { return true, nil },
+		"create": func(msg *Message) (any, error) {
+			if msg.ID != "" || msg.Meta["silent"] != true || string(msg.Params) != `"`+task+`"` {
+				t.Fatal("unexpected legacy handoff")
+			}
+			return nil, nil
+		},
+	}
+	if err := serve(io.NopCloser(&input), &output, handlers); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`{"code":0,"data":true}`, `{"code":0}`} {
+		if got := string(readTestFrame(t, &output)); got != want {
+			t.Fatalf("got %s, want %s", got, want)
+		}
+	}
+	if output.Len() != 0 {
+		t.Fatal("unexpected extra frame on a legacy connection")
+	}
+}
+
 func TestConcurrentNativeRequests(t *testing.T) {
 	input, client := io.Pipe()
 	browser, output := io.Pipe()
@@ -132,6 +161,55 @@ func TestAPIPath(t *testing.T) {
 		if validAPIPath(path) != valid {
 			t.Error(path)
 		}
+	}
+}
+
+func TestLargeV2Response(t *testing.T) {
+	if testing.Short() {
+		t.Skip("large native response")
+	}
+	// Stream to a pipe so the test never buffers all the base64 frames.
+	in, out := io.Pipe()
+	defer in.Close()
+	const length = 64<<20 + 1
+	go func() {
+		w := frameWriter{out: out}
+		err := w.reply(Response{ID: "big", Data: strings.Repeat("x", length)}, true)
+		out.CloseWithError(err)
+	}()
+	const total = length/chunkBytes + 1
+	size := 0
+	for i := range total {
+		var frame struct {
+			ID         string `json:"_id"`
+			Type       string
+			Seq, Total int
+			Data       []byte
+		}
+		if err := json.Unmarshal(readTestFrame(t, in), &frame); err != nil {
+			t.Fatal(err)
+		}
+		if frame.ID != "big" || frame.Type != "chunk" || frame.Seq != i || frame.Total != total || len(frame.Data) > chunkBytes {
+			t.Fatalf("bad metadata for chunk %d", i)
+		}
+		size += len(frame.Data)
+	}
+	if size != length+len(`{"_id":"big","code":0,"data":""}`) {
+		t.Fatalf("reassembled size %d", size)
+	}
+	if _, err := in.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("unexpected end of response: %v", err)
+	}
+}
+
+func TestTruncatedLargeRequest(t *testing.T) {
+	var in bytes.Buffer
+	if err := binary.Write(&in, binary.NativeEndian, ^uint32(0)); err != nil {
+		t.Fatal(err)
+	}
+	in.WriteString("short")
+	if err := serve(io.NopCloser(&in), io.Discard, nil); !errors.Is(err, io.ErrUnexpectedEOF) {
+		t.Fatalf("expected truncated frame, got %v", err)
 	}
 }
 

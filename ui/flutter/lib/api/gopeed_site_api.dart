@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'model/store_extension.dart';
+import 'store_extension_cache.dart';
 
 class GopeedSiteApi {
   GopeedSiteApi({Dio? client})
@@ -53,7 +54,9 @@ class GopeedSiteApi {
       'https://gopeed.com/api/extensions',
       queryParameters: params,
     );
-    return StoreExtensionPage.fromJson(response.data!);
+    final page = StoreExtensionPage.fromJson(response.data!);
+    await StoreExtensionCache.instance.merge(response.data!['data'] as List? ?? []);
+    return page;
   }
 
   Future<StoreExtension> getExtension(String id, {String? version}) async {

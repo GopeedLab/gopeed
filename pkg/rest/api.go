@@ -24,7 +24,7 @@ func Info(w http.ResponseWriter, r *http.Request) {
 func Resolve(w http.ResponseWriter, r *http.Request) {
 	var req model.ResolveTask
 	if ReadJson(r, w, &req) {
-		rr, err := Downloader.ResolveWithID(req.ID, req.Req)
+		rr, err := Downloader.ResolveTask(req)
 		if err != nil {
 			WriteJson(w, model.NewErrorResult(err.Error()))
 			return
@@ -262,7 +262,7 @@ func InstallExtension(w http.ResponseWriter, r *http.Request) {
 
 func GetExtensions(w http.ResponseWriter, r *http.Request) {
 	list := Downloader.GetExtensions()
-	WriteJson(w, model.NewOkResult(list))
+	WriteJson(w, model.NewOkResult(model.MaskExtensionsPasswordSettings(list)))
 }
 
 func GetExtension(w http.ResponseWriter, r *http.Request) {
@@ -273,7 +273,7 @@ func GetExtension(w http.ResponseWriter, r *http.Request) {
 		WriteJson(w, model.NewErrorResult(err.Error()))
 		return
 	}
-	WriteJson(w, model.NewOkResult(ext))
+	WriteJson(w, model.NewOkResult(model.MaskExtensionPasswordSettings(ext)))
 }
 
 func UpdateExtensionSettings(w http.ResponseWriter, r *http.Request) {
@@ -281,7 +281,12 @@ func UpdateExtensionSettings(w http.ResponseWriter, r *http.Request) {
 	identity := vars["identity"]
 	var req model.UpdateExtensionSettings
 	if ReadJson(r, w, &req) {
-		if err := Downloader.UpdateExtensionSettings(identity, req.Settings); err != nil {
+		ext, err := Downloader.GetExtension(identity)
+		if err != nil {
+			WriteJson(w, model.NewErrorResult(err.Error()))
+			return
+		}
+		if err := Downloader.UpdateExtensionSettings(identity, model.FilterMaskedExtensionSettings(ext, req.Settings)); err != nil {
 			WriteJson(w, model.NewErrorResult(err.Error()))
 			return
 		}

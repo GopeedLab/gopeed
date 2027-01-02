@@ -4,19 +4,22 @@ import 'package:flutter/widgets.dart';
 
 import 'app_tooltip.dart';
 import 'file_tree_horizontal_viewport.dart';
+import 'middle_ellipsis_text.dart';
 
-/// Keeps the full name scrollable, with an ellipsis at its visible trailing edge.
+/// At rest keep both ends of a file name. Dragging reveals the original text.
 class FileTreeName extends StatelessWidget {
   const FileTreeName({
     super.key,
     required this.name,
     required this.style,
+    required this.middleEllipsis,
     required this.controller,
     required this.contentWidth,
     this.treeContentOffset,
   });
 
   final String name;
+  final bool middleEllipsis;
   final TextStyle style;
   final ScrollController controller;
   final double contentWidth;
@@ -45,7 +48,9 @@ class FileTreeName extends StatelessWidget {
             );
             final text = SizedBox(
               width: width,
-              child: Text(name, style: style, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
+              child: middleEllipsis && offset <= 0
+                  ? MiddleEllipsisText(text: name, style: style)
+                  : Text(name, style: style, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
             );
             if (treeContentOffset != null) {
               return Align(alignment: AlignmentDirectional.centerStart, child: text);

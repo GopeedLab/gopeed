@@ -169,7 +169,7 @@ class Util {
 
     // Stage on the same filesystem so a failed replacement leaves the existing
     // executable usable (including when Windows has a running host locked).
-    final stage = await Directory(path.join(target.parent.path, '.gopeed-install-')).createTemp();
+    final stage = await target.parent.createTemp('.gopeed-install-');
     try {
       final staged = File(path.join(stage.path, path.basename(targetPath)));
       await staged.writeAsBytes(assetData, flush: true);

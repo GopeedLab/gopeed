@@ -100,6 +100,29 @@ func TestParseMediaFMP4(t *testing.T) {
 	}
 }
 
+func TestParseMediaFMP4MapByterangeSize(t *testing.T) {
+	content := "#EXTM3U\n" +
+		"#EXT-X-VERSION:7\n" +
+		"#EXT-X-MAP:URI=\"media.mp4\",BYTERANGE=\"720@0\"\n" +
+		"#EXTINF:5.0,\n" +
+		"#EXT-X-BYTERANGE:1000@720\n" +
+		"media.mp4\n" +
+		"#EXT-X-ENDLIST\n"
+	media, err := ParseMedia(content, mustURL(t, "https://cdn.example.com/vod/index.m3u8"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(media.Segments) != 2 {
+		t.Fatalf("want 2 segments, got %d", len(media.Segments))
+	}
+	if media.Segments[0].Size != 720 {
+		t.Errorf("init segment size = %d, want 720", media.Segments[0].Size)
+	}
+	if got := planTotalSize(media.Segments); got != 1720 {
+		t.Errorf("planTotalSize = %d, want 1720", got)
+	}
+}
+
 func TestParseMediaMultiMapError(t *testing.T) {
 	content := "#EXTM3U\n" +
 		"#EXT-X-MAP:URI=\"init1.mp4\"\n" +
@@ -218,6 +241,22 @@ func TestResolveURLQueryNotInherited(t *testing.T) {
 	got := resolveURL(base, "seg-1.ts")
 	if got != "https://cdn.example.com/vod/seg-1.ts" {
 		t.Errorf("relative resolution should follow RFC3986 (no query inheritance), got %s", got)
+	}
+}
+
+func TestResolveURLColonInFirstSegment(t *testing.T) {
+	base := mustURL(t, "https://cdn.example.com/live/index.m3u8")
+	tests := map[string]string{
+		"10:00:00.ts":                    "https://cdn.example.com/live/10:00:00.ts",
+		"2024-01-01T10:00:00.ts?token=1": "https://cdn.example.com/live/2024-01-01T10:00:00.ts?token=1",
+		"10:00/seg-1.ts":                 "https://cdn.example.com/live/10:00/seg-1.ts",
+		"/rec/10:00:00.ts":               "https://cdn.example.com/rec/10:00:00.ts",
+		"https://other.example.com/1.ts": "https://other.example.com/1.ts",
+	}
+	for ref, want := range tests {
+		if got := resolveURL(base, ref); got != want {
+			t.Errorf("resolveURL(%q) = %s, want %s", ref, got, want)
+		}
 	}
 }
 

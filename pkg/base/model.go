@@ -6,12 +6,12 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/GopeedLab/gopeed/pkg/util"
 	"github.com/mattn/go-ieproxy"
-	"golang.org/x/exp/slices"
 )
 
 // Request download request
@@ -20,11 +20,85 @@ type Request struct {
 	URL    string `json:"url"`
 	Extra  any    `json:"extra"`
 	// Labels is used to mark the download task
-	Labels map[string]string `json:"labels"`
+	Labels    map[string]string `json:"labels"`
+	Browser   *BrowserRequest   `json:"browser,omitempty"`
+	Extension *ExtensionRequest `json:"extension,omitempty"`
 	// Proxy is special proxy config for request
 	Proxy *RequestProxy `json:"proxy"`
 	// SkipVerifyCert is the flag that skip verify cert
 	SkipVerifyCert bool `json:"skipVerifyCert"`
+}
+
+type AnchorRef struct {
+	ID string `json:"id"`
+}
+
+type BrowserRequest struct {
+	Anchor *AnchorRef `json:"anchor,omitempty"`
+}
+type ExtensionRequest struct {
+	Identity string         `json:"identity,omitempty"`
+	Fallback *bool          `json:"fallback,omitempty"`
+	Options  map[string]any `json:"options,omitempty"`
+}
+
+func (r *Request) BrowserAnchor() *AnchorRef {
+	if r.Browser == nil {
+		return nil
+	}
+	return r.Browser.Anchor
+}
+func (r *Request) ExtensionConfig() ExtensionRequest {
+	if r.Extension == nil {
+		return ExtensionRequest{}
+	}
+	return *r.Extension
+}
+
+// Copy only action metadata. A file may point at a different origin.
+func (r *Request) WithResolveDefaults(parent *Request) *Request {
+	if r == nil {
+		return nil
+	}
+	out := *r
+	a := r.BrowserAnchor()
+	if a == nil {
+		a = parent.BrowserAnchor()
+	}
+	if a != nil {
+		v := *a
+		out.Browser = &BrowserRequest{Anchor: &v}
+	}
+	if parent.Extension != nil || r.Extension != nil {
+		defaults, cfg := parent.ExtensionConfig(), r.ExtensionConfig()
+		if cfg.Identity == "" {
+			cfg.Identity = defaults.Identity
+		}
+		if cfg.Fallback == nil {
+			cfg.Fallback = defaults.Fallback
+		}
+		if cfg.Fallback != nil {
+			v := *cfg.Fallback
+			cfg.Fallback = &v
+		}
+		values := map[string]any{}
+		for _, m := range []map[string]any{defaults.Options, cfg.Options} {
+			for k, v := range m {
+				switch a := v.(type) {
+				case []any:
+					v = slices.Clone(a)
+				case []string:
+					v = slices.Clone(a)
+				case []float64:
+					v = slices.Clone(a)
+				}
+				values[k] = v
+			}
+		}
+		cfg.Options = values
+		out.Extension = &cfg
+	}
+	return &out
 }
 
 // SetLabels replaces all labels on the request.
@@ -55,10 +129,10 @@ func (r *Request) DelLabel(key string) {
 }
 
 func (r *Request) Validate() error {
-	if r.URL == "" {
+	if r == nil || r.URL == "" {
 		return fmt.Errorf("invalid request url")
 	}
-	return nil
+	return validateExtensionOptions(r.ExtensionConfig().Options)
 }
 
 type RequestProxyMode string
@@ -89,19 +163,46 @@ func (p *RequestProxy) ToHandler() func(r *http.Request) (*url.URL, error) {
 		return nil
 	}
 
-	return http.ProxyURL(util.BuildProxyUrl(p.Scheme, p.Host, p.Usr, p.Pwd))
+	return util.BypassLoopback(http.ProxyURL(util.BuildProxyUrl(p.Scheme, p.Host, p.Usr, p.Pwd)))
+}
+
+// LazyItem describes one direct child. Directories have a Folder handle,
+// files have an Index (including zero) and an independent request.
+type LazyItem struct {
+	Key           string     `json:"key,omitempty"`
+	Ctime         *time.Time `json:"ctime,omitempty"`
+	Options       []*Setting `json:"options,omitempty"`
+	SizeEstimated bool       `json:"sizeEstimated,omitempty"`
+	Thumbnail     string     `json:"thumbnail,omitempty"`
+	Name          string     `json:"name"`
+	Folder        string     `json:"folderId,omitempty"`
+	Index         *int       `json:"index,omitempty"`
+	Path          string     `json:"path,omitempty"`
+	Size          int64      `json:"size,omitempty"`
+	Req           *Request   `json:"req,omitempty"`
+}
+
+// LazyPage contains one directory page. Next is scoped to this directory and preview.
+type LazyPage struct {
+	Items []*LazyItem `json:"items"`
+	Next  string      `json:"nextCursor,omitempty"`
 }
 
 // Resource download resource
 type Resource struct {
+	LoadFiles       any       `json:"loadFiles,omitempty"`
+	LazyFiles       *LazyPage `json:"lazyFiles,omitempty"`
+	InitialLevel    int       `json:"initialLevel,omitempty"`
+	OnOptionsChange any       `json:"onOptionsChange,omitempty"`
 	// if name is not empty, the resource is a folder and the name is the folder name
 	Name string `json:"name"`
 	Size int64  `json:"size"`
 	// is support range download
 	Range bool `json:"range"`
 	// file list
-	Files []*FileInfo `json:"files"`
-	Hash  string      `json:"hash"`
+	Files   []*FileInfo `json:"files"`
+	Options []*Setting  `json:"options,omitempty"`
+	Hash    string      `json:"hash"`
 }
 
 func (r *Resource) Validate() error {
@@ -109,8 +210,16 @@ func (r *Resource) Validate() error {
 		return fmt.Errorf("invalid resource files")
 	}
 	for _, file := range r.Files {
-		if file.Name == "" {
+		if file == nil || file.Name == "" {
 			return fmt.Errorf("invalid resource file name")
+		}
+		if len(file.Options) > 0 && (file.Req == nil || file.Req.URL == "") {
+			return fmt.Errorf("file options require a download request")
+		}
+		if file.Req != nil {
+			if err := validateExtensionOptions(file.Req.ExtensionConfig().Options); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -127,12 +236,18 @@ func (r *Resource) CalcSize(selectFiles []int) {
 }
 
 type FileInfo struct {
-	Name  string     `json:"name"`
-	Path  string     `json:"path"`
-	Size  int64      `json:"size"`
-	Ctime *time.Time `json:"ctime"`
+	SizeEstimated   bool       `json:"sizeEstimated,omitempty"`
+	Key             string     `json:"key,omitempty"`             // Stable within a dynamic resolve preview.
+	OnOptionsChange any        `json:"onOptionsChange,omitempty"` // Detached before returning the resource.
+	Name            string     `json:"name"`
+	Path            string     `json:"path"`
+	Size            int64      `json:"size"`
+	Ctime           *time.Time `json:"ctime"`
 
-	Req *Request `json:"req"`
+	Req     *Request   `json:"req"`
+	Options []*Setting `json:"options,omitempty"`
+	// Thumbnail is an HTTPS URL or an inline JPEG, PNG or WebP data URL.
+	Thumbnail string `json:"thumbnail,omitempty"`
 }
 
 // Options for download
@@ -199,6 +314,13 @@ func ParseOptExtra[E any](opts *Options) error {
 	return nil
 }
 
+// ResolveTask keeps preview routing separate from the persisted file request.
+type ResolveTask struct {
+	SupportsLazyFiles bool     `json:"-"`
+	ID                string   `json:"id,omitempty"`
+	Req               *Request `json:"req"`
+}
+
 type CreateTaskBatch struct {
 	Reqs      []*CreateTaskBatchItem `json:"reqs"`
 	Opts      *Options               `json:"opts"`
@@ -227,6 +349,7 @@ type DownloaderStoreConfig struct {
 	AutoTorrent                *AutoTorrentConfig     `json:"autoTorrent"`                // AutoTorrent is the auto torrent task creation configuration
 	Archive                    *ArchiveConfig         `json:"archive"`                    // Archive is the archive extraction configuration
 	Categories                 []*DownloadCategory    `json:"categories"`                 // Categories is the download directory category configuration
+	HTTPHeaderRules            []*HTTPHeaderRule      `json:"httpHeaderRules"`            // HTTPHeaderRules adds custom HTTP headers to matching HTTP/HTTPS download requests
 	AutoCategorize             *bool                  `json:"autoCategorize,omitempty"`   // AutoCategorize routes downloads to category directories by file extension; unset defaults to disabled
 	API                        *APIServerConfig       `json:"api"`                        // API is the optional REST server configuration
 	AutoStartTasks             bool                   `json:"autoStartTasks"`             // AutoStartTasks continues all unfinished tasks when the backend starts
@@ -380,6 +503,9 @@ func (cfg *DownloaderStoreConfig) Merge(beforeCfg *DownloaderStoreConfig) *Downl
 	if cfg.Categories == nil {
 		cfg.Categories = beforeCfg.Categories
 	}
+	if cfg.HTTPHeaderRules == nil {
+		cfg.HTTPHeaderRules = beforeCfg.HTTPHeaderRules
+	}
 	if cfg.AutoCategorize == nil {
 		cfg.AutoCategorize = beforeCfg.AutoCategorize
 	}
@@ -457,12 +583,12 @@ func (cfg *DownloaderProxyConfig) ToHandler() func(r *http.Request) (*url.URL, e
 	}
 	if cfg.System {
 		safeProxyReloadConf()
-		return ieproxy.GetProxyFunc()
+		return util.BypassLoopback(ieproxy.GetProxyFunc())
 	}
 	if cfg.Scheme == "" || cfg.Host == "" {
 		return nil
 	}
-	return http.ProxyURL(util.BuildProxyUrl(cfg.Scheme, cfg.Host, cfg.Usr, cfg.Pwd))
+	return util.BypassLoopback(http.ProxyURL(util.BuildProxyUrl(cfg.Scheme, cfg.Host, cfg.Usr, cfg.Pwd)))
 }
 
 // ToUrl returns the proxy url, just for git clone

@@ -94,18 +94,26 @@ Sau khi cài đặt, dùng mã định danh vừa nhận để gọi `get_extens
 
 ### 🛠️ Công cụ dòng lệnh
 
-Tải tệp `gopeed-cli-v<version>-<platform>-<arch>.zip` từ GitHub Releases, giải nén rồi chạy `gopeed` (trên Windows là `gopeed.exe`). Máy Mac Intel dùng `macos-amd64`, còn Apple Silicon dùng `macos-arm64`.
+Dùng Gopeed để tải tệp hoặc xem trước danh sách tệp từ một liên kết ngay trong terminal.
+
+Tải bản `gopeed-cli-*.zip` phù hợp với hệ thống của bạn từ [GitHub Releases](https://github.com/GopeedLab/gopeed/releases), giải nén rồi thêm thư mục chứa `gopeed` (`gopeed.exe` trên Windows) vào `PATH`.
 
 ```sh
-gopeed -D ./downloads https://example.com/demo.zip
-gopeed resolve --extension ./my-extension https://example.com/page
-gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
+# Tải về thư mục hiện tại
+gopeed https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Chọn thư mục lưu tệp
+gopeed -D ./downloads https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Dùng tối đa 32 kết nối HTTP
+gopeed -C 32 https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Xem danh sách tệp mà không tải xuống
+gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# Xem trợ giúp
+gopeed --help
 ```
-
-Khi tải, CLI hiển thị tiến trình. Dùng `resolve` để xem trước danh sách tệp. Truyền thư mục chứa `manifest.json` vào `--extension`. Thêm `--format json` để lấy kết quả phân tích hoặc đường dẫn và kích thước của các tệp đã tải.
-
-Dùng `--proxy http://127.0.0.1:7890` để đặt proxy cho cả quá trình phân tích và tải xuống. Tiện ích cần WebView có thể kết nối dịch vụ bên ngoài qua `--webview-provider rpc`. Chạy `gopeed --help` để xem các tùy chọn.
 
 ## 📱 WeChat Official Account
 

@@ -896,3 +896,34 @@ func TestRegistryHTTPErrorStatuses(t *testing.T) {
 		t.Fatal("revoked source should not be usable")
 	}
 }
+
+func TestPinDelaysUnclaimedExpiration(t *testing.T) {
+	r := NewRegistry(t.TempDir())
+	defer r.Close()
+	session := newCountingSession()
+	raw, err := r.CreateOpener(func(context.Context, OpenRequest) (io.ReadCloser, error) {
+		return io.NopCloser(strings.NewReader("abc")), nil
+	}, &CreateOptions{Size: 3, Range: true, Session: session})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := r.get(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := r.Pin(raw), r.Pin(raw)
+	if first == nil || second == nil {
+		t.Fatal("failed to pin")
+	}
+	src.unclaimed.Stop()
+	r.expireUnclaimed(src)
+	first()
+	first()
+	if !r.IsURL(raw) || session.RefCount() != 1 {
+		t.Fatal("lost source between requests")
+	}
+	second()
+	if r.IsURL(raw) || session.RefCount() != 0 || r.Pin(raw) != nil {
+		t.Fatal("expired source leaked")
+	}
+}

@@ -11,17 +11,9 @@ import (
 	"github.com/GopeedLab/gopeed/cmd/gopeed/internal/printer"
 )
 
-func TestHostEvalFileAndRPCSelection(t *testing.T) {
-	dir := t.TempDir()
-	t.Chdir(dir)
-	file := filepath.Join(dir, "probe with spaces.js")
-	if err := os.WriteFile(file, []byte("({value: 42})"), 0600); err != nil {
+func TestHostRPCSelection(t *testing.T) {
+	if _, err := newExtensionWebViewProvider(webViewConfig{provider: "rpc", network: "tcp", address: "127.0.0.1:1"}); err != nil {
 		t.Fatal(err)
-	}
-	var stdout, stderr bytes.Buffer
-	args := []string{"ext", "eval", "--webview-provider", "rpc", "--webview-network", "tcp", "--webview-address", "127.0.0.1:1", "--format", "json", file}
-	if code := runCLI(args, &stdout, &stderr, printer.Builtins()); code != 0 || strings.TrimSpace(stdout.String()) != "{\"value\":42}" {
-		t.Fatalf("code=%d response=%q diagnostics=%q", code, stdout.String(), stderr.String())
 	}
 	rpc, err := resolveRPCConfig(webViewConfig{token: "test"})
 	if err != nil || rpc.Network != "unix" || filepath.Base(rpc.Address) != "gopeed_webview.sock" || rpc.Token != "test" {
@@ -55,6 +47,30 @@ func TestHostRequestOverrides(t *testing.T) {
 	}
 }
 
+func TestHostMultipleSettings(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	manifest := `{"name":"lists","title":"lists","version":"1","scripts":[{"event":"onResolve","match":{"urls":["*://example.org/*"]},"entry":"index.js"}],"settings":[{"name":"tracks","type":"number","multiple":true,"options":[{"value":0},{"value":2}]},{"name":"name","type":"string"}]}`
+	script := `gopeed.events.onResolve(ctx=>{const {name,tracks}=gopeed.settings;ctx.res={name:typeof name+"-"+typeof tracks[0]+"-"+tracks.join("-"),files:[{name:"file",req:{url:ctx.req.url}}]}})`
+	for name, data := range map[string]string{"manifest.json": manifest, "index.js": script} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, value := range []string{"[0,2]", "0,2", "[0,3]"} {
+		var out, diag bytes.Buffer
+		args := []string{"resolve", "--format=json", "--extension", dir, "--setting", "tracks=" + value, "--setting", "name=[1,2]", "--", "https://example.org/test"}
+		code := runCLI(args, &out, &diag, printer.Builtins())
+		if value == "[0,2]" {
+			if code != 0 || !strings.Contains(out.String(), "string-number-0-2") {
+				t.Fatalf("%d %s %s", code, out.String(), diag.String())
+			}
+		} else if code == 0 {
+			t.Fatalf("invalid override %s accepted", value)
+		}
+	}
+}
+
 func TestHostDiagnostics(t *testing.T) {
 	t.Chdir(t.TempDir())
 	for _, tc := range []struct {
@@ -62,9 +78,8 @@ func TestHostDiagnostics(t *testing.T) {
 		code    int
 		message string
 	}{
-		{[]string{"ext", "eval", "--webview-provider", "other", "-e", "true"}, 1, "unsupported webview provider"},
-		{[]string{"ext", "eval", "--webview-provider", "rpc", "--webview-network", "tcp", "-e", "true"}, 1, "both network and address"},
-		{[]string{"ext", "eval", "-e", "true", "file.js"}, 2, "either an inline script or a file"},
+		{[]string{"resolve", "--webview-provider", "other", "url"}, 1, "unsupported webview provider"},
+		{[]string{"resolve", "--webview-provider", "rpc", "--webview-network", "tcp", "url"}, 1, "both network and address"},
 		{[]string{"resolve", "--setting", "x=1", "url"}, 2, "--setting requires --extension"},
 		{[]string{"resolve", "--extension", "missing", "url"}, 1, "manifest.json"},
 	} {

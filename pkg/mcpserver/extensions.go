@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
+	restmodel "github.com/GopeedLab/gopeed/pkg/rest/model"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -92,7 +93,9 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 		if err != nil {
 			return nil, nil, err
 		}
-		if !in.IncludeSettingValues {
+		if in.IncludeSettingValues {
+			ext = restmodel.MaskExtensionPasswordSettings(ext)
+		} else {
 			for _, setting := range ext.Settings {
 				setting.Value = nil
 			}
@@ -149,11 +152,12 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 
 	settingsSchema := toolInputSchema[extensionSettingsInput](nil)
 	settingsSchema.Properties["settings"] = &jsonschema.Schema{Type: "object", MinProperties: new(1),
-		AdditionalProperties: &jsonschema.Schema{Types: []string{"string", "number", "boolean", "null"}}}
+		AdditionalProperties: &jsonschema.Schema{Types: []string{"string", "number", "boolean", "null", "array"},
+			Items: &jsonschema.Schema{Types: []string{"string", "number"}}}}
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "update_extension_settings",
 		Title:       "Update extension settings",
-		Description: "Change selected settings declared by the extension. Use get_extension to discover names and types. A null clears the value.",
+		Description: "Change selected settings declared by the extension. Use get_extension to discover names and types. For multiple settings supply an array of distinct declared values. A null clears an optional value.",
 		InputSchema: settingsSchema,
 		Annotations: writeLocal,
 	}, func(_ context.Context, _ *mcp.CallToolRequest, in *extensionSettingsInput) (*mcp.CallToolResult, *extensionID, error) {
@@ -164,7 +168,7 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 		if err := validateExtensionSettings(ext.Settings, in.Settings); err != nil {
 			return nil, nil, err
 		}
-		if err := d.UpdateExtensionSettings(in.Identity, in.Settings); err != nil {
+		if err := d.UpdateExtensionSettings(in.Identity, restmodel.FilterMaskedExtensionSettings(ext, in.Settings)); err != nil {
 			return nil, nil, err
 		}
 		return nil, &in.extensionID, nil
@@ -219,15 +223,20 @@ func registerExtensionTools(server *mcp.Server, d *download.Downloader) {
 }
 
 func validateExtensionSettings(definitions []*download.Setting, changes map[string]any) error {
-	types := make(map[string]download.SettingType, len(definitions))
+	fields := make(map[string]*download.Setting, len(definitions))
 	for _, setting := range definitions {
-		types[setting.Name] = setting.Type
+		fields[setting.Name] = setting
 	}
 	for key, value := range changes {
-		want, ok := types[key]
+		field, ok := fields[key]
 		if !ok {
 			return fmt.Errorf("unknown extension setting %q", key)
 		}
+		if field.Multiple {
+			// The downloader validates the entire selection against the current manifest.
+			continue
+		}
+		want := field.Type
 		var got download.SettingType
 		switch value.(type) {
 		case nil:
@@ -239,7 +248,7 @@ func validateExtensionSettings(definitions []*download.Setting, changes map[stri
 		case bool:
 			got = download.SettingTypeBoolean
 		}
-		if want != got {
+		if want != got && !(want == download.SettingTypePassword && got == download.SettingTypeString) {
 			return fmt.Errorf("setting %q requires a %s", key, want)
 		}
 	}

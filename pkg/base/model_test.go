@@ -2,6 +2,9 @@ package base
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -675,5 +678,65 @@ func TestDownloaderStoreConfig_Merge(t *testing.T) {
 				t.Errorf("Merge() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestProxyHandlersBypassLoopback(t *testing.T) {
+	const proxy = "proxy.example:8080"
+	for name, handler := range map[string]func(*http.Request) (*url.URL, error){
+		"global": (&DownloaderProxyConfig{Enable: true, Scheme: "http", Host: proxy}).ToHandler(),
+		"task":   (&RequestProxy{Mode: RequestProxyModeCustom, Scheme: "socks5", Host: proxy}).ToHandler(),
+		"system": (&DownloaderProxyConfig{Enable: true, System: true}).ToHandler(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, host := range []string{"localhost", "LOCALHOST.:8080", "127.0.0.1:1234", "127.15.0.9", "[::1]:444", "[::ffff:127.0.0.2]"} {
+				req, err := http.NewRequest("GET", "https://"+host+"/file", nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, err := handler(req); err != nil || got != nil {
+					t.Errorf("expected direct connection to %s, got %v, %v", host, got, err)
+				}
+			}
+			if name == "system" {
+				return
+			} // Non-local system proxy rules depend on the host.
+			for _, host := range []string{"192.168.1.1", "10.0.0.1", "[fd00::1]", "localhost.example", "127.0.0.1.example", "example.org"} {
+				req, err := http.NewRequest("GET", "http://"+host, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got, err := handler(req); err != nil || got == nil || got.Host != proxy {
+					t.Errorf("expected configured proxy for %s, got %v, %v", host, got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestProxyRedirectToLoopback(t *testing.T) {
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer local.Close()
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Hostname() != "media.invalid" {
+			t.Errorf("unexpected proxy destination %v", r.URL)
+			w.WriteHeader(500)
+			return
+		}
+		http.Redirect(w, r, local.URL, http.StatusFound)
+	}))
+	defer proxy.Close()
+	cfg := DownloaderProxyConfig{Enable: true, Scheme: "http", Host: proxy.Listener.Addr().String()}
+	client := &http.Client{Transport: &http.Transport{Proxy: cfg.ToHandler()}}
+	defer client.CloseIdleConnections()
+	resp, err := client.Get("http://media.invalid/video")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent {
+		t.Fatal(resp.Status)
 	}
 }

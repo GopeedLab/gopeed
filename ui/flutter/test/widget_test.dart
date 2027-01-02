@@ -1651,10 +1651,14 @@ void main() {
       matching: find.byType(shad.Switch),
     );
 
+    await tester.ensureVisible(settingSwitch('Extract Archives Automatically'));
+    await tester.pumpAndSettle();
     await tester.tap(settingSwitch('Extract Archives Automatically'));
     await tester.pumpAndSettle();
     expect(find.text('Delete Archives After Extraction'), findsNothing);
 
+    await tester.ensureVisible(settingSwitch('Auto create BT tasks from .torrent files'));
+    await tester.pumpAndSettle();
     await tester.tap(settingSwitch('Auto create BT tasks from .torrent files'));
     await tester.pumpAndSettle();
     expect(find.text('Delete .torrent file after BT task creation'), findsOneWidget);
@@ -1816,6 +1820,9 @@ void main() {
       find.descendant(of: httpBlock, matching: find.textContaining('Each connection retries on its own.')),
       findsOneWidget,
     );
+    expect(find.text('Keep retrying'), findsOneWidget);
+    final retryDescription = find.text('Automatically retry even if all connections fail.');
+    expect(retryDescription, findsOneWidget);
     expect(tester.widget<AppTextField>(maxRetries).controller!.text, '5');
 
     await tester.ensureVisible(maxRetries);
@@ -1833,6 +1840,8 @@ void main() {
     expect(http().toJson(), isNot(contains('unlimitedRetries')));
     expect(http().toJson(), isNot(contains('maxRetryDelaySeconds')));
     expect(maxRetries, findsNothing);
+    expect(retryDescription, findsOneWidget);
+    expect(find.textContaining('Each connection retries on its own.'), findsNothing);
 
     final connections = find.byKey(const ValueKey('http-connections-input'));
     await tester.ensureVisible(connections);
@@ -2136,6 +2145,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('an API config change keeps text being typed in other settings', (WidgetTester tester) async {
+    await _setTestSize(tester, const Size(1024, 900));
+    final settingsController = ProxySettingsController();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appRuntimeControllerProvider.overrideWith(FakeRuntimeController.new),
+          appPlatformControllerProvider.overrideWith(FakePlatformController.new),
+          settingsControllerProvider.overrideWith(() => settingsController),
+        ],
+        child: const _SettingsTestApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+
+    final proxyPort = find.byKey(const ValueKey('proxy-port-input'));
+    await tester.enterText(proxyPort, '3128');
+    final config = DownloaderConfig.fromJson(settingsController.state.requireValue.config.toJson())..api.enable = true;
+    settingsController.state = AsyncValue.data(SettingsState(config: config));
+    await tester.pump();
+
+    expect(tester.widget<shad.TextField>(proxyPort).controller!.text, '3128');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(settingsController.state.requireValue.config.proxy.host, 'proxy.example.com:3128');
+  });
+
   testWidgets('proxy and API TCP addresses use separate host and port inputs', (WidgetTester tester) async {
     await _setTestSize(tester, const Size(1024, 900));
     final settingsController = ProxySettingsController();
@@ -2262,6 +2299,18 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mcp-agent-claude-code')));
     await tester.pumpAndSettle();
     expect(find.textContaining('claude mcp add --transport http'), findsOneWidget);
+    final atomCodeButton = find.byKey(const ValueKey('mcp-agent-atomcode'));
+    await tester.ensureVisible(atomCodeButton);
+    await tester.tap(atomCodeButton);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Bearer ••••••••'), findsOneWidget);
+    await tester.tap(copySnippet);
+    await tester.pump();
+    expect(
+      clipboardText,
+      'atomcode mcp add --transport http --scope user gopeed http://192.168.1.20:4321/mcp \\\n'
+      "  --header 'Authorization: Bearer token'",
+    );
     await tester.tap(find.byKey(const ValueKey('close-mcp-agent-setup')));
     await tester.pumpAndSettle();
 
@@ -2516,6 +2565,7 @@ void main() {
     expect(find.byKey(const ValueKey('mcp-agent-zcode')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-deepseek-harness')), findsOneWidget);
     expect(find.byKey(const ValueKey('mcp-agent-pi')), findsOneWidget);
+    expect(find.byKey(const ValueKey('mcp-agent-atomcode')), findsOneWidget);
     expect(find.byTooltip('DeepSeek Harness'), findsOneWidget);
     expect(find.text('Codex · MCP'), findsOneWidget);
     expect(find.text('Cursor'), findsNothing);
@@ -3631,7 +3681,7 @@ void main() {
         materialTheme: AppTheme.materialLight(),
         home: _singleResolveTree(
           files: [
-            FileInfo(path: '', name: 'root.txt', size: 1),
+            FileInfo(path: '', name: 'root.txt', size: -1),
             FileInfo(path: 'folder', name: 'first.txt', size: 2),
             FileInfo(path: 'folder/nested', name: 'second.txt', size: 3),
             FileInfo(path: 'folder/nested/deeper', name: 'third.txt', size: 4),
@@ -3643,6 +3693,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('root.txt'), findsOneWidget);
+    expect(find.byKey(const ValueKey('resolve-tree-selected-size')), findsNothing);
+    expect(find.text('Unknown size'), findsNothing);
     expect(find.text('first.txt'), findsOneWidget);
     expect(find.text('nested'), findsOneWidget);
     expect(find.text('second.txt'), findsNothing);
@@ -3682,9 +3734,9 @@ void main() {
           padding: const EdgeInsets.all(24),
           child: _singleResolveTree(
             files: [
-              FileInfo(path: 'videos', name: 'clip.mp4', size: 0),
-              FileInfo(path: 'docs', name: 'notes.txt', size: 0),
-              FileInfo(path: 'docs', name: 'manual.pdf', size: 0),
+              FileInfo(path: 'videos', name: 'clip.mp4', size: 345673891234),
+              FileInfo(path: 'docs', name: 'notes.txt', size: 345673891234),
+              FileInfo(path: 'docs', name: 'manual.pdf', size: 345673891234),
             ],
             initialSelection: const [0, 1, 2],
             onSelectionChanged: (values) => selected = values,
@@ -3721,7 +3773,7 @@ void main() {
     expect(find.byKey(const ValueKey('resolve-tree-expand-toggle')), findsOneWidget);
     expect(find.byType(shad.OutlinedContainer), findsOneWidget);
     expect(find.text('clip.mp4'), findsOneWidget);
-    expect(find.text('Unknown size'), findsOneWidget);
+    expect(find.text('Unknown size'), findsNothing);
     expect(tester.widget<Text>(find.text('clip.mp4')).style?.color, AppPalette.light.textPrimary);
     final baselines = tester
         .widgetList<Baseline>(
@@ -3802,7 +3854,7 @@ void main() {
     expect(find.text('clip.mp4'), findsOneWidget);
     expect(selected, [0, 1, 2]);
 
-    tester.view.physicalSize = const Size(280, 620);
+    tester.view.physicalSize = const Size(246, 620);
     await tester.pumpAndSettle();
     expect(
       tester.getRect(find.byKey(const ValueKey('resolve-tree-selection-stats'))).top,
@@ -3863,8 +3915,10 @@ void main() {
     expect(selected, isEmpty);
   });
 
+  // Keep more than 720 logical pixels after padding to exercise the desktop
+  // name-only scrollbar. Narrow layouts scroll the entire tree by default.
   testWidgets('file name area scrolls horizontally while the trailing column stays fixed', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(420, 420));
+    await _setTestSize(tester, const Size(820, 420));
     const longName =
         'this-is-a-very-long-file-name-that-needs-horizontal-scrolling-to-be-read-completely.archive.tar.gz';
     await tester.pumpWidget(
@@ -3892,7 +3946,11 @@ void main() {
     final scrollable = find.descendant(of: horizontalScroll, matching: find.byType(Scrollable));
     final position = tester.state<ScrollableState>(scrollable).position;
     expect(position.maxScrollExtent, greaterThan(0));
-    final nameLeftBefore = tester.getRect(find.text(longName)).left;
+    final shortened = find.byWidgetPredicate((widget) =>
+        widget is Text && (widget.data?.startsWith('this-') ?? false) &&
+        widget.data!.contains('…') && widget.data!.endsWith('.gz'));
+    expect(shortened, findsOneWidget);
+    final nameLeftBefore = tester.getRect(shortened).left;
     final trailingLeftBefore = tester.getRect(trailing).left;
 
     await tester.drag(find.byKey(const ValueKey('resolve-tree-horizontal-scrollbar')), const Offset(-120, 0));
@@ -3918,7 +3976,7 @@ void main() {
   });
 
   testWidgets('file name scrollbar stays hidden when measured labels fit', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(420, 420));
+    await _setTestSize(tester, const Size(820, 420));
     const shortName = 'short.zip';
     await tester.pumpWidget(
       shad.ShadcnApp(
@@ -3943,7 +4001,7 @@ void main() {
   });
 
   testWidgets('virtual tree lazily builds large file lists', (WidgetTester tester) async {
-    await _setTestSize(tester, const Size(760, 620));
+    await _setTestSize(tester, const Size(820, 620));
     final files = List.generate(
       1200,
       (index) => FileInfo(path: 'folder-${index ~/ 100}', name: 'file-$index.bin', size: index),

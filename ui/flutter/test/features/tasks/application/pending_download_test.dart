@@ -34,14 +34,69 @@ PendingDownload source(String id, {String name = 'bundle', String rid = '', int 
 GopeedService service(CapabilityRegistry registry) => GopeedService(LocalCapabilityInvoker(registry));
 
 void main() {
-  test('browser capture label reaches resolved member requests', () {
-    final captured = source('browser');
-    captured.request.labels = {Request.browserCaptureLabel: 'session-id'};
-    expect(
-      captured.creationItems().map((item) => item.req!.labels?[Request.browserCaptureLabel]),
-      everyElement('session-id'),
-    );
-    expect(source('manual').creationItems().every((item) => item.req!.labels == null), isTrue);
+  test('dynamic preview confirms effective values and preserves browser and extension identity', () async {
+    final pending = source('dynamic', count: 1);
+    final result = pending.result!..previewId = 'session';
+    result.res.files.first.req!
+      ..browser = RequestBrowser(anchor: AnchorRef(id: 'card'))
+      ..extension = RequestExtension(identity: 'provider', fallback: false, options: {'quality': 720});
+    pending.result = null;
+    var released = false;
+    final registry = CapabilityRegistry(createAppCapabilityCodecs())
+      ..bind(GopeedMethods.resolve, (_) => result)
+      ..bind(GopeedMethods.updateResolveOptions, (input) {
+        expect(input['previewId'], 'session');
+        expect(input['files'], [
+          {
+            'index': 0,
+            'overrides': {'audio': true},
+          },
+        ]);
+        return <String, dynamic>{
+          'files': [
+            <String, dynamic>{
+              'index': 0,
+              'name': 'clip.m4a',
+              'size': 123,
+              'options': [
+                <String, dynamic>{'name': 'audio', 'title': 'Audio', 'type': 'boolean', 'value': true},
+              ],
+            },
+          ],
+        };
+      })
+      ..bind(GopeedMethods.releasePreview, (id) {
+        expect(id, 'session');
+        released = true;
+        return const RpcUnit();
+      });
+    final api = service(registry);
+    await pending.resolve(api);
+    pending.downloadOptions.overrides[0] = {'audio': true};
+    final refresh = pending.refreshOptions(api);
+    expect(pending.invalidSelection, isTrue);
+    await refresh;
+    expect(pending.previewError, isNull);
+    final item = pending.creationItems().single;
+    expect(item.opts!.name, 'clip.m4a');
+    expect(item.req!.extension!.options, {'audio': true});
+    expect(item.req!.extension!.identity, 'provider');
+    expect(item.req!.extension!.fallback, isFalse);
+    expect(item.req!.browser!.anchor!.id, 'card');
+    await pending.cancel(api);
+    expect(released, isTrue);
+  });
+
+  test('resolved members clone requests and preserve unrelated request labels', () {
+    final pending = source('manual');
+    pending.request.labels = const {'source': 'browser-extension'};
+    pending.files[0].req = Request(url: 'https://example.com/manual/0', labels: const {'mediaKind': 'video'});
+    pending.files[1].req = null;
+    final items = pending.creationItems();
+    expect(items, hasLength(2));
+    expect(items.first.req!.labels, const {'mediaKind': 'video'});
+    expect(items.last.req!.labels, const {'source': 'browser-extension'});
+    expect(identical(items.last.req, pending.request), isFalse);
   });
 
   test('one named extension group and all independent sources produce exactly two batches', () {

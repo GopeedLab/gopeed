@@ -40,6 +40,36 @@ void main() {
     expect((createBody['opts'] as Map<String, dynamic>)['selectFiles'], [1]);
   });
 
+  test('resolve targets one extension with an optional browser action', () async {
+    final transport = _RecordingTransport();
+    api.setTransportForTesting(transport);
+    final task = ResolveTask(
+      req: Request(
+        url: 'https://example.org/watch/1',
+        extension: RequestExtension(identity: 'demo'),
+      ),
+      id: 'preview',
+    );
+    await api.resolve(task);
+    final directed = transport.data as Map<String, dynamic>;
+    expect(directed['req']['extension']['identity'], 'demo');
+    expect(directed['id'], 'preview');
+    expect(directed, isNot(contains('anchor')));
+
+    expect(directed, isNot(contains('fallback')));
+    task.req!.extension!.fallback = false;
+    task.req!.browser = RequestBrowser(anchor: AnchorRef(id: 'card'));
+    await api.resolve(task);
+    final clicked = transport.data as Map<String, dynamic>;
+    expect(clicked, isNot(contains('anchor')));
+    expect(clicked['req']['extension']['fallback'], isFalse);
+    expect(clicked['req']['browser']['anchor'], {'id': 'card'});
+    final parsed = ResolveTask.fromJson(clicked);
+    expect(parsed.req!.browser!.anchor!.id, 'card');
+    expect(parsed.req!.extension!.fallback, isFalse);
+    expect(parsed.req!.url, task.req!.url);
+  });
+
   test('batch sends rid and options and decodes the unified response in both modes', () async {
     for (final grouped in [false, true]) {
       final transport = _RecordingTransport();

@@ -180,6 +180,28 @@ func TestFetcherE2E_MasterTS(t *testing.T) {
 	}
 }
 
+func TestFetcherE2E_TimestampSegmentNames(t *testing.T) {
+	names := []string{"2024-01-01T10:00:00.ts", "2024-01-01T10:00:04.ts"}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/live/index.m3u8", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("#EXTM3U\n#EXTINF:4,\n" + names[0] + "\n#EXTINF:4,\n" + names[1] + "\n#EXT-X-ENDLIST\n"))
+	})
+	for _, name := range names {
+		mux.HandleFunc("/live/"+name, func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(name))
+		})
+	}
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	f := newTestFetcher(t, testConfig())
+	mustResolve(t, f, server.URL+"/live/index.m3u8", "")
+	mustRun(t, f)
+	if got, want := string(readOutput(t, f)), strings.Join(names, ""); got != want {
+		t.Errorf("merged output = %q, want %q", got, want)
+	}
+}
+
 func TestFetcherE2E_RefererEnforced(t *testing.T) {
 	page := "https://player.example.com/watch/123"
 	var playlist strings.Builder
@@ -313,6 +335,58 @@ func TestFetcherE2E_ByteRange(t *testing.T) {
 	mustRun(t, f)
 	if !bytes.Equal(readOutput(t, f), data) {
 		t.Errorf("byterange merge mismatch: %q", readOutput(t, f))
+	}
+}
+
+func TestFetcherE2E_FMP4MapByteRange(t *testing.T) {
+	data := []byte("INITHEADER0123456789ABCDEFGHIJ") // 10-byte init + two 10-byte segments = 30 bytes
+	var headRequests atomic.Int64
+	mux := http.NewServeMux()
+	mux.HandleFunc("/video.m3u8", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("#EXTM3U\n" +
+			"#EXT-X-VERSION:7\n" +
+			"#EXT-X-MAP:URI=\"media.mp4\",BYTERANGE=\"10@0\"\n" +
+			"#EXTINF:4.0,\n" +
+			"#EXT-X-BYTERANGE:10@10\nmedia.mp4\n" +
+			"#EXTINF:4.0,\n" +
+			"#EXT-X-BYTERANGE:10@20\nmedia.mp4\n" +
+			"#EXT-X-ENDLIST\n"))
+	})
+	mux.HandleFunc("/media.mp4", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			headRequests.Add(1)
+			w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		rng := r.Header.Get("Range")
+		var start, end int
+		fmt.Sscanf(rng, "bytes=%d-%d", &start, &end)
+		w.Header().Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", start, end, len(data)))
+		w.WriteHeader(http.StatusPartialContent)
+		w.Write(data[start : end+1])
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	for _, prefetch := range []bool{false, true} {
+		t.Run(fmt.Sprintf("prefetch=%v", prefetch), func(t *testing.T) {
+			headRequests.Store(0)
+			cfg := testConfig()
+			cfg.PrefetchContentLength = prefetch
+			f := newTestFetcher(t, cfg)
+			mustResolve(t, f, server.URL+"/video.m3u8", "")
+			if headRequests.Load() != 0 {
+				t.Errorf("unexpected HEAD requests for byterange map: %d", headRequests.Load())
+			}
+			if f.meta.Res.Size != int64(len(data)) {
+				t.Fatalf("resolved size = %d, want %d", f.meta.Res.Size, len(data))
+			}
+			mustRun(t, f)
+			if !bytes.Equal(readOutput(t, f), data) {
+				t.Errorf("merged output mismatch: %q", readOutput(t, f))
+			}
+		})
 	}
 }
 

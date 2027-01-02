@@ -13,10 +13,11 @@ import (
 	"testing"
 
 	"github.com/GopeedLab/gopeed/pkg/download"
+	restmodel "github.com/GopeedLab/gopeed/pkg/rest/model"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func extensionSession(t *testing.T) *mcp.ClientSession {
+func extensionSessionWithDownloader(t *testing.T) (*mcp.ClientSession, *download.Downloader) {
 	t.Helper()
 	d := download.NewDownloader(&download.DownloaderConfig{Storage: download.NewMemStorage(), StorageDir: t.TempDir()})
 	if err := d.Setup(); err != nil {
@@ -31,6 +32,12 @@ func extensionSession(t *testing.T) *mcp.ClientSession {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { session.Close() })
+	return session, d
+}
+
+func extensionSession(t *testing.T) *mcp.ClientSession {
+	t.Helper()
+	session, _ := extensionSessionWithDownloader(t)
 	return session
 }
 
@@ -44,6 +51,31 @@ func extensionTool(t *testing.T, session *mcp.ClientSession, name string, args a
 		t.Fatalf("%s: %v", name, res.Content[0])
 	}
 	return res.StructuredContent.(map[string]any)
+}
+
+func TestMCPExtensionMultipleSettings(t *testing.T) {
+	session := extensionSession(t)
+	dir := t.TempDir()
+	manifest := `{"name":"choices","title":"Choices","version":"1.0.0","settings":[{"name":"tracks","title":"Tracks","type":"number","multiple":true,"options":[{"label":"First","value":0},{"label":"Second","value":1}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0600); err != nil {
+		t.Fatal(err)
+	}
+	extensionTool(t, session, "install_extension", map[string]any{"path": dir})
+	args := func(v any) map[string]any {
+		return map[string]any{"identity": "choices", "settings": map[string]any{"tracks": v}}
+	}
+	extensionTool(t, session, "update_extension_settings", args([]int{0, 1}))
+	for _, v := range []any{1, []int{0, 0}, []int{2}, []string{"0"}} {
+		result, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "update_extension_settings", Arguments: args(v)})
+		if err != nil || !result.IsError {
+			t.Fatalf("invalid selection %v: %v %v", v, result, err)
+		}
+	}
+	detail := extensionTool(t, session, "get_extension", map[string]any{"identity": "choices", "includeSettingValues": true})
+	field := detail["settings"].([]any)[0].(map[string]any)
+	if field["multiple"] != true || fmt.Sprint(field["value"]) != "[0 1]" {
+		t.Fatal(field)
+	}
 }
 
 func TestMCPExtensionLifecycle(t *testing.T) {
@@ -134,6 +166,106 @@ func TestMCPExtensionLifecycle(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(newDir, "manifest.json")); err != nil {
 		t.Fatal("development source after uninstall:", err)
+	}
+}
+
+func TestMCPExtensionPasswordSettingMasking(t *testing.T) {
+	session, d := extensionSessionWithDownloader(t)
+	dir := t.TempDir()
+	manifest := `{
+  "name": "mcp-password-settings-test",
+  "title": "MCP password settings test",
+  "version": "0.0.1",
+  "settings": [
+    {"name": "token", "title": "Token", "type": "password", "value": "initial-secret"},
+    {"name": "plain", "title": "Plain", "type": "string", "value": "plain-default"}
+  ]
+}`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	call := func(name string, args any) map[string]any {
+		t.Helper()
+		return extensionTool(t, session, name, args)
+	}
+	id := call("install_extension", map[string]any{"path": dir})
+	identity := id["identity"].(string)
+	settingValue := func(settings []*download.Setting, name string) any {
+		for _, setting := range settings {
+			if setting.Name == name {
+				return setting.Value
+			}
+		}
+		t.Fatalf("setting %q not found", name)
+		return nil
+	}
+	settingFromDetail := func(detail map[string]any, name string) any {
+		for _, raw := range detail["settings"].([]any) {
+			setting := raw.(map[string]any)
+			if setting["name"] == name {
+				return setting["value"]
+			}
+		}
+		t.Fatalf("setting %q not found", name)
+		return nil
+	}
+
+	withoutValues := call("get_extension", id)
+	if got := settingFromDetail(withoutValues, "token"); got != nil {
+		t.Fatalf("get_extension default token value = %v, want nil", got)
+	}
+	if got := settingFromDetail(withoutValues, "plain"); got != nil {
+		t.Fatalf("get_extension default plain value = %v, want nil", got)
+	}
+
+	withValues := map[string]any{"identity": identity, "includeSettingValues": true}
+	mcpDetail := call("get_extension", withValues)
+	if got := settingFromDetail(mcpDetail, "token"); got != restmodel.ExtensionPasswordMask {
+		t.Fatalf("get_extension token value = %v, want mask", got)
+	}
+	if got := settingFromDetail(mcpDetail, "plain"); got != "plain-default" {
+		t.Fatalf("get_extension plain value = %v, want plain-default", got)
+	}
+	stored, err := d.GetExtension(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settingValue(stored.Settings, "token"); got != "initial-secret" {
+		t.Fatalf("stored password value = %v, want initial-secret", got)
+	}
+
+	call("update_extension_settings", map[string]any{
+		"identity": identity,
+		"settings": map[string]any{"token": restmodel.ExtensionPasswordMask, "plain": "updated"},
+	})
+	stored, err = d.GetExtension(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settingValue(stored.Settings, "token"); got != "initial-secret" {
+		t.Fatalf("masked update password value = %v, want initial-secret", got)
+	}
+	if got := settingValue(stored.Settings, "plain"); got != "updated" {
+		t.Fatalf("plain value after masked update = %v, want updated", got)
+	}
+
+	call("update_extension_settings", map[string]any{
+		"identity": identity,
+		"settings": map[string]any{"token": "new-secret"},
+	})
+	stored, err = d.GetExtension(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := settingValue(stored.Settings, "token"); got != "new-secret" {
+		t.Fatalf("updated password value = %v, want new-secret", got)
+	}
+	mcpDetail = call("get_extension", withValues)
+	if got := settingFromDetail(mcpDetail, "token"); got != restmodel.ExtensionPasswordMask {
+		t.Fatalf("get_extension token value after update = %v, want mask", got)
+	}
+	if got := settingFromDetail(mcpDetail, "plain"); got != "updated" {
+		t.Fatalf("get_extension plain value after update = %v, want updated", got)
 	}
 }
 

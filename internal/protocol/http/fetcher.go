@@ -387,6 +387,7 @@ type Fetcher struct {
 	file                 targetFile
 	fileMu               sync.Mutex
 	redirectURL          string
+	redirectNoReferer    bool
 	redirectLock         sync.Mutex
 	ifRange              string
 	rangeReprobeEligible bool
@@ -621,7 +622,7 @@ func (f *Fetcher) Resolve(req *base.Request) (resultErr error) {
 	f.meta.Res = res
 
 	// Save redirect URL for later connections
-	f.redirectURL = resp.Request.URL.String()
+	f.updateRedirectURL(resp.Request)
 
 	// IMPORTANT: Keep the response body open for downloading in Start phase
 	// This is crucial for one-time URLs that can only be accessed once
@@ -1012,8 +1013,9 @@ func (f *Fetcher) doStart() error {
 	}
 
 	// If retrying after error, reset connection states for retry
+	fullRedownload := false
 	if state == stateError {
-		fullRedownload := f.checksumFailed.Swap(false)
+		fullRedownload = f.checksumFailed.Swap(false)
 		if fullRedownload {
 			// Checksum mismatch: the file content itself is wrong even
 			// though every connection reported Completed. Truncate the
@@ -1049,12 +1051,12 @@ func (f *Fetcher) doStart() error {
 	var err error
 	var file *os.File
 	_, err = os.Stat(name)
-	if err != nil {
-		if os.IsNotExist(err) {
-			file, err = f.ctl.Touch(name, f.knownSize())
-		} else {
-			return err
-		}
+	if fullRedownload || os.IsNotExist(err) {
+		// A full redownload starts with a new file as well. Complete has
+		// already been called on the old one.
+		file, err = f.ctl.Touch(name, f.knownSize())
+	} else if err != nil {
+		return err
 	} else {
 		file, err = os.OpenFile(name, os.O_RDWR, os.ModeAppend)
 	}
@@ -1280,6 +1282,7 @@ func (f *Fetcher) expandConnections() {
 			// Close the file before signaling completion
 			f.fileMu.Lock()
 			if f.file != nil {
+				f.completeFileLocked()
 				f.file.Close()
 				f.file = nil
 			}
@@ -1677,7 +1680,7 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 				resp = fallbackResp
 				// Update the redirect URL from the response
 				if resp.Request != nil && resp.Request.URL != nil {
-					f.updateRedirectURL(resp.Request.URL.String())
+					f.updateRedirectURL(resp.Request)
 				}
 			} else {
 				// Fallback also failed, return the original error
@@ -1766,7 +1769,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 			f.connMu.Unlock()
 		}
 	}
-	if !rangeRequested && resp.StatusCode == base.HttpCodeOK {
+	if !rangeRequested {
+		// A sequential retry writes from byte zero. Accept an unsolicited
+		// 206 only if its range covers the entire resource.
+		if resp.StatusCode == base.HttpCodePartialContent {
+			expectedResponseLength, _, err = validateRangeResponse(resp, 0, nil, f.knownSize())
+			if err != nil {
+				resp.Body.Close()
+				return err
+			}
+		}
 		f.connMu.Lock()
 		if f.rangeReprobeEligible {
 			// This full response might itself become the retained prefix if its
@@ -1775,7 +1787,11 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		}
 		f.connMu.Unlock()
 	}
-	if !f.meta.Res.Range && resp.StatusCode == base.HttpCodeOK {
+	if !f.meta.Res.Range && (!rangeRequested || resp.StatusCode == base.HttpCodeOK) {
+		// The server may switch encodings between Resolve and a full retry.
+		if resp.Uncompressed {
+			intentionalRestart = true
+		}
 		if intentionalRestart {
 			if resp.ContentLength >= 0 {
 				if err := f.resizeSequentialResource(resp.ContentLength); err != nil {
@@ -1906,16 +1922,16 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 
 		if err != nil {
 			if err == io.EOF {
-				if intentionalRestart && resp.ContentLength < 0 {
-					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
-						return asTerminal(err)
-					}
-				}
 				if expectedResponseLength >= 0 && responseBytesRead != expectedResponseLength {
 					if rangeRequested && responseBytesRead < expectedResponseLength {
 						return fmt.Errorf("%w: response body length %d, expected %d", errIncompleteResponse, responseBytesRead, expectedResponseLength)
 					}
 					return fmt.Errorf("%w: response body length %d, expected %d", errInvalidRangeResponse, responseBytesRead, expectedResponseLength)
+				}
+				if intentionalRestart && resp.ContentLength < 0 {
+					if err := f.resizeSequentialResource(responseBytesRead); err != nil {
+						return asTerminal(err)
+					}
 				}
 				return nil
 			}
@@ -2556,6 +2572,9 @@ func (f *Fetcher) onDownloadComplete() {
 	// This ensures the file handle is released before Wait() returns
 	f.fileMu.Lock()
 	if f.file != nil {
+		if finalErr == nil {
+			f.completeFileLocked()
+		}
 		f.file.Close()
 		f.file = nil
 	}
@@ -2575,6 +2594,14 @@ func (f *Fetcher) onDownloadComplete() {
 	select {
 	case f.doneCh <- finalErr:
 	default:
+	}
+}
+
+// completeFileLocked tells the file controller that the target file has been
+// completely written. The caller holds fileMu.
+func (f *Fetcher) completeFileLocked() {
+	if file, ok := f.file.(*os.File); ok {
+		f.ctl.Complete(file)
 	}
 }
 
@@ -2676,7 +2703,7 @@ func (f *Fetcher) Patch(req *base.Request, opts *base.Options) error {
 		if req.URL != "" {
 			f.meta.Req.URL = req.URL
 			// Clear redirect URL when URL is changed, so new requests use the new URL
-			f.updateRedirectURL("")
+			f.updateRedirectURL(nil)
 		}
 		if req.Extra != nil {
 			if err := base.ParseReqExtra[fhttp.ReqExtra](req); err != nil {
@@ -2755,7 +2782,10 @@ func (f *Fetcher) Pause() error {
 	// the Resolve prefix before discarding its temporary file. The first
 	// connection was allocated after the earlier prefetch snapshot, so advance
 	// its range start to the final copied offset for a safe persisted resume.
-	if f.meta != nil && f.meta.Res != nil && f.meta.Res.Range && f.prefetchFile != nil {
+	// A fetcher that was never started has no target file to copy into and no
+	// offset that relies on the prefix, so the prefix is discarded instead.
+	if f.meta != nil && f.meta.Res != nil && f.meta.Res.Range && f.prefetchFile != nil &&
+		(f.file != nil || len(f.connections) > 0) {
 		f.resolveFallback.Store(false)
 		prefetched, copyErr := f.stopPrefetchAndCopyData()
 		if copyErr != nil {
@@ -2804,6 +2834,9 @@ func (f *Fetcher) Pause() error {
 
 func (f *Fetcher) Close() error {
 	err := f.Pause()
+	// A closed fetcher is never started again, so release a prefetch that Pause
+	// kept to retry a failed copy.
+	f.cleanupPrefetchFile()
 	if f.impersonationSession != nil {
 		f.impersonationSession.Clear()
 	}
@@ -2813,6 +2846,10 @@ func (f *Fetcher) Close() error {
 func (f *Fetcher) Meta() *fetcher.FetcherMeta {
 	return f.meta
 }
+
+// ResourceLocker guards changes to range support and both published sizes
+// while a download is running, including the transition from a hint at EOF.
+func (f *Fetcher) ResourceLocker() sync.Locker { return &f.connMu }
 
 func (f *Fetcher) Stats() *fetcher.Stats {
 	f.connMu.Lock()

@@ -14,6 +14,8 @@ import 'package:gopeed/shared/theme/app_component_themes.dart';
 import 'package:gopeed/shared/theme/app_theme.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import '../../config_patch_backend.dart';
+
 void main() {
   final host = LocalAppCapabilities.instance;
   late _ConfigTransport transport;
@@ -32,16 +34,19 @@ void main() {
     transport.releaseFirstPut.complete();
     await Future.wait<Object?>([first, second]);
     expect(transport.config.extra.createHistory, ['B', 'A']);
-    expect(readsWhileSaving, 1, reason: 'the next GET must wait for the previous PUT');
+    expect(readsWhileSaving, 1, reason: 'the next GET must wait for the previous PATCH');
   });
 
-  test('a child delete preference save survives a stale full config save', () async {
+  test('a child delete preference save survives a stale partial config save', () async {
     transport.config.extra.createHistory = ['existing'];
     final snapshot = await host.capabilities.gopeed.getConfig();
     snapshot.maxRunning = 7;
     final save = host.registry.invoke(StorageMethods.saveLastDeleteTaskKeep.name, false);
     await transport.firstPutStarted.future;
-    final saveConfig = host.capabilities.gopeed.putConfig(snapshot);
+    final saveConfig = host.capabilities.gopeed.patchConfig({
+      'maxRunning': snapshot.maxRunning,
+      'downloadDir': snapshot.downloadDir,
+    });
     transport.releaseFirstPut.complete();
     await save;
     await saveConfig;
@@ -65,17 +70,23 @@ void main() {
   });
 
   for (final historyFirst in [true, false]) {
-    test('overlapping full config and history saves preserve both changes (history first: $historyFirst)', () async {
+    test('overlapping partial config and history saves preserve both changes (history first: $historyFirst)', () async {
       transport.config.extra.createHistory = ['existing'];
       final snapshot = await host.capabilities.gopeed.getConfig();
       snapshot.downloadDir = '/chosen';
       snapshot.maxRunning = 7;
       final first = historyFirst
           ? host.capabilities.storage.saveCreateHistory(['A'])
-          : host.capabilities.gopeed.putConfig(snapshot);
+          : host.capabilities.gopeed.patchConfig({
+              'maxRunning': snapshot.maxRunning,
+              'downloadDir': snapshot.downloadDir,
+            });
       await transport.firstPutStarted.future;
       final second = historyFirst
-          ? host.capabilities.gopeed.putConfig(snapshot)
+          ? host.capabilities.gopeed.patchConfig({
+              'maxRunning': snapshot.maxRunning,
+              'downloadDir': snapshot.downloadDir,
+            })
           : host.capabilities.storage.saveCreateHistory(['A']);
       await Future<void>.delayed(Duration.zero);
       transport.releaseFirstPut.complete();
@@ -86,15 +97,21 @@ void main() {
     });
   }
 
-  test('an old full config cannot restore removed or cleared history', () async {
+  test('an old partial config cannot restore removed or cleared history', () async {
     transport.blockFirstPut = false;
     transport.config.extra.createHistory = ['A', 'B'];
     final snapshot = await host.capabilities.gopeed.getConfig();
     await host.capabilities.storage.removeCreateHistory('A');
-    await host.capabilities.gopeed.putConfig(snapshot);
+    await host.capabilities.gopeed.patchConfig({
+      'maxRunning': snapshot.maxRunning,
+      'downloadDir': snapshot.downloadDir,
+    });
     expect(transport.config.extra.createHistory, ['B']);
     await host.capabilities.storage.clearCreateHistory();
-    await host.capabilities.gopeed.putConfig(snapshot);
+    await host.capabilities.gopeed.patchConfig({
+      'maxRunning': snapshot.maxRunning,
+      'downloadDir': snapshot.downloadDir,
+    });
     expect(transport.config.extra.createHistory, isEmpty);
     expect(snapshot.extra.createHistory, ['A', 'B'], reason: 'saving must not mutate the caller snapshot');
   });
@@ -209,7 +226,7 @@ class _ConfigTransport implements GopeedTransport {
       reads++;
       return {'code': 0, 'data': jsonDecode(jsonEncode(config))};
     }
-    final snapshot = DownloaderConfig.fromJson(jsonDecode(jsonEncode(data)) as Map<String, dynamic>);
+    expect(method, 'PATCH');
     final shouldFail = failNextPut;
     failNextPut = false;
     if (++writes == 1 && blockFirstPut) {
@@ -219,7 +236,7 @@ class _ConfigTransport implements GopeedTransport {
     if (shouldFail) {
       throw StateError('config save failed');
     }
-    config = snapshot;
+    config = applyConfigPatch(config, data as Map<String, dynamic>);
     return {'code': 0};
   }
 

@@ -23,8 +23,12 @@ import (
 )
 
 type ResolveResult struct {
-	ID  string         `json:"id"`
-	Res *base.Resource `json:"res"`
+	// Identifies the provider of resource options without pinning task routing.
+	ExtensionIdentity string         `json:"extensionIdentity,omitempty"`
+	ExtensionTitle    string         `json:"extensionTitle,omitempty"`
+	PreviewID         string         `json:"previewId,omitempty"`
+	ID                string         `json:"id"`
+	Res               *base.Resource `json:"res"`
 	// SuggestedDownloadDir is the category directory the created task would be
 	// routed to. It is only set when auto categorize is enabled, the resource is
 	// a single file, a category matches and its directory passes the white list
@@ -160,22 +164,17 @@ func NewTask() *Task {
 
 // Name returns the display name of the task.
 func (t *Task) Name() string {
+	if t.Meta == nil {
+		return "unknown"
+	}
 	// Custom name first
-	if t.Meta.Opts.Name != "" {
+	if t.Meta.Opts != nil && t.Meta.Opts.Name != "" {
 		return t.Meta.Opts.Name
 	}
 
 	// Task is not resolved, parse the name from the URL
 	if t.Meta.Res == nil {
-		fallbackName := "unknown"
-		if t.fetcherManager == nil {
-			return fallbackName
-		}
-		parseName := t.fetcherManager.ParseName(t.Meta.Req.URL)
-		if parseName == "" {
-			return fallbackName
-		}
-		return parseName
+		return t.parseFallbackName()
 	}
 
 	// Task is a folder
@@ -183,17 +182,48 @@ func (t *Task) Name() string {
 		return t.Meta.Res.Name
 	}
 
-	// Get the name of the first file
-	return t.Meta.Res.Files[0].Name
+	// Get the name of the first named file
+	for _, file := range t.Meta.Res.Files {
+		if file != nil && file.Name != "" {
+			return file.Name
+		}
+	}
+	// An empty or unnamed file list has no Files[0].Name to use, so fall back to
+	// the download URL rather than indexing out of range.
+	return t.parseFallbackName()
+}
+
+func (t *Task) parseFallbackName() string {
+	const fallbackName = "unknown"
+	if t.fetcherManager == nil || t.Meta == nil || t.Meta.Req == nil {
+		return fallbackName
+	}
+	parseName := t.fetcherManager.ParseName(t.Meta.Req.URL)
+	if parseName == "" {
+		return fallbackName
+	}
+	return parseName
 }
 
 type taskJSON Task
+
+// statusLock protects task fields, but a live HTTP fetcher also publishes
+// resource metadata from its reader goroutine. Take locks in that order.
+func (t *Task) lockResource() func() {
+	if f, ok := t.fetcher.(interface{ ResourceLocker() sync.Locker }); ok {
+		lock := f.ResourceLocker()
+		lock.Lock()
+		return lock.Unlock
+	}
+	return func() {}
+}
 
 func (t *Task) MarshalJSON() ([]byte, error) {
 	if t.statusLock != nil {
 		t.statusLock.Lock()
 		defer t.statusLock.Unlock()
 	}
+	defer t.lockResource()()
 	jsonTask := struct {
 		*taskJSON
 		Name  string     `json:"name"`
@@ -253,6 +283,7 @@ func (t *Task) clone() *Task {
 
 // cloneLocked copies the persisted fields when the caller holds statusLock.
 func (t *Task) cloneLocked() *Task {
+	defer t.lockResource()()
 	return (*Task)(util.DeepClone((*taskJSON)(t)))
 }
 
@@ -318,6 +349,8 @@ type DownloaderConfig struct {
 	// ExtensionEventTimeout bounds one script load and its awaited event handler.
 	// Zero uses one minute. Embedders may increase it for long-running handlers.
 	ExtensionEventTimeout time.Duration
+	// BrowserResolveTimeout allows a selected directory to be walked before returning.
+	BrowserResolveTimeout time.Duration
 	RefreshInterval       int // RefreshInterval time duration to refresh task progress(ms)
 	Storage               Storage
 	StorageDir            string
@@ -344,6 +377,12 @@ func (cfg *DownloaderConfig) Init() *DownloaderConfig {
 			new(http.FetcherManager),
 			new(bt.FetcherManager),
 			new(ed2k.FetcherManager),
+		}
+	}
+	if cfg.BrowserResolveTimeout <= 0 {
+		cfg.BrowserResolveTimeout = cfg.ExtensionEventTimeout
+		if cfg.BrowserResolveTimeout <= 0 {
+			cfg.BrowserResolveTimeout = 5 * time.Minute
 		}
 	}
 	if cfg.ExtensionEventTimeout <= 0 {

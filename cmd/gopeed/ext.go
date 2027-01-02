@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/url"
@@ -18,29 +19,20 @@ type webViewConfig struct {
 	provider, network, address, token string
 }
 
-func newDownloader(cmd commandOptions, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
-	provider, err := newExtensionWebViewProvider(cmd.webview)
+func newDownloader(webview webViewConfig, workDir string, coreLogs, extensionLogs io.Writer) (*download.Downloader, error) {
+	provider, err := newExtensionWebViewProvider(webview)
 	if err != nil {
 		return nil, err
 	}
-	d := download.NewDownloader(&download.DownloaderConfig{WebViewProvider: provider})
+	d := download.NewDownloader(&download.DownloaderConfig{
+		StorageDir: workDir, TempDir: workDir, WebViewProvider: provider,
+	})
 	writer := zerolog.ConsoleWriter{Out: coreLogs, TimeFormat: "2006-01-02 15:04:05", NoColor: true}
 	d.Logger.Logger = d.Logger.Output(writer)
 	writer.Out = extensionLogs
 	d.ExtensionLogger.Logger = d.ExtensionLogger.Output(writer)
 	if err := d.Setup(); err != nil {
 		return nil, err
-	}
-	if cmd.proxy != nil {
-		config, err := d.GetConfig()
-		if err == nil {
-			config.Proxy = cmd.proxy
-			err = d.PutConfig(config)
-		}
-		if err != nil {
-			d.Close()
-			return nil, err
-		}
 	}
 	return d, nil
 }
@@ -82,21 +74,16 @@ func loadExtension(d *download.Downloader, dir string, overrides kvFlag) error {
 	for key, value := range overrides {
 		settings[key] = value
 	}
+	for _, field := range ext.Settings {
+		if raw, ok := overrides[field.Name]; ok && field.Multiple {
+			var choices []any
+			if err := json.Unmarshal([]byte(raw), &choices); err != nil || choices == nil {
+				return fmt.Errorf("--setting %s requires a JSON array", field.Name)
+			}
+			settings[field.Name] = choices
+		}
+	}
 	return d.UpdateExtensionSettings(ext.Identity, settings)
-}
-
-func eval(d *download.Downloader, script, file string) (any, error) {
-	runtime, err := d.NewExtensionEngine(&download.Extension{
-		Name: "eval", Author: "gopeed", Title: "Gopeed CLI", Version: "0.0.0", DevMode: true,
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer runtime.Close()
-	if file != "" {
-		return runtime.EvalFile(file)
-	}
-	return runtime.Eval(script)
 }
 
 func newExtensionWebViewProvider(cfg webViewConfig) (enginewebview.Provider, error) {

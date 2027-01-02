@@ -606,7 +606,10 @@ void main() {
         await tester.pump();
         expect(closed, isTrue);
         expect(tasks.actions, isEmpty);
-      }, fseGetType: (path, followLinks) async => FileSystemEntityType.file);
+      }, fseGetType: (path, followLinks) async {
+        // reveal() resolves the parent directory first, so the file must sit in an existing folder.
+        return path == '/downloads' ? FileSystemEntityType.directory : FileSystemEntityType.file;
+      });
       await tester.pumpWidget(const SizedBox());
     },
     variant: TargetPlatformVariant({TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}),

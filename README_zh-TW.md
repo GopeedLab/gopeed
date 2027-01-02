@@ -94,18 +94,26 @@
 
 ### 🛠️ 命令列工具
 
-從 GitHub Releases 下載對應平台的 `gopeed-cli-v<版本>-<平台>-<架構>.zip`，解壓後執行 `gopeed`（Windows 為 `gopeed.exe`）。Intel Mac 使用 `macos-amd64`，Apple Silicon 使用 `macos-arm64`。
+使用 Gopeed 在終端機下載檔案，或先預覽連結中的檔案清單。
+
+從 [GitHub Releases](https://github.com/GopeedLab/gopeed/releases) 下載對應平台的 `gopeed-cli-*.zip`，解壓縮後將 `gopeed`（Windows 上為 `gopeed.exe`）所在的資料夾加入 `PATH`。
 
 ```sh
-gopeed -D ./downloads https://example.com/demo.zip
-gopeed resolve --extension ./my-extension https://example.com/page
-gopeed --extension ./my-extension -D ./downloads --format json https://example.com/page
-gopeed ext eval -e 'gopeed.host.env.version'
+# 下載到目前的目錄
+gopeed https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 指定下載目錄
+gopeed -D ./downloads https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 最多使用 32 條 HTTP 連線
+gopeed -C 32 https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 只預覽檔案清單
+gopeed resolve https://www.rfc-editor.org/rfc/rfc9110.txt
+
+# 查看說明
+gopeed --help
 ```
-
-下載時預設顯示進度。`resolve` 可預覽檔案，`--extension` 指向含有 `manifest.json` 的目錄。加上 `--format json` 可取得解析結果或已下載檔案的路徑與大小。
-
-用 `--proxy http://127.0.0.1:7890` 指定解析及下載使用的代理。擴充功能需要 WebView 時可用 `--webview-provider rpc` 連線至外部服務。執行 `gopeed --help` 查看完整選項。
 
 ## 📱 微信公眾號
 

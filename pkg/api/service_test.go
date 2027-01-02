@@ -329,3 +329,75 @@ func TestBatchResolvedAndDirectCreation(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensionPasswordSettingsAreMaskedByService(t *testing.T) {
+	extensionDir := t.TempDir()
+	manifest := `{
+  "name": "service-password-settings-test",
+  "title": "Service password settings test",
+  "version": "0.0.1",
+  "settings": [
+    {"name": "token", "title": "Token", "type": "password", "value": "initial-secret"},
+    {"name": "plain", "title": "Plain", "type": "string", "value": "plain-default"}
+  ]
+}`
+	if err := os.WriteFile(filepath.Join(extensionDir, "manifest.json"), []byte(manifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := download.NewDownloader(&download.DownloaderConfig{StorageDir: t.TempDir()})
+	if err := d.Setup(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := d.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	service, err := NewService(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	identity := serviceTestRequest[string](t, service, http.MethodPost, "/api/v1/extensions", &restmodel.InstallExtension{
+		URL:     extensionDir,
+		DevMode: true,
+	})
+	value := func(settings []*download.Setting, name string) any {
+		for _, setting := range settings {
+			if setting.Name == name {
+				return setting.Value
+			}
+		}
+		t.Fatalf("setting %q not found", name)
+		return nil
+	}
+	extension := serviceTestRequest[*download.Extension](t, service, http.MethodGet, "/api/v1/extensions/"+identity, nil)
+	if got := value(extension.Settings, "token"); got != restmodel.ExtensionPasswordMask {
+		t.Fatalf("GET extension password value = %v, want mask", got)
+	}
+	if got := value(extension.Settings, "plain"); got != "plain-default" {
+		t.Fatalf("GET extension plain value = %v, want plain-default", got)
+	}
+	serviceTestRequest[any](t, service, http.MethodPut, "/api/v1/extensions/"+identity+"/settings", &restmodel.UpdateExtensionSettings{
+		Settings: map[string]any{"token": restmodel.ExtensionPasswordMask, "plain": "updated"},
+	})
+	stored, err := d.GetExtension(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := value(stored.Settings, "token"); got != "initial-secret" {
+		t.Fatalf("masked update password value = %v, want initial-secret", got)
+	}
+	if got := value(stored.Settings, "plain"); got != "updated" {
+		t.Fatalf("plain value after masked update = %v, want updated", got)
+	}
+	serviceTestRequest[any](t, service, http.MethodPut, "/api/v1/extensions/"+identity+"/settings", &restmodel.UpdateExtensionSettings{
+		Settings: map[string]any{"token": "new-secret"},
+	})
+	stored, err = d.GetExtension(identity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := value(stored.Settings, "token"); got != "new-secret" {
+		t.Fatalf("updated password value = %v, want new-secret", got)
+	}
+}
